@@ -19,6 +19,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FlaskConical,
+  FolderOpen,
   IndianRupee,
   Info,
   Printer,
@@ -374,6 +375,13 @@ export default function FormulatorApp() {
             >
               <BookOpen className="w-3.5 h-3.5" />
               Patent Book
+            </Link>
+            <Link
+              href="/pdfs"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition text-sky-300 hover:text-white hover:bg-sky-700/60"
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              PDFs
             </Link>
           </nav>
         </div>
@@ -945,6 +953,11 @@ export default function FormulatorApp() {
                       key={`${card.source}-${card.docRef}`}
                       pigmentId={pigment.id}
                       card={card}
+                      onLoadToStudio={(nextRecipe, nextCoHum) => {
+                        setRecipe(nextRecipe);
+                        setCoHumectantType(nextCoHum);
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
                     />
                   ))}
                 </div>

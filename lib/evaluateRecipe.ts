@@ -188,34 +188,44 @@ export function evaluateRecipe(
     ifTooHigh: "Plasticizes paint binder → soft film, slow drying, sticking/blocking.",
   });
 
-  // 5. DELTA-S 5225 alone <= 13%
+  // 5. DELTA-S 5225 alone <= 13% AND Delta TDS % on pigment check
+  const isInorganic = pigment.category === "EASY" || pigment.id === "PW6";
+  const tdsPctRange: [number, number] = isInorganic ? [5, 10] : [10, 20];
+  const extAllowance = recipe.talc * 0.05 + recipe.kaolin * 0.05 + recipe.bentoneWbs * 0.1;
+  const dsTdsMin = (recipe.pigment * tdsPctRange[0]) / 100;
+  const dsTdsMaxWithExt = (recipe.pigment * tdsPctRange[1]) / 100 + extAllowance;
+
   const dsStatus: CheckStatus =
     recipe.deltaS5225 > 13
       ? "FAIL"
-      : recipe.deltaS5225 < pigment.deltaSDosageRange[0] * 0.85
+      : recipe.deltaS5225 > dsTdsMaxWithExt + 0.5 || recipe.deltaS5225 < dsTdsMin * 0.85
       ? "WARN"
       : "PASS";
   const dsFix =
     recipe.deltaS5225 > 13
-      ? `Reduce DELTA-S 5225 by −${(recipe.deltaS5225 - 13).toFixed(2)}% (and re-run Auto NaOH). If pigment paste gets too thick, reduce Pigment % instead.`
-      : recipe.deltaS5225 < pigment.deltaSDosageRange[0] * 0.85
-      ? `Consider raising DELTA-S 5225 by +${(pigment.deltaSDosageRange[0] - recipe.deltaS5225).toFixed(2)}% (and click Auto NaOH).`
+      ? `Reduce DELTA-S 5225 by −${(recipe.deltaS5225 - 13).toFixed(2)}% (and re-run Auto NaOH).`
+      : recipe.deltaS5225 > dsTdsMaxWithExt + 0.5
+      ? `Delta TDS suggests ${tdsPctRange[0]}–${tdsPctRange[1]}% on pigment (${((recipe.pigment * tdsPctRange[1]) / 100).toFixed(2)} g) + ~${extAllowance.toFixed(2)} g for talc/WBS = ${dsTdsMaxWithExt.toFixed(2)} g max. You can reduce DELTA-S by −${(recipe.deltaS5225 - dsTdsMaxWithExt).toFixed(2)} g unless high BET/DBP requires it.`
+      : recipe.deltaS5225 < dsTdsMin * 0.85
+      ? `Below Delta TDS ${tdsPctRange[0]}% min (${dsTdsMin.toFixed(2)} g). Raise DELTA-S 5225 by +${(dsTdsMin - recipe.deltaS5225).toFixed(2)} g (and click Auto NaOH).`
       : undefined;
   checks.push({
     id: "delta-s",
     label: "DELTA-S 5225 Dispersant Alone",
     status: dsStatus,
     valueText: `${recipe.deltaS5225.toFixed(2)} wt% (${deltaSOnPigmentPct.toFixed(0)}% on pig)`,
-    targetText: `≤ 13 wt% (typ. ${pigment.deltaSDosageRange[0]}–${pigment.deltaSDosageRange[1]}% for ${pigment.code})`,
+    targetText: `≤ 13 wt% · TDS: ${tdsPctRange[0]}–${tdsPctRange[1]}% on pig (+~${extAllowance.toFixed(1)}g ext/WBS)`,
     message:
       recipe.deltaS5225 > 13
         ? "EXCEEDS 13 wt% max! Will cause poor water resistance & blistering in dried paint."
-        : recipe.deltaS5225 < pigment.deltaSDosageRange[0] * 0.85
-        ? "May be too low for proper pigment wetting — watch for thick paste or flocculation."
-        : "Within Delta dosage guideline and Akzo's ≤ 13 wt% water-resistance limit.",
+        : recipe.deltaS5225 > dsTdsMaxWithExt + 0.5
+        ? `Above Delta TDS ${tdsPctRange[1]}% on pigment + extender allowance (only needed for ultra-high BET like PV23/PR112/PBk7).`
+        : recipe.deltaS5225 < dsTdsMin * 0.85
+        ? "Below Delta TDS minimum — watch for thick paste, poor wetting, or flocculation."
+        : "Matches Delta TDS guideline + extender wetting and Akzo's ≤ 13 wt% limit.",
     howToFix: dsFix,
     ifTooLow: "Poor wetting, thick grinding paste, weak color strength, settling/flocculation.",
-    ifTooHigh: "Ruins dried paint water resistance (blistering) and increases foaming.",
+    ifTooHigh: "Ruins dried paint water resistance (blistering), increases foaming & cost.",
   });
 
   // 6. 25% NaOH neutralization (1.5 g per 10 g DELTA-S 5225)

@@ -8,6 +8,8 @@ import {
   ArrowLeft,
   BookOpen,
   Calculator,
+  ExternalLink,
+  FolderOpen,
   HelpCircle,
   Layers,
   Search,
@@ -108,6 +110,12 @@ export default function LabGuideView() {
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-teal-300 hover:text-white hover:bg-teal-700/60"
             >
               <BookOpen className="w-3.5 h-3.5" /> Patent Book
+            </Link>
+            <Link
+              href="/pdfs"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-sky-300 hover:text-white hover:bg-sky-700/60"
+            >
+              <FolderOpen className="w-3.5 h-3.5" /> PDFs
             </Link>
           </nav>
         </div>
@@ -313,6 +321,161 @@ export default function LabGuideView() {
                 </div>
               </div>
             </div>
+
+            {/* Patent Reference Extender Bases (With PPG, Without PPG & Valspar Talc Paste) */}
+            <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+              <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-bold">
+                  Patent Reference Extender Base Formulations (With PPG, Without PPG &amp; Valspar Talc Paste)
+                </div>
+                <span className="text-[11px] text-teal-300">
+                  Compare these directly against your own Extender Base above
+                </span>
+              </div>
+              <div className="p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+                {/* Akzo Ex. 1 (With PPG) */}
+                <div className="border border-emerald-200 rounded-lg overflow-hidden bg-white">
+                  <div className="px-3.5 py-2 bg-emerald-50 border-b border-emerald-200 flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-emerald-950">
+                        Akzo Nobel Ex. 1 — WITH PPG 725
+                      </div>
+                      <a
+                        href={encodeURI("/PDFs/US20150291821A1 (1).pdf")}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[10px] font-mono text-teal-700 underline"
+                      >
+                        US20150291821A1 (Table 1) <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    </div>
+                    <span className="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded">
+                      wt%
+                    </span>
+                  </div>
+                  <table className="w-full text-[11px]">
+                    <tbody className="divide-y divide-slate-100">
+                      {[
+                        ["ASP 602 (Kaolin Extender)", "20.10"],
+                        ["Attagel 50 (Rheology Clay)", "6.73"],
+                        ["PPG 725 (Humectant / Anti-stalactite)", "10.20"],
+                        ["PEG 400 (Humectant)", "3.41"],
+                        ["Bermodol 2532 (Non-ionic Surf.)", "1.08"],
+                        ["Bermodol 2543 (Non-ionic Surf.)", "1.53"],
+                        ["Dispersogen LFH (Anionic Wetting)", "0.791"],
+                        ["DEE FO PI-35 (Defoamer)", "0.055"],
+                        ["Biocides (Dowicil+Kathon+Proxel+PW40)", "0.622"],
+                        ["Water (Carrier)", "55.50"],
+                      ].map(([n, v]) => (
+                        <tr key={n} className="hover:bg-slate-50">
+                          <td className="py-1 px-3 text-slate-800">{n}</td>
+                          <td className="py-1 px-3 text-right font-mono font-semibold">{v}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <div className="px-3 py-1.5 bg-emerald-50/60 border-t border-emerald-100 text-[10px] text-emerald-900">
+                    Gives <strong>4–5 / 5</strong> open-nozzle rating (no stalactites).
+                  </div>
+                </div>
+
+                {/* Akzo Comp. Ex. A (No PPG) */}
+                <div className="border border-red-200 rounded-lg overflow-hidden bg-white">
+                  <div className="px-3.5 py-2 bg-red-50 border-b border-red-200 flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-red-950">
+                        Akzo Nobel Comp. Ex. A — NO PPG
+                      </div>
+                      <a
+                        href={encodeURI("/PDFs/US20150291821A1 (1).pdf")}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[10px] font-mono text-teal-700 underline"
+                      >
+                        US20150291821A1 (Table 1) <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    </div>
+                    <span className="text-[10px] font-bold bg-red-100 text-red-800 px-1.5 py-0.5 rounded">
+                      wt%
+                    </span>
+                  </div>
+                  <table className="w-full text-[11px]">
+                    <tbody className="divide-y divide-slate-100">
+                      {[
+                        ["ASP 602 (Kaolin Extender)", "22.10"],
+                        ["Attagel 50 (Rheology Clay)", "7.40"],
+                        ["PPG 725 (Humectant)", "0.00"],
+                        ["PEG 400 (Humectant)", "0.79"],
+                        ["Bermodol 2532 (Non-ionic Surf.)", "1.19"],
+                        ["Bermodol 2543 (Non-ionic Surf.)", "1.68"],
+                        ["Dispersogen LFH (Anionic Wetting)", "0.87"],
+                        ["DEE FO PI-35 (Defoamer)", "0.06"],
+                        ["Biocides (Dowicil+Kathon+Proxel+PW40)", "0.64"],
+                        ["Water (Carrier)", "65.30"],
+                      ].map(([n, v]) => (
+                        <tr key={n} className="hover:bg-slate-50">
+                          <td className="py-1 px-3 text-slate-800">{n}</td>
+                          <td className="py-1 px-3 text-right font-mono font-semibold">{v}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <div className="px-3 py-1.5 bg-red-50/70 border-t border-red-100 text-[10px] text-red-900">
+                    Control: used with extra PEG 400 in Ex. B → <strong>0–1 / 5</strong> (stalactites).
+                  </div>
+                </div>
+
+                {/* Valspar Talc Extender Pastes */}
+                <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
+                  <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex items-start justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-slate-900">
+                        Valspar Talc Extender Paste (Ref.)
+                      </div>
+                      <a
+                        href={encodeURI("/PDFs/Must Read patents/AAA- Tints with Extnder FOR POS MACHINES -8822580 patent (1).pdf")}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[10px] font-mono text-teal-700 underline"
+                      >
+                        US 8,822,580 B2 (p. 12) <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    </div>
+                    <span className="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">
+                      wt% (conv.)
+                    </span>
+                  </div>
+                  <table className="w-full text-[11px]">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                        <th className="py-1 px-3 text-left">Ingredient</th>
+                        <th className="py-1 px-2 text-right">Orig</th>
+                        <th className="py-1 px-3 text-right text-teal-800">Reform.</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {[
+                        ["Talc (Extender)", "57.2", "60.5"],
+                        ["PEG 300 (Humectant)", "4.2", "4.0"],
+                        ["Lutensol XP-50 (Non-ionic)", "2.2", "0.0"],
+                        ["Rhodasurf BC-630 (Non-ionic)", "0.0", "1.9"],
+                        ["Soy Lecithin (Co-surfactant)", "2.0", "1.9"],
+                        ["Water + Biocide (balance)", "34.4", "31.7"],
+                      ].map(([n, o, r]) => (
+                        <tr key={n} className="hover:bg-slate-50">
+                          <td className="py-1 px-3 text-slate-800">{n}</td>
+                          <td className="py-1 px-2 text-right font-mono text-slate-500">{o}</td>
+                          <td className="py-1 px-3 text-right font-mono font-bold text-teal-900">{r}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <div className="px-3 py-1.5 bg-amber-50/70 border-t border-amber-100 text-[10px] text-slate-700">
+                    Valspar replaced VOC-containing Lutensol XP-50 with VOC-free Rhodasurf BC-630 (values converted to wt%).
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
         )}
 

@@ -6,7 +6,8 @@ import {
   RAW_MATERIAL_COAS,
   VISCOSITY_TARGETS,
 } from "@/lib/colorantsData";
-import { AlertTriangle, Ban, Beaker, Gauge, Scale, ShieldAlert } from "lucide-react";
+import { getPdfUrl } from "@/lib/pdfLinksAndSubBases";
+import { AlertTriangle, Ban, Beaker, ExternalLink, Gauge, Scale, ShieldAlert } from "lucide-react";
 
 export default function RulebookTab() {
   return (
@@ -71,6 +72,66 @@ export default function RulebookTab() {
         </div>
       </section>
 
+      {/* Surfactant Examples Cheat Sheet */}
+      <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="px-5 py-3 bg-slate-900 text-white flex items-center gap-2">
+          <Beaker className="w-4 h-4 text-teal-300" />
+          <h2 className="font-semibold text-sm">
+            2B. Surfactant Cheat Sheet — Commercial Examples (Avoid vs. Safe)
+          </h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                <th className="py-2 px-4 w-[22%]">Surfactant Class</th>
+                <th className="py-2 px-3 w-[12%]">Status</th>
+                <th className="py-2 px-3 w-[36%]">Famous Commercial Examples</th>
+                <th className="py-2 px-3 w-[30%]">Role / Why</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 align-top">
+              <tr className="bg-red-50/40">
+                <td className="py-2 px-4 font-bold text-red-900">NPEs / APEs<br /><span className="font-normal text-[10px]">(Nonyl / Alkyl Phenol Ethoxylates)</span></td>
+                <td className="py-2 px-3"><span className="bg-red-100 text-red-800 font-bold text-[10px] px-2 py-0.5 rounded-full">AVOID</span></td>
+                <td className="py-2 px-3 font-medium">IGEPAL® CO-530 / CO-630, Tergitol™ NP-9 / NP-10, Triton™ X-100 / X-405 (OPE), Berol® 09</td>
+                <td className="py-2 px-3 text-slate-700">Aquatic toxicity / banned in low-VOC &amp; eco-label paints.</td>
+              </tr>
+              <tr className="bg-red-50/40">
+                <td className="py-2 px-4 font-bold text-red-900">APGs<br /><span className="font-normal text-[10px]">(Alkyl Polyglycosides)</span></td>
+                <td className="py-2 px-3"><span className="bg-red-100 text-red-800 font-bold text-[10px] px-2 py-0.5 rounded-full">AVOID</span></td>
+                <td className="py-2 px-3 font-medium">Glucopon® 215 UP / 425 N / 600, Triton™ CG-110 / BG-10, Dymsol® types</td>
+                <td className="py-2 px-3 text-slate-700">Akzo Nobel warns: poor stability, viscous, strong yellow color hurts whites/pastels.</td>
+              </tr>
+              <tr className="bg-red-50/40">
+                <td className="py-2 px-4 font-bold text-red-900">Cationic Surfactants<br /><span className="font-normal text-[10px]">(Positively charged / Quats)</span></td>
+                <td className="py-2 px-3"><span className="bg-red-100 text-red-800 font-bold text-[10px] px-2 py-0.5 rounded-full">AVOID</span></td>
+                <td className="py-2 px-3 font-medium">CTAB (Cetrimonium bromide), Benzalkonium chloride (BAC), Arquad® / Ethoquad® quats</td>
+                <td className="py-2 px-3 text-slate-700">Clashes with anionic/non-ionic base paints → instant flocculation &amp; gelling.</td>
+              </tr>
+              <tr className="bg-emerald-50/30">
+                <td className="py-2 px-4 font-bold text-emerald-900">Anionic Surfactants &amp; Dispersants<br /><span className="font-normal text-[10px]">(Negatively charged)</span></td>
+                <td className="py-2 px-3"><span className="bg-emerald-100 text-emerald-800 font-bold text-[10px] px-2 py-0.5 rounded-full">USE</span></td>
+                <td className="py-2 px-3 font-medium">DELTA-S® 5225 (at pH 8–8.5), Dispersogen® LFH / LFS, Rhodafac® RS-710, Disperbyk®-102 / 190, Aerosol® OT / TR-70S, Tamol™ 731, SMA® 1440 H, DELTA-DC® 4073</td>
+                <td className="py-2 px-3 text-slate-700">Fast pigment wetting during grinding &amp; charge stabilization.</td>
+              </tr>
+              <tr className="bg-emerald-50/30">
+                <td className="py-2 px-4 font-bold text-emerald-900">Non-Ionic Surfactants<br /><span className="font-normal text-[10px]">(Uncharged / APE-free)</span></td>
+                <td className="py-2 px-3"><span className="bg-emerald-100 text-emerald-800 font-bold text-[10px] px-2 py-0.5 rounded-full">USE</span></td>
+                <td className="py-2 px-3 font-medium">Bermodol® SPS 2525 / 2532 / 2543, Tergitol™ 15-S-7 / 15-S-9 / TMN-100X, Lutensol® XP-50 / TO-8, Pluronic® 17R4 / L-35, Rhodasurf® BC-630, Soprophor® TS-10, Tween® 80</td>
+                <td className="py-2 px-3 text-slate-700">Long-term dispersion stability &amp; universal water/solvent paint compatibility.</td>
+              </tr>
+              <tr className="bg-teal-50/30">
+                <td className="py-2 px-4 font-bold text-teal-900">Zwitterionic / Phospholipid<br /><span className="font-normal text-[10px]">(Dual-charge natural)</span></td>
+                <td className="py-2 px-3"><span className="bg-teal-100 text-teal-800 font-bold text-[10px] px-2 py-0.5 rounded-full">CO-SURF</span></td>
+                <td className="py-2 px-3 font-medium">Yelkin® TS, Soya Lecithin (water-dispersible or dry)</td>
+                <td className="py-2 px-3 text-slate-700">Used by Akzo, Valspar &amp; Lorama to boost solventborne alkyd compatibility.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       {/* Raw Material COAs */}
       <section>
         <div className="flex items-center gap-2 mb-3">
@@ -80,27 +141,42 @@ export default function RulebookTab() {
           </h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {RAW_MATERIAL_COAS.map((mat) => (
+          {RAW_MATERIAL_COAS.map((mat) => {
+            const pdfUrl = getPdfUrl(mat.supplier, mat.name);
+            return (
             <div
               key={mat.name}
               className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden"
             >
-              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+              <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                 <div>
                   <div className="text-xs font-bold text-slate-900">{mat.name}</div>
                   <div className="text-[11px] text-slate-500">{mat.supplier}</div>
                 </div>
-                <span
-                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                    mat.badge === "PREFERRED"
-                      ? "bg-emerald-100 text-emerald-800"
-                      : mat.badge === "CAUTION"
-                      ? "bg-amber-100 text-amber-800"
-                      : "bg-teal-100 text-teal-800"
-                  }`}
-                >
-                  {mat.badge}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {pdfUrl && (
+                    <a
+                      href={pdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] font-semibold text-teal-700 hover:text-teal-900 bg-white border border-teal-200 px-2 py-0.5 rounded-md"
+                      title="Open COA / TDS PDF in new tab"
+                    >
+                      Open PDF <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  )}
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      mat.badge === "PREFERRED"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : mat.badge === "CAUTION"
+                        ? "bg-amber-100 text-amber-800"
+                        : "bg-teal-100 text-teal-800"
+                    }`}
+                  >
+                    {mat.badge}
+                  </span>
+                </div>
               </div>
               <dl className="divide-y divide-slate-100 text-xs">
                 {mat.specs.map(([k, v]) => (
@@ -111,7 +187,8 @@ export default function RulebookTab() {
                 ))}
               </dl>
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

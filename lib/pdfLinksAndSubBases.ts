@@ -6,7 +6,8 @@ export function getPdfUrl(docRef: string, source: string): string | null {
     return encodeURI("/PDFs/delta/Universal colorants with DELTA-S 5225.pdf");
   if (s.includes("colorants universal.pptx") || s.includes("delta pptx"))
     return encodeURI("/PDFs/delta/Colorants Universal.pptx.pdf");
-  if (s.includes("delta-s 5225 tds")) return encodeURI("/PDFs/delta/DELTA-S 5225 tds_eng.pdf");
+  if (s.includes("delta-s 5225 tds") || s.includes("delta-s® 5225"))
+    return encodeURI("/PDFs/delta/DELTA-S 5225 tds_eng.pdf");
   if (s.includes("us20150291821") || s.includes("akzo"))
     return encodeURI("/PDFs/US20150291821A1 (1).pdf");
   if (s.includes("ep2716721"))
@@ -118,6 +119,9 @@ export const LORAMA_INT_23A: SubBaseItem[] = [
   { name: "PEG-400 (Humectant)", pct: 33.0 },
 ];
 
+import type { RecipeWeights } from "./colorantsData";
+import type { FullRefCard } from "./fullReferenceFormulas";
+
 export const AKZO_LETDOWN_SPLITS: Record<
   string,
   { strongPct: number; extPct: number; extraWater: number; extraPpg: number; extraPeg: number; extraAdd: number }
@@ -127,3 +131,125 @@ export const AKZO_LETDOWN_SPLITS: Record<
   PR122: { strongPct: 30.1, extPct: 51.6, extraWater: 12.8, extraPpg: 4.81, extraPeg: 1.6, extraAdd: 0.091 },
   PBk7: { strongPct: 25.574, extPct: 66.782, extraWater: 2.3, extraPpg: 3.98, extraPeg: 1.327, extraAdd: 0.037 },
 };
+
+export function parseCardToRecipe(
+  pigmentId: string,
+  card: FullRefCard,
+  extWithPpg: boolean
+): { recipe: RecipeWeights; coHumectantType: "PPG 725" | "Glycerol" } {
+  const out: RecipeWeights = {
+    pigment: 0,
+    talc: 0,
+    kaolin: 0,
+    bentoneWbs: 0,
+    hec: 0,
+    deltaS5225: 0,
+    naoh25: 0,
+    peg400: 0,
+    coHumectant: 0,
+    defoamer: 0,
+    biocide: 0,
+  };
+  let coHumectantType: "PPG 725" | "Glycerol" = "PPG 725";
+  const r2 = (n: number) => Number(n.toFixed(2));
+
+  // 1. Akzo Nobel expanded two-base
+  const split = AKZO_LETDOWN_SPLITS[pigmentId];
+  const strong = AKZO_STRONG_BASE_MAP[pigmentId];
+  if (card.source.toLowerCase().includes("akzo") && split && strong) {
+    const extItems = extWithPpg ? AKZO_EX1_WITH_PPG : AKZO_EXA_NO_PPG;
+    const addItem = (name: string, val: number) => {
+      const l = name.toLowerCase();
+      if (l.includes("pigment")) out.pigment += val;
+      else if (l.includes("asp 602")) out.kaolin += val;
+      else if (l.includes("attagel")) out.bentoneWbs += val;
+      else if (l.includes("ppg 725")) out.coHumectant += val;
+      else if (l.includes("peg 400")) out.peg400 += val;
+      else if (l.includes("defoamer")) out.defoamer += val;
+      else if (l.includes("biocide")) out.biocide += val;
+      else if (l.includes("surfactant") || l.includes("wetting")) out.deltaS5225 += val;
+    };
+    strong.items.forEach((i) => addItem(i.name, (i.pct * split.strongPct) / 100));
+    extItems.forEach((i) => addItem(i.name, (i.pct * split.extPct) / 100));
+    out.coHumectant += split.extraPpg;
+    out.peg400 += split.extraPeg;
+    out.biocide += split.extraAdd;
+    (Object.keys(out) as (keyof RecipeWeights)[]).forEach((k) => {
+      out[k] = r2(out[k]);
+    });
+    return { recipe: out, coHumectantType: "PPG 725" };
+  }
+
+  // 2. Delta, Lorama, or Valspar wt% (conv.) cards
+  for (const line of card.lines) {
+    const l = line.item.toLowerCase();
+    const val = parseFloat(line.qty);
+    if (!Number.isFinite(val) || l.startsWith("total") || l.includes("ext:hum") || l.includes("voc"))
+      continue;
+    if (l.includes("water") || l.includes("demi-water")) continue;
+
+    if (l.includes("intermediate 23a")) {
+      coHumectantType = "Glycerol";
+      out.peg400 += (val * 33) / 100;
+      out.coHumectant += (val * 61) / 100; // 53% Glycerol + 8% Urea
+    } else if (l.includes("kaolin")) {
+      out.kaolin += val;
+    } else if (l.includes("talc") || l.includes("extender")) {
+      out.talc += val;
+    } else if (l.includes("bentone") || l.includes("anti-settling")) {
+      out.bentoneWbs += val;
+    } else if (l.includes("hec") || l.includes("natrosol")) {
+      out.hec += val;
+    } else if (l.includes("naoh")) {
+      out.naoh25 += val;
+    } else if (l.includes("defoamer") || l.includes("anti-foaming") || l.includes("11241")) {
+      out.defoamer += val;
+    } else if (l.includes("biocide") || l.includes("preservative")) {
+      out.biocide += val;
+    } else if (l.includes("glycerol") || l.includes("tripropylene") || l.includes("ppg")) {
+      if (l.includes("glycerol")) coHumectantType = "Glycerol";
+      out.coHumectant += val;
+    } else if (
+      l.includes("peg") ||
+      l.includes("polyethylene") ||
+      l.includes("monoethylene") ||
+      l.includes("mpg") ||
+      l.includes("propylene glycol")
+    ) {
+      out.peg400 += val;
+    } else if (
+      l.includes("delta-s") ||
+      l.includes("11223") ||
+      l.includes("surfactant") ||
+      l.includes("dispersant") ||
+      l.includes("pluronic") ||
+      l.includes("tergitol") ||
+      l.includes("rhod") ||
+      l.includes("soprophor") ||
+      l.includes("lecithin") ||
+      l.includes("sma") ||
+      l.includes("tamol") ||
+      l.includes("atlas")
+    ) {
+      out.deltaS5225 += val;
+    } else if (
+      l.includes("pigment") ||
+      l.includes("oxide") ||
+      l.includes("tio") ||
+      l.includes("violet") ||
+      l.includes("red 48:2") ||
+      l.includes("printex") ||
+      l.includes("py ") ||
+      l.includes("pr ") ||
+      l.includes("pb ") ||
+      l.includes("pg ")
+    ) {
+      out.pigment += val;
+    }
+  }
+
+  (Object.keys(out) as (keyof RecipeWeights)[]).forEach((k) => {
+    out[k] = r2(out[k]);
+  });
+  return { recipe: out, coHumectantType };
+}

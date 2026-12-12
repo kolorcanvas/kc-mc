@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FullRefCard } from "@/lib/fullReferenceFormulas";
+import type { RecipeWeights } from "@/lib/colorantsData";
 import {
   AKZO_EX1_WITH_PPG,
   AKZO_EXA_NO_PPG,
@@ -9,17 +10,125 @@ import {
   AKZO_STRONG_BASE_MAP,
   getPdfUrl,
   LORAMA_INT_23A,
+  parseCardToRecipe,
 } from "@/lib/pdfLinksAndSubBases";
-import { ChevronDown, ChevronUp, ExternalLink, Layers } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronUp, ExternalLink, Layers } from "lucide-react";
 
 interface RefFormulaCardProps {
   pigmentId: string;
   card: FullRefCard;
+  onLoadToStudio?: (recipe: RecipeWeights, coHum: "PPG 725" | "Glycerol") => void;
 }
 
-export default function RefFormulaCard({ pigmentId, card }: RefFormulaCardProps) {
+function getIngredientRank(name: string): number {
+  const n = name.toLowerCase();
+  // 8–9: Totals and summary stats always at the very bottom
+  if (n.startsWith("total")) return n.includes("pig+ext") || n.includes("ratio") ? 9 : 10;
+  if (n.includes("ext:hum") || n.includes("tot:hum") || n.includes("voc (g/l)")) return 9;
+  // 7: Water last (before total)
+  if (n === "water" || n.startsWith("water ") || n.includes("demi-water")) return 7;
+  // 6: Additives (defoamer, biocide, preservative)
+  if (
+    n.includes("defoamer") ||
+    n.includes("anti-foaming") ||
+    n.includes("dee fo") ||
+    n.includes("delta-fc") ||
+    n.includes("delta fc") ||
+    n.includes("11241") ||
+    n.includes("biocide") ||
+    n.includes("preservative") ||
+    n.includes("kathon") ||
+    n.includes("proxel") ||
+    n.includes("polyphase") ||
+    n.includes("dowicil")
+  )
+    return 6;
+  // 5: Extenders & Clay Thickeners
+  if (
+    n.includes("extender") ||
+    n.includes("talc") ||
+    n.includes("kaolin") ||
+    n.includes("asp 602") ||
+    n.includes("attagel") ||
+    n.includes("bentone") ||
+    n.includes("anti-settling") ||
+    n.includes("hec") ||
+    n.includes("natrosol")
+  )
+    return 5;
+  // 4: Humectants / Anti-drying / Glycols / Int. 23A
+  if (
+    n.includes("humectant") ||
+    n.includes("peg") ||
+    n.includes("ppg") ||
+    n.includes("polyethylene") ||
+    n.includes("monoethylene") ||
+    n.includes("tripropylene") ||
+    n.includes("propylene glycol") ||
+    n.includes("mpg") ||
+    n.includes("meg") ||
+    n.includes("glycerol") ||
+    n.includes("urea") ||
+    n.includes("intermediate 23a")
+  )
+    return 4;
+  // 3: Neutralizers
+  if (n.includes("naoh") || n.includes("neutral")) return 3;
+  // 2: Surfactants / Dispersants / Wetting Agents
+  if (
+    n.includes("surfactant") ||
+    n.includes("dispersant") ||
+    n.includes("wetting") ||
+    n.includes("delta-s") ||
+    n.includes("delta-sp 11223") ||
+    n.includes("bermodol") ||
+    n.includes("dispersogen") ||
+    n.includes("yelkin") ||
+    n.includes("lecithin") ||
+    n.includes("tergitol") ||
+    n.includes("pluronic") ||
+    n.includes("rhodafac") ||
+    n.includes("rhodasurf") ||
+    n.includes("soprophor") ||
+    n.includes("sma 1440") ||
+    n.includes("tamol") ||
+    n.includes("atlas")
+  )
+    return 2;
+  // 1: Pigments / Strong Base first
+  if (
+    n.includes("pigment") ||
+    n.includes("strong base") ||
+    n.includes("oxide") ||
+    n.includes("yellow") ||
+    n.includes("blue") ||
+    n.includes("green") ||
+    n.includes("magenta") ||
+    n.includes("violet") ||
+    n.includes("red ") ||
+    n.includes("black") ||
+    n.includes("tio") ||
+    n.includes("pw 6") ||
+    n.includes("pr ") ||
+    n.includes("py ") ||
+    n.includes("pb ") ||
+    n.includes("pg ") ||
+    n.includes("pv ") ||
+    n.includes("pbr ") ||
+    n.includes("pbk ") ||
+    n.includes("raven") ||
+    n.includes("copperas") ||
+    n.includes("hansa") ||
+    n.includes("quinacridone")
+  )
+    return 1;
+  return 6;
+}
+
+export default function RefFormulaCard({ pigmentId, card, onLoadToStudio }: RefFormulaCardProps) {
   const [expanded, setExpanded] = useState(false);
   const [extWithPpg, setExtWithPpg] = useState(true);
+  const [loadedToast, setLoadedToast] = useState(false);
 
   const pdfUrl = getPdfUrl(card.docRef, card.source);
   const isAkzo =
@@ -63,6 +172,8 @@ export default function RefFormulaCard({ pigmentId, card }: RefFormulaCardProps)
       "PEG 400 (Humectant)": split.extraPeg,
       "Biocides (Dowicil+Kathon+Proxel+PW40)": split.extraAdd,
     };
+
+    const sortedNames = [...allNames].sort((a, b) => getIngredientRank(a) - getIngredientRank(b));
 
     return (
       <div className="border-t border-teal-200 bg-teal-50/40 p-2.5 space-y-2">
@@ -110,7 +221,7 @@ export default function RefFormulaCard({ pigmentId, card }: RefFormulaCardProps)
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-mono">
-              {allNames.map((n) => {
+              {sortedNames.map((n) => {
                 const sv = sMap[n] || 0;
                 const ev = eMap[n] || 0;
                 const dv = dMap[n] || 0;
@@ -159,7 +270,9 @@ export default function RefFormulaCard({ pigmentId, card }: RefFormulaCardProps)
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 font-mono">
-              {LORAMA_INT_23A.map((item) => (
+              {[...LORAMA_INT_23A]
+                .sort((a, b) => getIngredientRank(a.name) - getIngredientRank(b.name))
+                .map((item) => (
                 <tr key={item.name}>
                   <td className="py-1 px-2 font-sans text-slate-800">{item.name}</td>
                   <td className="py-1 px-2 text-right text-slate-500">{item.pct.toFixed(1)}%</td>
@@ -201,14 +314,33 @@ export default function RefFormulaCard({ pigmentId, card }: RefFormulaCardProps)
             )}
           </div>
         </div>
-        <span className="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded shrink-0">
-          {card.unit}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onLoadToStudio && (
+            <button
+              onClick={() => {
+                const { recipe, coHumectantType } = parseCardToRecipe(pigmentId, card, extWithPpg);
+                onLoadToStudio(recipe, coHumectantType);
+                setLoadedToast(true);
+                setTimeout(() => setLoadedToast(false), 1800);
+              }}
+              className="inline-flex items-center gap-0.5 text-[10px] font-bold bg-teal-600 hover:bg-teal-700 text-white px-2 py-0.5 rounded transition cursor-pointer"
+              title="Populate Formulator Studio above with this reference recipe"
+            >
+              {loadedToast ? "Loaded!" : "Load into Studio"}
+              <ArrowUpRight className="w-2.5 h-2.5" />
+            </button>
+          )}
+          <span className="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">
+            {card.unit}
+          </span>
+        </div>
       </div>
 
       <table className="w-full text-[11px]">
         <tbody className="divide-y divide-slate-100">
-          {card.lines.map((line) => {
+          {[...card.lines]
+            .sort((a, b) => getIngredientRank(a.item) - getIngredientRank(b.item))
+            .map((line) => {
             const isTotal = line.item.toLowerCase().startsWith("total");
             return (
               <tr
