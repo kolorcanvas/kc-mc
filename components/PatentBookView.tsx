@@ -16,9 +16,11 @@ import {
   BookOpen,
   Calculator,
   CheckCircle2,
+  ExternalLink,
   FlaskConical,
   Layers,
   Lightbulb,
+  Wrench,
 } from "lucide-react";
 
 type PatentTab = "akzo" | "valspar" | "lorama" | "glidden";
@@ -124,6 +126,12 @@ export default function PatentBookView() {
                 {t.label}
               </button>
             ))}
+            <Link
+              href="/lab-guide"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition text-amber-300 hover:text-white hover:bg-amber-700/50"
+            >
+              <Wrench className="w-3.5 h-3.5" /> Lab Guide
+            </Link>
           </nav>
         </div>
       </header>
@@ -148,7 +156,15 @@ export default function PatentBookView() {
                   (score jumps from <strong>0–1</strong> to <strong>4–5 / 5</strong>!).
                 </p>
               </div>
-              <div className="shrink-0 flex items-center gap-2 text-xs">
+              <div className="shrink-0 flex flex-wrap items-center gap-2 text-xs">
+                <a
+                  href={encodeURI("/PDFs/US20150291821A1 (1).pdf")}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 bg-slate-900 hover:bg-slate-800 text-white font-semibold px-2.5 py-1 rounded-lg"
+                >
+                  Open US Patent PDF <ExternalLink className="w-3 h-3" />
+                </a>
                 <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-1 rounded-lg">
                   Ex. 3 (With PPG): 4–5 / 5
                 </span>
@@ -362,16 +378,26 @@ export default function PatentBookView() {
         {/* === VALSPAR 11-COLORANT POS PATENT === */}
         {tab === "valspar" && (
           <div className="space-y-5">
-            <div className="bg-slate-900 text-white rounded-xl p-5">
-              <div className="text-xs font-bold text-teal-300 uppercase">
-                US 8,822,580 B2 — Valspar Sourcing Inc. (Tables 2–12)
-              </div>
+            <div className="bg-slate-900 text-white rounded-xl p-5 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-teal-300 uppercase">
+                  US 8,822,580 B2 — Valspar Sourcing Inc. (Tables 2–12)
+                </div>
               <h2 className="text-lg font-bold mt-0.5">
                 Complete 11-Colorant POS Array: Original vs. Reformulated (Anti-Plugging)
               </h2>
               <p className="text-xs text-slate-300 mt-1">
                 Values below are <strong>vol%</strong> (as published in the patent, because POS dispensers dose by volume). Notice how Valspar cut <strong>Talc</strong> on plugging-prone colors (e.g., <strong>Phthalo Blue: 19.7% → 11.4%</strong>, <strong>Red Oxide: 5.9% → 0.0%</strong>) and adjusted PEG 300 so every single colorant achieved <strong>≥ 24 h Sand Trail</strong> and <strong>Blocking ≥ 4</strong>!
               </p>
+              </div>
+              <a
+                href={encodeURI("/PDFs/Must Read patents/AAA- Tints with Extnder FOR POS MACHINES -8822580 patent (1).pdf")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0"
+              >
+                Open Valspar PDF <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
 
             {/* Key Takeaways */}
@@ -426,10 +452,11 @@ export default function PatentBookView() {
         {/* === LORAMA PATENT === */}
         {tab === "lorama" && (
           <div className="space-y-5">
-            <div className="bg-slate-900 text-white rounded-xl p-5">
-              <div className="text-xs font-bold text-teal-300 uppercase">
-                WO2012034208A1 / US 9,080,030 B2 — Lorama Inc.
-              </div>
+            <div className="bg-slate-900 text-white rounded-xl p-5 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-teal-300 uppercase">
+                  WO2012034208A1 / US 9,080,030 B2 — Lorama Inc.
+                </div>
               <h2 className="text-lg font-bold mt-0.5">
                 Low-Cost VOC- &amp; APE-Free Universal Vehicle (Intermediate 23A) + 8 Colorant Tables
               </h2>
@@ -439,6 +466,15 @@ export default function PatentBookView() {
                 <strong>14+ days open-air dry time</strong> and stays fluid at <strong>-15 °C</strong>{" "}
                 (whereas pure PEG-400 freezes solid!).
               </p>
+              </div>
+              <a
+                href={encodeURI("/PDFs/WO2012034208A1 (1) (1).pdf")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0"
+              >
+                Open Lorama PDF <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
 
             {/* Key Takeaways */}
@@ -522,13 +558,23 @@ export default function PatentBookView() {
           <div className="space-y-5">
             {renderHighlights("glidden")}
             <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 space-y-4">
-            <div>
-              <div className="text-xs font-bold text-teal-700 uppercase">
-                US 5,340,394 — The Glidden Company (1994)
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold text-teal-700 uppercase">
+                  US 5,340,394 — The Glidden Company (1994)
+                </div>
+                <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                  Zero-VOC Tinting Concentrates — Key Engineering Takeaways
+                </h2>
               </div>
-              <h2 className="text-lg font-bold text-slate-900 mt-0.5">
-                Zero-VOC Tinting Concentrates — Key Engineering Takeaways
-              </h2>
+              <a
+                href={encodeURI("/PDFs/pos pigment -2-patent (1).pdf")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0"
+              >
+                Open Glidden PDF <ExternalLink className="w-3.5 h-3.5" />
+              </a>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div className="bg-teal-50 border border-teal-200 rounded-lg p-4 space-y-1.5">

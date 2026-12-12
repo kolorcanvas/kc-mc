@@ -9,6 +9,8 @@ import {
   RecipeWeights,
 } from "@/lib/colorantsData";
 import { evaluateRecipe } from "@/lib/evaluateRecipe";
+import { FULL_REF_FORMULAS } from "@/lib/fullReferenceFormulas";
+import RefFormulaCard from "./RefFormulaCard";
 import RulebookTab from "./RulebookTab";
 import QcTrialLogTab, { SavedBatch } from "./QcTrialLogTab";
 import {
@@ -17,12 +19,15 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FlaskConical,
+  IndianRupee,
   Info,
+  Printer,
   RotateCcw,
   Save,
   ShieldAlert,
   Sparkles,
   Thermometer,
+  Wrench,
   XCircle,
 } from "lucide-react";
 
@@ -44,6 +49,10 @@ const CATEGORY_META: Record<
     label: "C. HARD — High-Tinting",
     badge: "bg-rose-100 text-rose-800 border-rose-200",
   },
+  EXTRA: {
+    label: "D. EXTRA PIGMENTS (From Docs)",
+    badge: "bg-indigo-100 text-indigo-800 border-indigo-200",
+  },
 };
 
 export default function FormulatorApp() {
@@ -53,6 +62,22 @@ export default function FormulatorApp() {
   const [batchSizeG, setBatchSizeG] = useState<number>(100);
   const [talcGrade, setTalcGrade] = useState<"2um" | "2050n">("2um");
   const [coHumectantType, setCoHumectantType] = useState<"PPG 725" | "Glycerol">("PPG 725");
+  const [usePreGel, setUsePreGel] = useState<boolean>(false);
+  const [showCost, setShowCost] = useState<boolean>(false);
+  const [costsPerKg, setCostsPerKg] = useState<Record<string, number>>({
+    pigment: 600,
+    talc: 40,
+    kaolin: 35,
+    bentoneWbs: 280,
+    hec: 650,
+    deltaS5225: 380,
+    naoh25: 40,
+    peg400: 140,
+    coHumectant: 220,
+    defoamer: 300,
+    biocide: 450,
+    water: 2,
+  });
   const [saveToast, setSaveToast] = useState(false);
 
   const [qcStates, setQcStates] = useState<
@@ -114,7 +139,45 @@ export default function FormulatorApp() {
     }));
   };
 
+  const autoDsAndNaoh = () => {
+    const baseRatio =
+      pigment.recommended.pigment > 0
+        ? pigment.recommended.deltaS5225 / pigment.recommended.pigment
+        : 0.1;
+    setRecipe((prev) => {
+      const nextDs = Number((prev.pigment * baseRatio).toFixed(2));
+      return {
+        ...prev,
+        deltaS5225: nextDs,
+        naoh25: Number((nextDs * 0.15).toFixed(2)),
+      };
+    });
+  };
+
   const grams = (pct: number) => ((pct / 100) * batchSizeG).toFixed(batchSizeG >= 1000 ? 1 : 2);
+
+  // 8% Bentone WBS Pre-Gel math: 8 g WBS + 92 g water = 100 g pre-gel
+  const preGelPct = recipe.bentoneWbs / 0.08;
+  const preGelWaterPct = preGelPct - recipe.bentoneWbs;
+  const freeWaterPct = Number((evaluation.waterPct - (usePreGel ? preGelWaterPct : 0)).toFixed(2));
+
+  const totalCostPerKg = useMemo(() => {
+    return (
+      (recipe.pigment * (costsPerKg.pigment || 0) +
+        recipe.talc * (costsPerKg.talc || 0) +
+        recipe.kaolin * (costsPerKg.kaolin || 0) +
+        recipe.bentoneWbs * (costsPerKg.bentoneWbs || 0) +
+        recipe.hec * (costsPerKg.hec || 0) +
+        recipe.deltaS5225 * (costsPerKg.deltaS5225 || 0) +
+        recipe.naoh25 * (costsPerKg.naoh25 || 0) +
+        recipe.peg400 * (costsPerKg.peg400 || 0) +
+        recipe.coHumectant * (costsPerKg.coHumectant || 0) +
+        recipe.defoamer * (costsPerKg.defoamer || 0) +
+        recipe.biocide * (costsPerKg.biocide || 0) +
+        Math.max(0, evaluation.waterPct) * (costsPerKg.water || 0)) /
+      100
+    );
+  }, [recipe, costsPerKg, evaluation.waterPct]);
 
   const saveBatch = () => {
     const summaryStatus =
@@ -150,69 +213,117 @@ export default function FormulatorApp() {
     setTimeout(() => setSaveToast(false), 2200);
   };
 
-  const inputRows: { key: keyof RecipeWeights; label: string; hint: string; accent?: boolean }[] = [
+  const inputGroups: {
+    groupTitle: string;
+    badgeClass: string;
+    rows: { key: keyof RecipeWeights; label: string; hint: string; accent?: boolean }[];
+  }[] = [
     {
-      key: "pigment",
-      label: `${pigment.code} — ${pigment.name}`,
-      hint: `SG ~${pigment.typicalSG} · ${pigment.oilAbsHint}`,
-      accent: true,
+      groupTitle: "1. Pigment",
+      badgeClass: "bg-slate-100 text-slate-700",
+      rows: [
+        {
+          key: "pigment",
+          label: `${pigment.code} — ${pigment.name}`,
+          hint: `SG ~${pigment.typicalSG} · ${pigment.oilAbsHint}`,
+          accent: true,
+        },
+      ],
     },
     {
-      key: "talc",
-      label: talcGrade === "2um" ? "Talc 2 µm (FDTALP30009)" : "Talc 2050 N (FDTALP30128)",
-      hint: talcGrade === "2um" ? "D97: 9.63 µm · OA 47.2 · pH 9.36" : "D97: 22.13 µm (CAUTION!)",
+      groupTitle: "2. Dispersant & Neutralizer",
+      badgeClass: "bg-emerald-50 text-emerald-800",
+      rows: [
+        {
+          key: "deltaS5225",
+          label: "DELTA-S 5225 (dispersant)",
+          hint: `Typ. ${pigment.deltaSDosageRange[0]}–${pigment.deltaSDosageRange[1]}% · caution > 13%`,
+        },
+        {
+          key: "naoh25",
+          label: "25% NaOH solution",
+          hint: `Auto: ${evaluation.expectedNaohPct.toFixed(2)}% (1.5 g per 10 g DS)`,
+        },
+      ],
     },
     {
-      key: "kaolin",
-      label: "Kaolin Clay (optional)",
-      hint: "SG ~2.60 · e.g. ASP 602 / china clay",
+      groupTitle: "3. Humectants (Anti-Drying)",
+      badgeClass: "bg-indigo-50 text-indigo-800",
+      rows: [
+        {
+          key: "peg400",
+          label: "PEG 400 (humectant)",
+          hint: "Density 1.125 · non-volatile",
+        },
+        {
+          key: "coHumectant",
+          label: `${coHumectantType} (co-humectant)`,
+          hint:
+            coHumectantType === "PPG 725"
+              ? "Stops open-nozzle stalactites (Akzo)"
+              : "Freeze/thaw stability + low cost (Lorama)",
+        },
+      ],
     },
     {
-      key: "bentoneWbs",
-      label: "Bentone WBS (thickener)",
-      hint: "SG 2.50 · 0.3–1.0% oxides · 0.2–0.5% org",
+      groupTitle: "4. Extenders & Clay Thickener",
+      badgeClass: "bg-teal-50 text-teal-800",
+      rows: [
+        {
+          key: "talc",
+          label: talcGrade === "2um" ? "Talc 2 µm (FDTALP30009)" : "Talc 5 µm — 2050 N (FDTALP30128)",
+          hint: talcGrade === "2um" ? "D97: 9.63 µm · OA 47.2 · pH 9.36" : "D97: 22.13 µm (CAUTION!)",
+        },
+        {
+          key: "kaolin",
+          label: "Kaolin Clay (optional)",
+          hint: "SG ~2.60 · e.g. ASP 602 / ASP 170 / china clay",
+        },
+        {
+          key: "bentoneWbs",
+          label: "Bentone WBS (thickener)",
+          hint: "SG 2.50 · 0.3–1.0% oxides · 0.2–0.5% org",
+        },
+        {
+          key: "hec",
+          label: "HEC — Natrosol 250 HBR (optional)",
+          hint: "Default 0% · Max 0.5% · Waterborne only!",
+        },
+      ],
     },
     {
-      key: "deltaS5225",
-      label: "DELTA-S 5225 (dispersant)",
-      hint: `Typ. ${pigment.deltaSDosageRange[0]}–${pigment.deltaSDosageRange[1]}% · max 13%`,
-    },
-    {
-      key: "naoh25",
-      label: "25% NaOH solution",
-      hint: `Auto: ${evaluation.expectedNaohPct.toFixed(2)}% (1.5 g per 10 g DS)`,
-    },
-    {
-      key: "peg400",
-      label: "PEG 400 (humectant)",
-      hint: "Density 1.125 · non-volatile",
-    },
-    {
-      key: "coHumectant",
-      label: `${coHumectantType} (co-humectant)`,
-      hint:
-        coHumectantType === "PPG 725"
-          ? "Stops open-nozzle stalactites (Akzo)"
-          : "Freeze/thaw stability + low cost (Lorama)",
-    },
-    {
-      key: "defoamer",
-      label: "Defoamer (e.g. DELTA-FC 1590)",
-      hint: "0.5–1.0% typical (higher for PG7)",
-    },
-    {
-      key: "biocide",
-      label: "Biocide / Preservative",
-      hint: "0.2–0.3% post-grind addition",
+      groupTitle: "5. Additives",
+      badgeClass: "bg-amber-50 text-amber-800",
+      rows: [
+        {
+          key: "defoamer",
+          label: "Defoamer (e.g. DELTA-FC 1590)",
+          hint: "0.5–1.0% typical (higher for PG7)",
+        },
+        {
+          key: "biocide",
+          label: "Biocide / Preservative",
+          hint: "0.2–0.3% post-grind addition",
+        },
+      ],
     },
   ];
 
-  const categories: DifficultyCategory[] = ["EASY", "MEDIUM", "HARD"];
+  const inputRows = inputGroups.flatMap((g) => g.rows);
+
+  const checkGroups: { title: string; ids: string[] }[] = [
+    { title: "1. Dispersant & pH", ids: ["delta-s", "naoh"] },
+    { title: "2. Humectants & Film Balance", ids: ["hum-ds", "co-humectant", "akzo-ratio"] },
+    { title: "3. Extenders, Clay & Nozzle", ids: ["min-ext", "talc-peg", "talc-grade", "hec", "valspar-total"] },
+    { title: "4. Batch Balance", ids: ["water"] },
+  ];
+
+  const categories: DifficultyCategory[] = ["EASY", "MEDIUM", "HARD", "EXTRA"];
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       {/* Header */}
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-20 shadow-sm">
+      <header className="print:hidden bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-20 shadow-sm">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-9 h-9 rounded-lg bg-teal-600 flex items-center justify-center shadow">
@@ -251,6 +362,13 @@ export default function FormulatorApp() {
               );
             })}
             <Link
+              href="/lab-guide"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition text-amber-300 hover:text-white hover:bg-amber-700/50"
+            >
+              <Wrench className="w-3.5 h-3.5" />
+              Lab Guide
+            </Link>
+            <Link
               href="/patent-book"
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition text-teal-300 hover:text-white hover:bg-teal-700/60"
             >
@@ -261,7 +379,71 @@ export default function FormulatorApp() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 print:p-0">
+        {/* Print-Only Lab Batch Sheet */}
+        <div className="hidden print:block p-6 text-slate-900 bg-white">
+          <div className="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-end">
+            <div>
+              <h1 className="text-xl font-bold">LAB BATCH SHEET — {pigment.code} {pigment.name}</h1>
+              <p className="text-xs text-slate-600">
+                Kolor Canvas Pvt. Ltd. · Batch Size: {batchSizeG} g · Talc: {talcGrade === "2um" ? "2 µm" : "5 µm (2050 N)"} · Bentone WBS: {usePreGel ? "8% Pre-Gel" : "Dry Powder"}
+              </p>
+            </div>
+            <div className="text-xs text-right">
+              <div>Date: _______________</div>
+              <div>Batch #: ____________</div>
+            </div>
+          </div>
+          <table className="w-full text-xs border border-slate-400 mb-4">
+            <thead>
+              <tr className="bg-slate-200 border-b border-slate-400">
+                <th className="py-1.5 px-2 text-left w-8">Done</th>
+                <th className="py-1.5 px-2 text-left">Raw Material</th>
+                <th className="py-1.5 px-2 text-right">wt %</th>
+                <th className="py-1.5 px-2 text-right">Target (g)</th>
+                <th className="py-1.5 px-2 text-right w-28">Actual (g)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-300">
+              {inputRows.map((row) => (
+                <tr key={row.key}>
+                  <td className="py-1.5 px-2 text-center">☐</td>
+                  <td className="py-1.5 px-2 font-semibold">{row.label}{row.key === "bentoneWbs" && usePreGel ? ` (as ${grams(preGelPct)} g of 8% Pre-Gel)` : ""}</td>
+                  <td className="py-1.5 px-2 text-right font-mono">{recipe[row.key].toFixed(2)}%</td>
+                  <td className="py-1.5 px-2 text-right font-mono">{row.key === "bentoneWbs" && usePreGel ? `${grams(preGelPct)} g` : `${grams(recipe[row.key])} g`}</td>
+                  <td className="py-1.5 px-2 text-right">__________</td>
+                </tr>
+              ))}
+              <tr className="font-bold bg-slate-50">
+                <td className="py-1.5 px-2 text-center">☐</td>
+                <td className="py-1.5 px-2">DM Water {usePreGel ? "(Free water, excl. pre-gel)" : "(90% pre-mix + 10% flush)"}</td>
+                <td className="py-1.5 px-2 text-right font-mono">{freeWaterPct.toFixed(2)}%</td>
+                <td className="py-1.5 px-2 text-right font-mono">{grams(freeWaterPct)} g</td>
+                <td className="py-1.5 px-2 text-right">__________</td>
+              </tr>
+            </tbody>
+          </table>
+          <div className="border border-slate-400 p-3 text-xs space-y-1 mb-4">
+            <div className="font-bold mb-1">Mixing Notes (Target: {pigment.targetHegmanUm} · Max Temp: &lt; {pigment.maxMillTempC} °C)</div>
+            <div>1. Pre-mix 90% water + humectants + defoamer (3 min) &nbsp;☐ &nbsp; Time: ______</div>
+            <div>2. Hydrate Bentone WBS (5 min) &nbsp;☐ &nbsp; 3. Add DELTA-S 5225 (turbid) &nbsp;☐</div>
+            <div>4. Add 25% NaOH until CLEAR RED-TRANSPARENT (pH 8.0–8.5) &nbsp;☐ &nbsp; pH: ______</div>
+            <div>5. Add Pigment + Talc → Grind &nbsp;☐ &nbsp; Temp: ______ °C &nbsp; Hegman: ______ µm</div>
+            <div>6. Flush 10% water + Biocide (10 min) &nbsp;☐</div>
+          </div>
+          <div className="grid grid-cols-4 gap-3 text-xs border border-slate-400 p-3">
+            <div>Final pH: _________</div>
+            <div>Stormer KU: _______</div>
+            <div>ΔE Acrylic: _______</div>
+            <div>ΔE Alkyd: _________</div>
+            <div>Syringe 18h: ______</div>
+            <div>Sand Trail: _______</div>
+            <div>Cost ₹/kg: {totalCostPerKg.toFixed(1)}</div>
+            <div>Operator: _________</div>
+          </div>
+        </div>
+
+        <div className="print:hidden">
         {activeTab === "rulebook" && <RulebookTab />}
 
         {activeTab === "qc" && (
@@ -279,6 +461,10 @@ export default function FormulatorApp() {
             onDeleteBatch={(id) =>
               setBatches((prev) => prev.filter((b) => b.id !== id))
             }
+            onImportBackup={(data) => {
+              if (data.qcStates) setQcStates(data.qcStates);
+              if (Array.isArray(data.batches)) setBatches(data.batches);
+            }}
           />
         )}
 
@@ -289,7 +475,7 @@ export default function FormulatorApp() {
               {/* LEFT: Pigment Picker */}
               <aside className="lg:col-span-3 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
                 <div className="px-4 py-3 bg-slate-900 text-white text-xs font-bold tracking-wide">
-                  Select Pigment (11)
+                  Select Pigment ({PIGMENTS.length})
                 </div>
                 <div className="p-2.5 space-y-3 max-h-[720px] overflow-y-auto">
                   {categories.map((cat) => (
@@ -395,7 +581,7 @@ export default function FormulatorApp() {
                       className="w-full border border-slate-300 rounded px-1.5 py-1 text-xs bg-white"
                     >
                       <option value="2um">2 µm (Preferred)</option>
-                      <option value="2050n">2050 N (Caution)</option>
+                      <option value="2050n">5 µm — 2050 N (Caution)</option>
                     </select>
                   </div>
                   <div>
@@ -432,10 +618,29 @@ export default function FormulatorApp() {
                     </button>
                   ))}
                   <button
-                    onClick={autoNaoh}
-                    className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-semibold hover:bg-teal-100 cursor-pointer"
+                    onClick={autoDsAndNaoh}
+                    className="ml-auto flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold hover:bg-emerald-100 cursor-pointer"
+                    title="Scale DELTA-S 5225 & 25% NaOH proportionally to your new Pigment %"
                   >
-                    <Sparkles className="w-3 h-3" /> Auto NaOH (1.5:10)
+                    <Sparkles className="w-3 h-3" /> Auto DS+NaOH
+                  </button>
+                  <button
+                    onClick={autoNaoh}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 font-semibold hover:bg-teal-100 cursor-pointer"
+                    title="Recalculate 25% NaOH = 1.5 g per 10 g DELTA-S 5225"
+                  >
+                    Auto NaOH
+                  </button>
+                  <button
+                    onClick={() => setUsePreGel((v) => !v)}
+                    className={`flex items-center gap-1 px-2 py-0.5 rounded border font-semibold cursor-pointer ${
+                      usePreGel
+                        ? "bg-indigo-600 text-white border-indigo-600"
+                        : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                    }`}
+                    title="Auto-calculate 8% Bentone WBS Pre-Gel in water"
+                  >
+                    8% Pre-Gel
                   </button>
                 </div>
 
@@ -446,71 +651,141 @@ export default function FormulatorApp() {
                     <span className="col-span-3 text-right">wt %</span>
                     <span className="col-span-3 text-right">Grams ({batchSizeG}g)</span>
                   </div>
-                  {inputRows.map((row) => (
-                    <div
-                      key={row.key}
-                      className={`px-4 py-2 grid grid-cols-12 items-center gap-2 ${
-                        row.accent ? "bg-teal-50/30" : ""
-                      }`}
-                    >
-                      <div className="col-span-6">
-                        <div className="text-xs font-semibold text-slate-900">{row.label}</div>
-                        <div className="text-[10px] text-slate-500">{row.hint}</div>
+                  {inputGroups.map((group) => (
+                    <div key={group.groupTitle}>
+                      <div
+                        className={`px-4 py-1 text-[10px] font-bold uppercase tracking-wide border-t border-b border-slate-100 ${group.badgeClass}`}
+                      >
+                        {group.groupTitle}
                       </div>
-                      <div className="col-span-3">
-                        <input
-                          type="number"
-                          min={0}
-                          max={100}
-                          step={row.key === "naoh25" ? 0.05 : 0.1}
-                          value={recipe[row.key]}
-                          onChange={(e) => updateField(row.key, e.target.value)}
-                          className="w-full text-right font-mono text-xs border border-slate-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-teal-500"
-                        />
-                      </div>
-                      <div className="col-span-3 text-right font-mono text-xs font-semibold text-slate-700">
-                        {grams(recipe[row.key])} g
+                      <div className="divide-y divide-slate-100">
+                        {group.rows.map((row) => (
+                          <div
+                            key={row.key}
+                            className={`px-4 py-2 grid grid-cols-12 items-center gap-2 ${
+                              row.accent ? "bg-teal-50/30" : ""
+                            }`}
+                          >
+                            <div className="col-span-6">
+                              <div className="text-xs font-semibold text-slate-900">{row.label}</div>
+                              <div className="text-[10px] text-slate-500">{row.hint}</div>
+                            </div>
+                            <div className="col-span-3">
+                              <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                step={row.key === "naoh25" ? 0.05 : 0.1}
+                                value={recipe[row.key]}
+                                onChange={(e) => updateField(row.key, e.target.value)}
+                                className="w-full text-right font-mono text-xs border border-slate-300 rounded px-2 py-1 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                              />
+                            </div>
+                            <div className="col-span-3 text-right font-mono text-xs font-semibold text-slate-700">
+                              {grams(recipe[row.key])} g
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ))}
+                  <div className="px-4 py-1 text-[10px] font-bold uppercase tracking-wide bg-sky-100/80 text-sky-900 border-t border-sky-200">
+                    6. Water Balance
+                  </div>
                   {/* Auto-balanced Water */}
                   <div
                     className={`px-4 py-2.5 grid grid-cols-12 items-center ${
-                      evaluation.waterPct < 0
+                      freeWaterPct < 0
                         ? "bg-red-50 text-red-900"
                         : "bg-sky-50/60 text-slate-900"
                     }`}
                   >
                     <div className="col-span-6">
-                      <div className="text-xs font-bold">DM Water (auto-balanced)</div>
+                      <div className="text-xs font-bold">
+                        {usePreGel ? "Free DM Water (excl. pre-gel)" : "DM Water (auto-balanced)"}
+                      </div>
                       <div className="text-[10px] text-slate-600">
-                        90% pre-mix ({grams(evaluation.waterPct * 0.9)} g) + 10% flush (
-                        {grams(evaluation.waterPct * 0.1)} g)
+                        {usePreGel
+                          ? `Weigh ${grams(preGelPct)} g of 8% Bentone WBS pre-gel (carries ${grams(preGelWaterPct)} g water)`
+                          : `90% pre-mix (${grams(evaluation.waterPct * 0.9)} g) + 10% flush (${grams(evaluation.waterPct * 0.1)} g)`}
                       </div>
                     </div>
                     <div className="col-span-3 text-right font-mono text-xs font-bold">
-                      {evaluation.waterPct.toFixed(2)} %
+                      {freeWaterPct.toFixed(2)} %
                     </div>
                     <div className="col-span-3 text-right font-mono text-xs font-bold">
-                      {grams(evaluation.waterPct)} g
+                      {grams(freeWaterPct)} g
                     </div>
                   </div>
                 </div>
 
                 {/* Action Footer */}
-                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div className="text-[11px] text-slate-600">
-                    Total Solids: <strong>{evaluation.totalSolidsPct.toFixed(1)}%</strong> · Total{" "}
-                    <strong>{(evaluation.waterPct + (100 - evaluation.waterPct)).toFixed(1)}%</strong>
+                    Solids: <strong>{evaluation.totalSolidsPct.toFixed(1)}%</strong> · Est.{" "}
+                    <strong className="text-teal-800">₹{totalCostPerKg.toFixed(1)}/kg</strong>
                   </div>
-                  <button
-                    onClick={saveBatch}
-                    className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    {saveToast ? "Saved to Log!" : "Save Batch to Trial Log"}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setShowCost((v) => !v)}
+                      className="flex items-center gap-1 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold px-2 py-1.5 rounded-lg cursor-pointer"
+                      title="Edit raw material ₹/kg prices"
+                    >
+                      <IndianRupee className="w-3.5 h-3.5" /> Cost
+                    </button>
+                    <button
+                      onClick={() => window.print()}
+                      className="flex items-center gap-1 border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" /> Print
+                    </button>
+                    <button
+                      onClick={saveBatch}
+                      className="flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {saveToast ? "Saved!" : "Save Batch"}
+                    </button>
+                  </div>
                 </div>
+
+                {/* Optional Cost-per-kg Drawer */}
+                {showCost && (
+                  <div className="px-4 py-3 bg-amber-50/60 border-t border-amber-200 text-xs space-y-2">
+                    <div className="flex items-center justify-between font-bold text-slate-800">
+                      <span>Raw Material Prices (₹ / kg)</span>
+                      <span className="text-teal-800 font-mono">
+                        Finished Colorant: ₹{totalCostPerKg.toFixed(2)} / kg
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {([
+                        ["pigment", pigment.code],
+                        ["talc", "Talc"],
+                        ["bentoneWbs", "Bentone WBS"],
+                        ["deltaS5225", "DELTA-S 5225"],
+                        ["peg400", "PEG 400"],
+                        ["coHumectant", coHumectantType],
+                        ["defoamer", "Defoamer"],
+                        ["biocide", "Biocide"],
+                        ["water", "DM Water"],
+                      ] as const).map(([k, lbl]) => (
+                        <label key={k} className="flex items-center justify-between gap-1 bg-white border border-amber-200 rounded px-2 py-1">
+                          <span className="text-[10px] text-slate-600 truncate">{lbl}</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={costsPerKg[k] ?? 0}
+                            onChange={(e) =>
+                              setCostsPerKg((prev) => ({ ...prev, [k]: Number(e.target.value) || 0 }))
+                            }
+                            className="w-14 text-right font-mono text-[11px] outline-none"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </section>
 
               {/* RIGHT: Live Guardrails & Caution Engine */}
@@ -536,51 +811,68 @@ export default function FormulatorApp() {
                     )}
                   </div>
                 </div>
-                <div className="p-2.5 space-y-2 max-h-[700px] overflow-y-auto">
-                  {evaluation.checks.map((c) => (
-                    <div
-                      key={c.id}
-                      className={`rounded-lg border p-2.5 text-xs ${
-                        c.status === "FAIL"
-                          ? "bg-red-50 border-red-300"
-                          : c.status === "WARN"
-                          ? "bg-amber-50 border-amber-300"
-                          : "bg-emerald-50/40 border-emerald-200"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-1.5 font-bold text-slate-900">
-                          {c.status === "PASS" && (
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          )}
-                          {c.status === "WARN" && (
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                          )}
-                          {c.status === "FAIL" && (
-                            <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                          )}
-                          <span>{c.label}</span>
+                <div className="p-2.5 space-y-3 max-h-[700px] overflow-y-auto">
+                  {checkGroups.map((group) => {
+                    const items = group.ids
+                      .map((id) => evaluation.checks.find((c) => c.id === id))
+                      .filter((x): x is NonNullable<typeof x> => Boolean(x));
+                    return (
+                      <div key={group.title} className="space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500 px-1">
+                          {group.title}
                         </div>
-                        <span className="font-mono font-bold text-[11px] shrink-0 text-slate-800">
-                          {c.valueText}
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-700 mt-1">{c.message}</div>
-                      <div className="text-[10px] text-slate-500 mt-1">
-                        <strong>Target:</strong> {c.targetText}
-                      </div>
-                      {c.status !== "PASS" && (
-                        <div className="mt-1.5 pt-1.5 border-t border-black/10 grid grid-cols-1 gap-0.5 text-[10px]">
-                          <div className="text-amber-900">
-                            <strong>If too low:</strong> {c.ifTooLow}
+                        {items.map((c) => (
+                          <div
+                            key={c.id}
+                            className={`rounded-lg border p-2.5 text-xs ${
+                              c.status === "FAIL"
+                                ? "bg-red-50 border-red-300"
+                                : c.status === "WARN"
+                                ? "bg-amber-50 border-amber-300"
+                                : "bg-emerald-50/40 border-emerald-200"
+                            }`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                                {c.status === "PASS" && (
+                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                                )}
+                                {c.status === "WARN" && (
+                                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                                )}
+                                {c.status === "FAIL" && (
+                                  <XCircle className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                                )}
+                                <span>{c.label}</span>
+                              </div>
+                              <span className="font-mono font-bold text-[11px] shrink-0 text-slate-800">
+                                {c.valueText}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-700 mt-1">{c.message}</div>
+                            <div className="text-[10px] text-slate-500 mt-1">
+                              <strong>Target:</strong> {c.targetText}
+                            </div>
+                            {c.status !== "PASS" && (
+                              <div className="mt-1.5 pt-1.5 border-t border-black/10 grid grid-cols-1 gap-1 text-[10px]">
+                                {c.howToFix && (
+                                  <div className="bg-white/80 border border-teal-200 rounded px-2 py-1 text-teal-900 font-semibold">
+                                    → How to fix: {c.howToFix}
+                                  </div>
+                                )}
+                                <div className="text-amber-900">
+                                  <strong>If too low:</strong> {c.ifTooLow}
+                                </div>
+                                <div className="text-red-900">
+                                  <strong>If too high:</strong> {c.ifTooHigh}
+                                </div>
+                              </div>
+                            )}
                           </div>
-                          <div className="text-red-900">
-                            <strong>If too high:</strong> {c.ifTooHigh}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
+                        ))}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             </div>
@@ -624,10 +916,10 @@ export default function FormulatorApp() {
                 <ol className="space-y-2 text-xs text-slate-700">
                   {[
                     `Pre-mix liquids (3 min): ${grams(evaluation.waterPct * 0.9)} g DM Water (90%) + ${grams(recipe.peg400)} g PEG 400 + ${grams(recipe.coHumectant)} g ${coHumectantType} + ${grams(recipe.defoamer)} g Defoamer.`,
-                    `Hydrate thickener (5 min): Add ${grams(recipe.bentoneWbs)} g Bentone WBS under good shear (or use equivalent 8% pre-gel in water).`,
+                    `Hydrate thickener (5 min): Add ${grams(recipe.bentoneWbs)} g Bentone WBS${recipe.hec > 0 ? ` + ${grams(recipe.hec)} g HEC (waterborne only!)` : ""} under good shear (or use equivalent 8% pre-gel in water).`,
                     `Add dispersant (2 min): Slowly add ${grams(recipe.deltaS5225)} g DELTA-S 5225. Liquid turns completely turbid/milky.`,
                     `Neutralize (5 min): Slowly add ${grams(recipe.naoh25)} g of 25% NaOH until turbid liquid turns CLEAR, RED-TRANSPARENT (pH 8.0–8.5).`,
-                    `Pigment, Talc & Grind: Add ${grams(recipe.pigment)} g ${pigment.code}${recipe.talc > 0 ? ` + ${grams(recipe.talc)} g Talc (${talcGrade === "2um" ? "2 µm" : "2050 N"})` : ""}${recipe.kaolin > 0 ? ` + ${grams(recipe.kaolin)} g Kaolin` : ""}. Mill to ${pigment.targetHegmanUm}; keep < ${pigment.maxMillTempC} °C.`,
+                    `Pigment, Talc & Grind: Add ${grams(recipe.pigment)} g ${pigment.code}${recipe.talc > 0 ? ` + ${grams(recipe.talc)} g Talc (${talcGrade === "2um" ? "2 µm" : "5 µm — 2050 N"})` : ""}${recipe.kaolin > 0 ? ` + ${grams(recipe.kaolin)} g Kaolin` : ""}. Mill to ${pigment.targetHegmanUm}; keep < ${pigment.maxMillTempC} °C.`,
                     `Post-add flush (10 min): Rinse with ${grams(evaluation.waterPct * 0.1)} g DM Water (10%) + ${grams(recipe.biocide)} g Biocide. Check final pH (8.0–9.0).`,
                   ].map((step, i) => (
                     <li key={i} className="flex gap-2.5 items-start">
@@ -641,42 +933,55 @@ export default function FormulatorApp() {
               </section>
             </div>
 
-            {/* Multi-Source Comparison Cards */}
+            {/* Multi-Source Full Reference Formulations */}
             <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
               <div className="px-5 py-3 bg-slate-900 text-white text-sm font-bold">
-                Multi-Source Comparison Data for {pigment.code} — {pigment.name}
+                Full Reference Formulations for {pigment.code} — {pigment.name}
               </div>
-              <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-                {pigment.sources.map((s) => (
-                  <div
-                    key={`${s.source}-${s.docRef}`}
-                    className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/50 space-y-1.5 text-xs"
-                  >
-                    <div>
-                      <div className="font-bold text-slate-900">{s.source}</div>
-                      <div className="text-[10px] text-teal-700 font-mono">{s.docRef}</div>
+              {FULL_REF_FORMULAS[pigment.id] ? (
+                <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-start">
+                  {FULL_REF_FORMULAS[pigment.id].map((card) => (
+                    <RefFormulaCard
+                      key={`${card.source}-${card.docRef}`}
+                      pigmentId={pigment.id}
+                      card={card}
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="p-4 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {pigment.sources.map((s) => (
+                    <div
+                      key={`${s.source}-${s.docRef}`}
+                      className="border border-slate-200 rounded-lg p-3.5 bg-slate-50/50 space-y-1.5 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-slate-900">{s.source}</div>
+                        <div className="text-[10px] text-teal-700 font-mono">{s.docRef}</div>
+                      </div>
+                      <div className="pt-1.5 border-t border-slate-200 space-y-1">
+                        <div>
+                          <span className="text-slate-500">Pigment: </span>
+                          <span className="font-semibold text-slate-900">{s.pigmentLoading}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Extender/Clay: </span>
+                          <span className="font-semibold text-slate-900">{s.extenderInfo}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500">Dispersant: </span>
+                          <span className="font-medium text-slate-800">{s.dispersantInfo}</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600 pt-0.5">{s.notes}</div>
+                      </div>
                     </div>
-                    <div className="pt-1.5 border-t border-slate-200 space-y-1">
-                      <div>
-                        <span className="text-slate-500">Pigment: </span>
-                        <span className="font-semibold text-slate-900">{s.pigmentLoading}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Extender/Clay: </span>
-                        <span className="font-semibold text-slate-900">{s.extenderInfo}</span>
-                      </div>
-                      <div>
-                        <span className="text-slate-500">Dispersant: </span>
-                        <span className="font-medium text-slate-800">{s.dispersantInfo}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-600 pt-0.5">{s.notes}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </section>
           </div>
         )}
+        </div>
       </main>
     </div>
   );

@@ -1,0 +1,255 @@
+"use client";
+
+import { useState } from "react";
+import { FullRefCard } from "@/lib/fullReferenceFormulas";
+import {
+  AKZO_EX1_WITH_PPG,
+  AKZO_EXA_NO_PPG,
+  AKZO_LETDOWN_SPLITS,
+  AKZO_STRONG_BASE_MAP,
+  getPdfUrl,
+  LORAMA_INT_23A,
+} from "@/lib/pdfLinksAndSubBases";
+import { ChevronDown, ChevronUp, ExternalLink, Layers } from "lucide-react";
+
+interface RefFormulaCardProps {
+  pigmentId: string;
+  card: FullRefCard;
+}
+
+export default function RefFormulaCard({ pigmentId, card }: RefFormulaCardProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [extWithPpg, setExtWithPpg] = useState(true);
+
+  const pdfUrl = getPdfUrl(card.docRef, card.source);
+  const isAkzo =
+    card.source.toLowerCase().includes("akzo") && Boolean(AKZO_LETDOWN_SPLITS[pigmentId]);
+  const isLorama = card.source.toLowerCase().includes("lorama");
+
+  const loramaIntLine = isLorama
+    ? card.lines.find((l) => l.item.toLowerCase().includes("intermediate 23a"))
+    : undefined;
+  const loramaIntPct = loramaIntLine ? parseFloat(loramaIntLine.qty) || 0 : 0;
+
+  // Build merged Akzo ingredient breakdown when expanded
+  const renderAkzoBreakdown = () => {
+    const split = AKZO_LETDOWN_SPLITS[pigmentId];
+    const strong = AKZO_STRONG_BASE_MAP[pigmentId];
+    const extItems = extWithPpg ? AKZO_EX1_WITH_PPG : AKZO_EXA_NO_PPG;
+    if (!split || !strong) return null;
+
+    const allNames: string[] = [];
+    const addName = (n: string) => {
+      if (!allNames.includes(n)) allNames.push(n);
+    };
+    strong.items.forEach((i) => addName(i.name));
+    extItems.forEach((i) => addName(i.name));
+    if (split.extraPpg > 0) addName("PPG 725 (Humectant / Anti-stalactite)");
+    if (split.extraPeg > 0) addName("PEG 400 (Humectant)");
+
+    const mapFrom = (items: { name: string; pct: number }[], scale: number) => {
+      const m: Record<string, number> = {};
+      items.forEach((i) => {
+        m[i.name] = (i.pct * scale) / 100;
+      });
+      return m;
+    };
+
+    const sMap = mapFrom(strong.items, split.strongPct);
+    const eMap = mapFrom(extItems, split.extPct);
+    const dMap: Record<string, number> = {
+      "Water (Carrier)": split.extraWater,
+      "PPG 725 (Humectant / Anti-stalactite)": split.extraPpg,
+      "PEG 400 (Humectant)": split.extraPeg,
+      "Biocides (Dowicil+Kathon+Proxel+PW40)": split.extraAdd,
+    };
+
+    return (
+      <div className="border-t border-teal-200 bg-teal-50/40 p-2.5 space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
+          <span className="font-bold text-teal-900">
+            Expanded Base Breakdown (Final wt%)
+          </span>
+          <div className="flex gap-1">
+            <button
+              onClick={() => setExtWithPpg(true)}
+              className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer border ${
+                extWithPpg
+                  ? "bg-emerald-600 text-white border-emerald-600"
+                  : "bg-white text-slate-600 border-slate-300"
+              }`}
+            >
+              Ex. 1 (With PPG)
+            </button>
+            <button
+              onClick={() => setExtWithPpg(false)}
+              className={`px-1.5 py-0.5 rounded font-semibold cursor-pointer border ${
+                !extWithPpg
+                  ? "bg-red-600 text-white border-red-600"
+                  : "bg-white text-slate-600 border-slate-300"
+              }`}
+            >
+              Ex. A (No PPG)
+            </button>
+          </div>
+        </div>
+        <div className="overflow-x-auto bg-white border border-teal-200 rounded">
+          <table className="w-full text-[10px]">
+            <thead>
+              <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <th className="py-1 px-2 text-left">Ingredient</th>
+                <th className="py-1 px-1.5 text-right text-indigo-800">
+                  Strong ({split.strongPct.toFixed(1)}%)
+                </th>
+                <th className="py-1 px-1.5 text-right text-teal-800">
+                  Extender ({split.extPct.toFixed(1)}%)
+                </th>
+                <th className="py-1 px-1.5 text-right font-bold text-slate-900">
+                  Total %
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 font-mono">
+              {allNames.map((n) => {
+                const sv = sMap[n] || 0;
+                const ev = eMap[n] || 0;
+                const dv = dMap[n] || 0;
+                const tot = sv + ev + dv;
+                return (
+                  <tr key={n}>
+                    <td className="py-1 px-2 font-sans text-slate-800">{n}</td>
+                    <td className="py-1 px-1.5 text-right text-indigo-800">
+                      {sv > 0 ? sv.toFixed(2) : "—"}
+                    </td>
+                    <td className="py-1 px-1.5 text-right text-teal-800">
+                      {ev > 0 ? ev.toFixed(2) : "—"}
+                    </td>
+                    <td className="py-1 px-1.5 text-right font-bold text-slate-900">
+                      {tot.toFixed(2)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="text-[10px] text-slate-600">
+          Total includes direct let-down additions ({split.extraWater}% Water, {split.extraPpg}% PPG 725, {split.extraPeg}% PEG 400).
+        </div>
+      </div>
+    );
+  };
+
+  const renderLoramaBreakdown = () => {
+    if (!loramaIntPct) return null;
+    return (
+      <div className="border-t border-indigo-200 bg-indigo-50/40 p-2.5 space-y-1.5">
+        <div className="text-[10px] font-bold text-indigo-900">
+          Intermediate 23A Breakdown ({loramaIntPct.toFixed(1)}% of total batch)
+        </div>
+        <div className="bg-white border border-indigo-200 rounded overflow-hidden">
+          <table className="w-full text-[10px]">
+            <thead>
+              <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                <th className="py-1 px-2 text-left">Component</th>
+                <th className="py-1 px-2 text-right">In 100% Int. 23A</th>
+                <th className="py-1 px-2 text-right font-bold text-indigo-900">
+                  In Final Colorant
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 font-mono">
+              {LORAMA_INT_23A.map((item) => (
+                <tr key={item.name}>
+                  <td className="py-1 px-2 font-sans text-slate-800">{item.name}</td>
+                  <td className="py-1 px-2 text-right text-slate-500">{item.pct.toFixed(1)}%</td>
+                  <td className="py-1 px-2 text-right font-bold text-indigo-900">
+                    {((item.pct * loramaIntPct) / 100).toFixed(2)}%
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className={`border border-slate-200 rounded-lg overflow-hidden bg-white shadow-xs ${
+        expanded && isAkzo ? "md:col-span-2" : ""
+      }`}
+    >
+      <div className="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="text-xs font-bold text-slate-900">{card.source}</div>
+          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+            {pdfUrl ? (
+              <a
+                href={pdfUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[10px] font-mono text-teal-700 hover:text-teal-900 underline decoration-teal-400"
+                title="Open source PDF in new tab"
+              >
+                {card.docRef}
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
+            ) : (
+              <span className="text-[10px] text-teal-700 font-mono">{card.docRef}</span>
+            )}
+          </div>
+        </div>
+        <span className="text-[10px] font-bold bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded shrink-0">
+          {card.unit}
+        </span>
+      </div>
+
+      <table className="w-full text-[11px]">
+        <tbody className="divide-y divide-slate-100">
+          {card.lines.map((line) => {
+            const isTotal = line.item.toLowerCase().startsWith("total");
+            return (
+              <tr
+                key={line.item}
+                className={
+                  isTotal ? "bg-teal-50/70 font-bold text-slate-900" : "hover:bg-slate-50"
+                }
+              >
+                <td className="py-1 px-3 text-slate-800">{line.item}</td>
+                <td className="py-1 px-3 text-right font-mono text-slate-900 whitespace-nowrap">
+                  {line.qty}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      {(isAkzo || isLorama) && (
+        <button
+          onClick={() => setExpanded((v) => !v)}
+          className="w-full px-3 py-1.5 bg-teal-50 hover:bg-teal-100 border-t border-teal-200 text-[11px] font-bold text-teal-900 flex items-center justify-center gap-1.5 transition cursor-pointer"
+        >
+          <Layers className="w-3 h-3" />
+          {expanded
+            ? "Hide Sub-Base Breakdown"
+            : isAkzo
+            ? "Expand Extender + Strong Base Columns"
+            : "Expand Intermediate 23A Ingredients"}
+          {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+        </button>
+      )}
+
+      {expanded && isAkzo && renderAkzoBreakdown()}
+      {expanded && isLorama && renderLoramaBreakdown()}
+
+      {card.footerNote && (
+        <div className="px-3 py-1.5 bg-amber-50/70 border-t border-amber-100 text-[10px] text-slate-700">
+          {card.footerNote}
+        </div>
+      )}
+    </div>
+  );
+}

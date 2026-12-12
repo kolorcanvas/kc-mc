@@ -9,6 +9,7 @@ export interface CheckResult {
   valueText: string;
   targetText: string;
   message: string;
+  howToFix?: string;
   ifTooLow: string;
   ifTooHigh: string;
 }
@@ -40,6 +41,7 @@ export function evaluateRecipe(
     recipe.talc +
     recipe.kaolin +
     recipe.bentoneWbs +
+    recipe.hec +
     recipe.deltaS5225 +
     recipe.naoh25 +
     recipe.peg400 +
@@ -93,6 +95,10 @@ export function evaluateRecipe(
       : talcToPegWt > 3.7
       ? "WARN"
       : "PASS";
+  const talcFix =
+    talcStatus !== "PASS"
+      ? `Currently ${recipe.talc.toFixed(1)}% Talc ÷ ${recipe.peg400.toFixed(1)}% PEG 400 = ${talcToPegWt.toFixed(2)}:1. To reach 3.7:1, decrease Talc by ${(recipe.talc - 3.7 * recipe.peg400).toFixed(1)}% OR increase PEG 400 by ${(recipe.talc / 3.7 - recipe.peg400).toFixed(1)}%.`
+      : undefined;
   checks.push({
     id: "talc-peg",
     label: "Talc : PEG 400 (Weight Ratio)",
@@ -107,6 +113,7 @@ export function evaluateRecipe(
         : talcToPegWt > 3.7
         ? "Above ideal 3.7:1 wt — watch nozzle tip closely in 24 h Sand Trail test."
         : "Safe zone — talc will not wick humectant dry at the POS nozzle.",
+    howToFix: talcFix,
     ifTooLow: "If pigment < 51% and total clay+extender < 2%, colorant may drip or settle.",
     ifTooHigh: "Talc absorbs liquid at the tip → dries hard and plugs uncapped POS nozzles.",
   });
@@ -118,6 +125,16 @@ export function evaluateRecipe(
       : solidsToLiquidsWt < 1.0 || solidsToLiquidsWt > 2.1
       ? "WARN"
       : "PASS";
+  let akzoFix: string | undefined;
+  if (solidsToLiquidsWt > 2.1) {
+    const needLiq = totalSolidsPct / 2.1 - humectantPlusDispersantPct;
+    const cutSolids = totalSolidsPct - 2.1 * humectantPlusDispersantPct;
+    akzoFix = `Currently ${totalSolidsPct.toFixed(1)}% Solids ÷ ${humectantPlusDispersantPct.toFixed(1)}% (Hum+DS) = ${solidsToLiquidsWt.toFixed(2)}:1. To reach 2.1:1: increase Humectant/DELTA-S by +${needLiq.toFixed(2)}% OR decrease Solids (Pig/Talc/Clay) by −${cutSolids.toFixed(2)}%.`;
+  } else if (solidsToLiquidsWt < 1.0) {
+    const needSolids = 1.0 * humectantPlusDispersantPct - totalSolidsPct;
+    const cutLiq = humectantPlusDispersantPct - totalSolidsPct / 1.0;
+    akzoFix = `Currently ${totalSolidsPct.toFixed(1)}% Solids ÷ ${humectantPlusDispersantPct.toFixed(1)}% (Hum+DS) = ${solidsToLiquidsWt.toFixed(2)}:1. To reach 1.0:1: increase Solids (Pig/Talc/Clay) by +${needSolids.toFixed(2)}% OR decrease Humectant/DELTA-S by −${cutLiq.toFixed(2)}%.`;
+  }
   checks.push({
     id: "akzo-ratio",
     label: "Solids : (Humectant + DELTA-S 5225)",
@@ -132,6 +149,7 @@ export function evaluateRecipe(
         : solidsToLiquidsWt < 1.0 || solidsToLiquidsWt > 2.1
         ? "Acceptable (inside 0.8–2.75:1), though outside the 1.0–2.1:1 sweet spot."
         : "Right in Akzo Nobel's ideal sweet spot (1.0–2.1:1 wt).",
+    howToFix: akzoFix,
     ifTooLow: "Final tinted paint film stays soft, tacky, and easily damaged/blocked.",
     ifTooHigh: "Colorant dries inside or at the nozzle outlet, causing plugs/inaccurate dosing.",
   });
@@ -145,6 +163,12 @@ export function evaluateRecipe(
       : humectantPlusDispersantPct < 10
       ? "WARN"
       : "PASS";
+  const humDsFix =
+    humectantPlusDispersantPct > 24
+      ? `Currently ${totalHumectantPct.toFixed(1)}% Humectant + ${recipe.deltaS5225.toFixed(1)}% DELTA-S = ${humectantPlusDispersantPct.toFixed(1)}%. Decrease Humectant or DELTA-S by −${(humectantPlusDispersantPct - 23.5).toFixed(1)}% to hit the 23.5% ideal ceiling.`
+      : humectantPlusDispersantPct < 10
+      ? `Currently ${humectantPlusDispersantPct.toFixed(1)}%. Increase PEG 400 / ${coHumectantType} by +${(13 - humectantPlusDispersantPct).toFixed(1)}% to reach at least 13%.`
+      : undefined;
   checks.push({
     id: "hum-ds",
     label: "Combined Humectant + DELTA-S 5225",
@@ -159,6 +183,7 @@ export function evaluateRecipe(
         : humectantPlusDispersantPct < 10
         ? "Very low humectant+dispersant — tip may dry out quickly in open nozzles."
         : "Well balanced — protects open nozzles without softening paint film.",
+    howToFix: humDsFix,
     ifTooLow: "Short open time → nozzle crusting and hard plugs overnight.",
     ifTooHigh: "Plasticizes paint binder → soft film, slow drying, sticking/blocking.",
   });
@@ -170,6 +195,12 @@ export function evaluateRecipe(
       : recipe.deltaS5225 < pigment.deltaSDosageRange[0] * 0.85
       ? "WARN"
       : "PASS";
+  const dsFix =
+    recipe.deltaS5225 > 13
+      ? `Reduce DELTA-S 5225 by −${(recipe.deltaS5225 - 13).toFixed(2)}% (and re-run Auto NaOH). If pigment paste gets too thick, reduce Pigment % instead.`
+      : recipe.deltaS5225 < pigment.deltaSDosageRange[0] * 0.85
+      ? `Consider raising DELTA-S 5225 by +${(pigment.deltaSDosageRange[0] - recipe.deltaS5225).toFixed(2)}% (and click Auto NaOH).`
+      : undefined;
   checks.push({
     id: "delta-s",
     label: "DELTA-S 5225 Dispersant Alone",
@@ -182,6 +213,7 @@ export function evaluateRecipe(
         : recipe.deltaS5225 < pigment.deltaSDosageRange[0] * 0.85
         ? "May be too low for proper pigment wetting — watch for thick paste or flocculation."
         : "Within Delta dosage guideline and Akzo's ≤ 13 wt% water-resistance limit.",
+    howToFix: dsFix,
     ifTooLow: "Poor wetting, thick grinding paste, weak color strength, settling/flocculation.",
     ifTooHigh: "Ruins dried paint water resistance (blistering) and increases foaming.",
   });
@@ -202,6 +234,10 @@ export function evaluateRecipe(
         : recipe.naoh25 > expectedNaohPct + 0.15
         ? `Slightly above 1.5:10 ratio — check final batch pH stays ≤ 9.0 (talc slurry is pH 9.35).`
         : "Matches Delta's exact 1.5:10 rule (turbid → clear red-transparent).",
+    howToFix:
+      naohStatus !== "PASS"
+        ? `Click "Auto NaOH" to set 25% NaOH to ${expectedNaohPct.toFixed(2)}% (1.5 g per 10 g of ${recipe.deltaS5225.toFixed(2)}% DELTA-S).`
+        : undefined,
     ifTooLow: "DELTA-S 5225 stays milky/inactive → thick paste, poor dispersion, settling.",
     ifTooHigh: "High pH (> 9.5) harms stability, sensitive organics, and metal dispenser parts.",
   });
@@ -286,6 +322,25 @@ export function evaluateRecipe(
         : "MICRON TALC 2 MICRON fits inside the < 10 µm Hegman target.",
     ifTooLow: "Finer talc has slightly higher oil absorption (47.2 vs 42.2 g/100g) — watch viscosity.",
     ifTooHigh: "Particles > 15–20 µm settle faster and abrade POS dispensing valves/seals.",
+  });
+
+  // 11. HEC (Cellulosic Thickener) Check — default 0%, max 0.5%, solventborne warning
+  const hecStatus: CheckStatus =
+    recipe.hec > 0.5 ? "FAIL" : recipe.hec > 0 ? "WARN" : "PASS";
+  checks.push({
+    id: "hec",
+    label: "HEC Cellulosic Thickener (Natrosol 250 HBR)",
+    status: hecStatus,
+    valueText: `${recipe.hec.toFixed(2)} wt%`,
+    targetText: "0% (universal) · Max ≤ 0.5% (waterborne only)",
+    message:
+      recipe.hec > 0.5
+        ? "FAIL: Exceeds 0.5% max limit AND NOT compatible with solvent-based / alkyd paints!"
+        : recipe.hec > 0
+        ? "CAUTION (Akzo Nobel EP2716721A1 / US20150291821A1): Cellulosic thickeners like HEC should NOT be used for solventborne / alkyd paints! Safe for waterborne only (Delta uses ~0.2% max)."
+        : "0% HEC — keeps universal compatibility with BOTH waterborne and solventborne paints.",
+    ifTooLow: "0% is preferred when tinting both water-based and solvent-based (alkyd) paints.",
+    ifTooHigh: "> 0.5% causes excess viscosity, poor pumping, and incompatibility in solvent-based paints.",
   });
 
   const failCount = checks.filter((c) => c.status === "FAIL").length;

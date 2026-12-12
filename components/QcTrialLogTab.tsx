@@ -1,7 +1,8 @@
 "use client";
 
+import { useRef, useState } from "react";
 import { QC_TESTS } from "@/lib/colorantsData";
-import { CheckCircle2, ClipboardList, Download, Trash2 } from "lucide-react";
+import { CheckCircle2, ClipboardList, Download, GitCompare, Trash2, Upload } from "lucide-react";
 
 export interface SavedBatch {
   id: string;
@@ -32,6 +33,10 @@ interface QcTrialLogTabProps {
   batches: SavedBatch[];
   onUpdateBatchField: (id: string, field: "pH" | "viscosity" | "hegman" | "notes", value: string) => void;
   onDeleteBatch: (id: string) => void;
+  onImportBackup: (data: {
+    qcStates?: Record<string, { status: "PENDING" | "PASS" | "FAIL"; note: string }>;
+    batches?: SavedBatch[];
+  }) => void;
 }
 
 export default function QcTrialLogTab({
@@ -40,7 +45,50 @@ export default function QcTrialLogTab({
   batches,
   onUpdateBatchField,
   onDeleteBatch,
+  onImportBackup,
 }: QcTrialLogTabProps) {
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const toggleCompare = (id: string) => {
+    setCompareIds((prev) =>
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length < 2
+        ? [...prev, id]
+        : [prev[1], id]
+    );
+  };
+
+  const exportJson = () => {
+    const payload = JSON.stringify({ qcStates, batches, exportedAt: new Date().toISOString() }, null, 2);
+    const blob = new Blob([payload], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "POS_Colorants_Lab_Backup.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        onImportBackup(parsed);
+      } catch {
+        alert("Invalid JSON backup file.");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  };
+
+  const cmpA = batches.find((b) => b.id === compareIds[0]);
+  const cmpB = batches.find((b) => b.id === compareIds[1]);
   const exportCsv = () => {
     const headers = [
       "Date",
@@ -153,15 +201,35 @@ export default function QcTrialLogTab({
               Saved Lab Batch Trial Log ({batches.length})
             </h2>
           </div>
-          {batches.length > 0 && (
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json"
+              onChange={handleImport}
+              className="hidden"
+            />
             <button
-              onClick={exportCsv}
-              className="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-3 py-1 rounded-md transition cursor-pointer"
+              onClick={() => fileRef.current?.click()}
+              className="flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-2.5 py-1 rounded-md transition cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
-              Export CSV
+              <Upload className="w-3.5 h-3.5" /> Restore JSON
             </button>
-          )}
+            <button
+              onClick={exportJson}
+              className="flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-2.5 py-1 rounded-md transition cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" /> Backup JSON
+            </button>
+            {batches.length > 0 && (
+              <button
+                onClick={exportCsv}
+                className="flex items-center gap-1 bg-white/15 hover:bg-white/25 text-white text-xs font-medium px-2.5 py-1 rounded-md transition cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" /> Export CSV
+              </button>
+            )}
+          </div>
         </div>
         {batches.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">
@@ -173,6 +241,7 @@ export default function QcTrialLogTab({
             <table className="w-full text-xs">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                  <th className="py-2 px-2">Cmp</th>
                   <th className="py-2 px-3">Date / Pigment</th>
                   <th className="py-2 px-2">Size</th>
                   <th className="py-2 px-2">Pig / Talc / WBS</th>
@@ -189,6 +258,15 @@ export default function QcTrialLogTab({
               <tbody className="divide-y divide-slate-100">
                 {batches.map((b) => (
                   <tr key={b.id} className="hover:bg-slate-50 align-middle">
+                    <td className="py-2 px-2 text-center">
+                      <input
+                        type="checkbox"
+                        checked={compareIds.includes(b.id)}
+                        onChange={() => toggleCompare(b.id)}
+                        className="accent-teal-600 cursor-pointer"
+                        title="Select up to 2 batches to compare"
+                      />
+                    </td>
                     <td className="py-2 px-3">
                       <div className="font-bold text-slate-900">
                         {b.pigmentCode} — {b.pigmentName}
@@ -268,6 +346,66 @@ export default function QcTrialLogTab({
           </div>
         )}
       </section>
+
+      {/* Side-by-Side Batch Compare */}
+      {cmpA && cmpB && (
+        <section className="bg-white border border-teal-300 rounded-xl shadow-sm overflow-hidden">
+          <div className="px-5 py-2.5 bg-teal-50 border-b border-teal-200 flex items-center justify-between">
+            <div className="flex items-center gap-2 text-xs font-bold text-teal-900">
+              <GitCompare className="w-4 h-4" />
+              Side-by-Side Compare: {cmpA.pigmentCode} ({cmpA.date}) vs. {cmpB.pigmentCode} ({cmpB.date})
+            </div>
+            <button
+              onClick={() => setCompareIds([])}
+              className="text-[11px] font-semibold text-teal-800 hover:underline cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                  <th className="py-2 px-4">Parameter</th>
+                  <th className="py-2 px-4 text-right">Batch A ({cmpA.pigmentCode})</th>
+                  <th className="py-2 px-4 text-right">Batch B ({cmpB.pigmentCode})</th>
+                  <th className="py-2 px-4 text-right">Difference (B − A)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-mono">
+                {([
+                  ["Pigment %", cmpA.pigmentPct, cmpB.pigmentPct],
+                  ["Talc %", cmpA.talcPct, cmpB.talcPct],
+                  ["Bentone WBS %", cmpA.bentonePct, cmpB.bentonePct],
+                  ["DELTA-S 5225 %", cmpA.deltaSPct, cmpB.deltaSPct],
+                  ["25% NaOH %", cmpA.naohPct, cmpB.naohPct],
+                  ["PEG 400 %", cmpA.peg400Pct, cmpB.peg400Pct],
+                  ["Co-Humectant %", cmpA.coHumPct, cmpB.coHumPct],
+                  ["Water %", cmpA.waterPct, cmpB.waterPct],
+                ] as const).map(([label, a, b]) => {
+                  const diff = b - a;
+                  return (
+                    <tr key={label}>
+                      <td className="py-1.5 px-4 font-sans font-semibold text-slate-800">{label}</td>
+                      <td className="py-1.5 px-4 text-right">{a.toFixed(2)}%</td>
+                      <td className="py-1.5 px-4 text-right">{b.toFixed(2)}%</td>
+                      <td className={`py-1.5 px-4 text-right font-bold ${Math.abs(diff) > 0.01 ? "text-teal-800" : "text-slate-400"}`}>
+                        {diff > 0 ? `+${diff.toFixed(2)}%` : `${diff.toFixed(2)}%`}
+                      </td>
+                    </tr>
+                  );
+                })}
+                <tr className="bg-slate-50 font-sans">
+                  <td className="py-1.5 px-4 font-semibold">pH / Viscosity / Hegman</td>
+                  <td className="py-1.5 px-4 text-right">{cmpA.pH || "—"} / {cmpA.viscosity || "—"} / {cmpA.hegman || "—"}</td>
+                  <td className="py-1.5 px-4 text-right">{cmpB.pH || "—"} / {cmpB.viscosity || "—"} / {cmpB.hegman || "—"}</td>
+                  <td className="py-1.5 px-4 text-right text-slate-500">Lab QC</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
