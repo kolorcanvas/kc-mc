@@ -34,7 +34,8 @@ export function evaluateRecipe(
   pigment: PigmentSpec,
   recipe: RecipeWeights,
   talcGrade: "2um" | "2050n",
-  coHumectantType: "PPG 725" | "Glycerol"
+  coHumectantType: "PPG 725" | "Glycerol",
+  paintSystem: "water" | "universal" = "water"
 ): RecipeEvaluation {
   const nonWater =
     recipe.pigment +
@@ -334,23 +335,42 @@ export function evaluateRecipe(
     ifTooHigh: "Particles > 15–20 µm settle faster and abrade POS dispensing valves/seals.",
   });
 
-  // 11. HEC (Cellulosic Thickener) Check — default 0%, max 0.5%, solventborne warning
+  // 11. HEC (Cellulosic Thickener) Check — depends on Water-Based Only vs Universal mode
   const hecStatus: CheckStatus =
-    recipe.hec > 0.5 ? "FAIL" : recipe.hec > 0 ? "WARN" : "PASS";
+    recipe.hec > 0.5
+      ? "FAIL"
+      : recipe.hec > 0 && paintSystem === "universal"
+      ? "WARN"
+      : "PASS";
   checks.push({
     id: "hec",
     label: "HEC Cellulosic Thickener (Natrosol 250 HBR)",
     status: hecStatus,
     valueText: `${recipe.hec.toFixed(2)} wt%`,
-    targetText: "0% (universal) · Max ≤ 0.5% (waterborne only)",
+    targetText:
+      paintSystem === "water"
+        ? "0–0.5% OK (typ. 0.15–0.2% waterborne)"
+        : "0% (universal) · Max ≤ 0.5% (waterborne only)",
     message:
       recipe.hec > 0.5
-        ? "FAIL: Exceeds 0.5% max limit AND NOT compatible with solvent-based / alkyd paints!"
-        : recipe.hec > 0
-        ? "CAUTION (Akzo Nobel EP2716721A1 / US20150291821A1): Cellulosic thickeners like HEC should NOT be used for solventborne / alkyd paints! Safe for waterborne only (Delta uses ~0.2% max)."
-        : "0% HEC — keeps universal compatibility with BOTH waterborne and solventborne paints.",
-    ifTooLow: "0% is preferred when tinting both water-based and solvent-based (alkyd) paints.",
-    ifTooHigh: "> 0.5% causes excess viscosity, poor pumping, and incompatibility in solvent-based paints.",
+        ? "FAIL: Exceeds 0.5% max limit — causes excessive viscosity and poor POS pumping!"
+        : recipe.hec > 0 && paintSystem === "universal"
+        ? "CAUTION (Akzo Nobel EP2716721A1 / US20150291821A1): Cellulosic thickeners like HEC should NOT be used for solventborne / alkyd paints! Switch to Water-Based Only mode if not tinting alkyds."
+        : recipe.hec > 0 && paintSystem === "water"
+        ? "Valid in Water-Based Only mode! Combining 0.15–0.2% HEC + Bentone WBS boosts elasticity & anti-settling (Elementis leaflet)."
+        : "0% HEC — valid for both waterborne and solventborne systems.",
+    howToFix:
+      recipe.hec > 0.5
+        ? `Reduce HEC by −${(recipe.hec - 0.2).toFixed(2)}% (typical Delta level is 0.15–0.20%, hard max 0.50%).`
+        : recipe.hec > 0 && paintSystem === "universal"
+        ? "Set HEC to 0% and use Bentone WBS instead, OR switch Paint System to 'Water-Based Only'."
+        : undefined,
+    ifTooLow:
+      paintSystem === "water"
+        ? "If organic pigment viscosity is too thin without Bentone WBS, add 0.15–0.20% HEC."
+        : "0% is preferred when tinting both water-based and solvent-based (alkyd) paints.",
+    ifTooHigh:
+      "> 0.5% causes excess viscosity, poor pumping, and incompatibility in solvent-based paints.",
   });
 
   const failCount = checks.filter((c) => c.status === "FAIL").length;

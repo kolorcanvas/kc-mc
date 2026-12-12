@@ -21,6 +21,12 @@ export function getPdfUrl(docRef: string, source: string): string | null {
   if (s.includes("bentone")) return encodeURI("/PDFs/Raw Materials/BENTONE_WBS.pdf");
   if (s.includes("2 micron")) return encodeURI("/PDFs/Raw Materials/QC_Certificate_MICRON TALC 2 MICRON.PDF");
   if (s.includes("2050")) return encodeURI("/PDFs/Raw Materials/QC_Certificate_MICRON TALC 2050 N.PDF");
+  if (s.includes("soujanya") || s.includes("smartint"))
+    return encodeURI("/PDFs/hints of other companies/SOUJANYA- Smartint Machine Colorants.pdf");
+  if (s.includes("heucotint") || s.includes("heubach") || s.includes("hueck"))
+    return encodeURI("/PDFs/hints of other companies/HEUCOTINT_US_02-23.pdf");
+  if (s.includes("colourfal") || s.includes("colorfall") || s.includes("900-000"))
+    return encodeURI("/PDFs/hints of other companies/ColourFal-Zero-Brochure-Standard-Digital-2025.pdf");
   return null;
 }
 

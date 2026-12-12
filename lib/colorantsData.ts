@@ -1058,77 +1058,123 @@ export const PIGMENTS: PigmentSpec[] = [
 
 export interface GoldenRule {
   rule: string;
+  numerator?: string;
+  denominator?: string;
   limit: string;
   ideal: string;
   source: string;
   ifTooLow: string;
   ifTooHigh: string;
+  linkHref?: string;
+  linkLabel?: string;
 }
 
 export const GOLDEN_RULES: GoldenRule[] = [
   {
-    rule: "Talc 2 µm : PEG 400 (weight)",
-    limit: "< 4.9 : 1",
-    ideal: "≤ 2.45–3.7 : 1 (1:1 typical)",
-    source: "Valspar (wt converted)",
-    ifTooLow: "If Pigment < 51% and total solids too low, colorant may drip from nozzles or settle.",
-    ifTooHigh: "Talc wicks moisture away from tip → colorant dries out and PLUGS POS nozzles overnight.",
-  },
-  {
-    rule: "Kaolin / Bentone WBS : PEG 400 (weight)",
-    limit: "< 4.6 / < 4.4 : 1",
-    ideal: "≤ 2.31 / 2.22 : 1",
-    source: "Valspar + Elementis TDS",
-    ifTooLow: "Insufficient anti-settling → hard sediment at bottom of canister (especially PR101/PY42).",
-    ifTooHigh: "Excessive viscosity, high pumping pressure, nozzle drying/plugging.",
-  },
-  {
-    rule: "Solids (Pig+Clay+Ext) : (Humectant+DELTA-S) (wt)",
-    limit: "0.8:1 to 2.75:1",
-    ideal: "1.0:1 to 2.1:1",
-    source: "Akzo Nobel US20150291821",
-    ifTooLow: "Dried paint film stays soft, tacky, and easily damaged (fails blocking).",
-    ifTooHigh: "Colorant dries out in/at the POS nozzle and blocks dispensing.",
-  },
-  {
-    rule: "Combined (Humectant + DELTA-S 5225) (wt%)",
-    limit: "≤ 28 wt% (pref. ≤ 24–26%)",
-    ideal: "13–23.5 wt%",
-    source: "Akzo Nobel US20150291821",
-    ifTooLow: "Tip dries out too fast; poor open-nozzle life.",
-    ifTooHigh: "Plasticizes paint binder → soft film, slow drying, sticking/blocking.",
-  },
-  {
-    rule: "DELTA-S 5225 alone (wt%)",
-    limit: "≤ 13 wt%",
-    ideal: "3.5–10.0 wt%",
-    source: "Akzo Nobel + Delta TDS",
+    rule: "1. DELTA-S 5225 Loading (on pigment wt & total wt%)",
+    limit: "TDS: 5–10% on inorganic pig. · 10–20% on organic pig. (Hard total cap ≤ 13 wt%)",
+    ideal: "2.5–8.0 wt% of total batch (+ 5–10% on Bentone WBS)",
+    source: "Delta TDS + Akzo Nobel",
     ifTooLow: "Poor wetting, thick grinding paste, flocculation, settling, low color strength.",
-    ifTooHigh: "Poor water resistance & blistering in the final dried paint film (> 13%!).",
+    ifTooHigh: "Above 13 wt% total ruins dried paint water resistance & causes blistering (> cost & foam).",
   },
   {
-    rule: "25% NaOH : DELTA-S 5225 (weight)",
-    limit: "1.5 g per 10.0 g DELTA-S",
+    rule: "2. 25% NaOH / DELTA-S 5225 (wt)",
+    numerator: "2.  25% NaOH Solution (wt)",
+    denominator: "DELTA-S 5225 (wt)",
+    limit: "0.15  (1.5 g per 10 g DELTA-S)",
     ideal: "pH 8.0–8.5 (clear red-transparent)",
     source: "Delta TDS",
     ifTooLow: "DELTA-S 5225 stays milky/turbid → inactive, thick paste, flocculation.",
     ifTooHigh: "pH > 9.5 can hurt storage stability, sensitive organics, or corrode metal parts.",
   },
   {
-    rule: "Min. (Bentone WBS + Talc) when Pig < 51%",
+    rule: "3. Combined (Humectant + DELTA-S 5225) (wt%)",
+    limit: "≤ 28 wt%  (pref. ≤ 24–26 wt%)",
+    ideal: "13–23.5 wt%",
+    source: "Akzo Nobel US20150291821",
+    ifTooLow: "Tip dries out too fast; poor open-nozzle life.",
+    ifTooHigh: "Plasticizes paint binder → soft film, slow drying, sticking/blocking.",
+  },
+  {
+    rule: "4. Pigment Loading by Difficulty (Easy / Medium / Hard)",
+    limit: "Easy (PR101/PY42/PW6): 48–63 wt%\nMedium (PY74/PY154/PY83/PR254): 18–25 wt%\nHard (PR112/PR122/PB15:3/PG7/PV23/PBk7): 8–15 wt%",
+    ideal: "Easy: 50–55 wt%\nMedium: 20 wt%\nHard: 10–12 wt%\n(PEG 400 lacks EG/DEG solvent wetting → organics need lower load + 12% Talc)",
+    source: "Delta Form. 7 + Lorama + Valspar",
+    ifTooLow: "Weak tinting strength — POS machine must dose huge volumes (diluting base paint & softening film).",
+    ifTooHigh: "Thick un-millable paste, high dispersant demand (>13%!), over-concentrated dosing, & rapid nozzle plugging.",
+  },
+  {
+    rule: "5. Total Particulate Solids (Pig+Clay+Ext) (wt%)",
+    limit: "4–65 wt%",
+    ideal: "20–40 wt%  (oxides 50–56 wt%)",
+    source: "Akzo Nobel US20150291821",
+    ifTooLow: "Watery colorant, leaking, settling, poor strength.",
+    ifTooHigh: "Hard to pump, nozzle clogging, heavy wear.",
+  },
+  {
+    rule: "6. Total Solids / (Humectant + DELTA-S 5225) (wt)",
+    numerator: "6.  Pigment + Clay + Extender (wt)",
+    denominator: "Humectant + DELTA-S 5225 (wt)",
+    limit: "0.8 to 2.75  (wt / wt)",
+    ideal: "1.0 to 2.1  (wt / wt)",
+    source: "Akzo Nobel US20150291821",
+    ifTooLow: "Dried paint film stays soft, tacky, and easily damaged (fails blocking).",
+    ifTooHigh: "Colorant dries out in/at the POS nozzle and blocks dispensing.",
+  },
+  {
+    rule: "7. Talc 2 µm / PEG 400 (wt)",
+    numerator: "7.  Talc 2 µm (wt)",
+    denominator: "PEG 400 (wt)",
+    limit: "< 4.9  (4.9 g per 1 g PEG)",
+    ideal: "≤ 2.45–3.7  (1.0 typical)",
+    source: "Valspar (wt converted)",
+    ifTooLow: "If Pigment < 51% and total solids too low, colorant may drip from nozzles or settle.",
+    ifTooHigh: "Talc wicks moisture away from tip → colorant dries out and PLUGS POS nozzles overnight.",
+  },
+  {
+    rule: "8. Kaolin or Bentone WBS / PEG 400 (wt)",
+    numerator: "8.  Kaolin or Bentone WBS (wt)",
+    denominator: "PEG 400 (wt)",
+    limit: "< 4.6 (Kaolin)  /  < 4.4 (WBS)",
+    ideal: "≤ 2.31 (Kaolin)  /  ≤ 2.22 (WBS)",
+    source: "Valspar + Elementis TDS",
+    ifTooLow: "Insufficient anti-settling → hard sediment at bottom of canister (especially PR101/PY42).",
+    ifTooHigh: "Excessive viscosity, high pumping pressure, nozzle drying/plugging.",
+  },
+  {
+    rule: "9. Min. (Bentone WBS + Talc) when Pig < 51 wt%",
     limit: "≥ 2 wt%",
-    ideal: "10–15% Talc + 0.2–0.8% WBS",
+    ideal: "10–15 wt% Talc + 0.2–0.8 wt% WBS",
     source: "Akzo Nobel US20150291821",
     ifTooLow: "Viscosity too low → drips/leaks from open nozzles & pigments settle.",
     ifTooHigh: "Excess solids raise high-shear viscosity → pump wear & tip drying.",
   },
   {
-    rule: "Total Particulate Solids (Pig+Clay+Ext)",
-    limit: "4–65 wt%",
-    ideal: "20–40 wt% (oxides 50–56%)",
-    source: "Akzo Nobel US20150291821",
-    ifTooLow: "Watery colorant, leaking, settling, poor strength.",
-    ifTooHigh: "Hard to pump, nozzle clogging, heavy wear.",
+    rule: "10. Final Batch pH",
+    limit: "pH 8.0–9.0  (Heucotint US std: 8.3–8.9)",
+    ideal: "pH 8.0–8.5 (DELTA-S) · 8.4–8.9 finished (Talc slurry 9.35)",
+    source: "Delta TDS + Heucotint US + Talc COA",
+    ifTooLow: "Below pH 8.0 de-activates DELTA-S 5225 → turns turbid, thickens & flocculates.",
+    ifTooHigh: "Above pH 9.5 hurts storage stability, sensitive pigments, & corrodes metal parts.",
+  },
+  {
+    rule: "11. Grind Fineness (Hegman & µm)",
+    limit: "Hegman ≥ 6 (≤ 25 µm POS std.) · ≤ 10 µm Akzo tight cap",
+    ideal: "6–7 µm (~Hegman 7.5 lab) · Min. pass: Hegman 6 (Heucotint US)",
+    source: "Heucotint US + Akzo Nobel + Delta PPTX",
+    ifTooLow: "Below Hegman 6 (> 25 µm coarse grit): weak color strength, fast settling, & POS pump valve/seal wear.",
+    ifTooHigh: "Over-milling too far below ~5 µm: wastes time, builds heat (> 40 °C), & can cause viscosity rise/re-agglomeration.",
+  },
+  {
+    rule: "12. Non-Ionic Wetting Agents (Optional — Only If Required)",
+    limit: "0–4 wt% co-wetter · Total (DELTA-S 5225 + Non-ionic) ≤ 13 wt%",
+    ideal: "0 wt% if DELTA-S 5225 works alone · 1–3 wt% (or 0.3–0.8% Surfynol) for hard organics/PBk7",
+    source: "India Buyer Guide (VOC/APEO-Free Tiers)",
+    ifTooLow: "Not needed unless dry powder wets slowly, mill foams/micro-airs, or hard organics fail rub-out (ΔE > 1.0).",
+    ifTooHigh: "Above 13 wt% combined surfactant ruins dried paint water resistance, softens film, & causes blistering/foaming.",
+    linkHref: "/non-ionic-agents",
+    linkLabel: "Open Non-Ionic Wetters Guide →",
   },
 ];
 
@@ -1199,10 +1245,68 @@ export const AVOID_LIST = [
 ];
 
 export const VISCOSITY_TARGETS = [
-  { test: "Low Shear (LSV, 0.01 s⁻¹)", range: "0.3–10.0 Pa·s (ideal 0.65–4.0)", low: "Settling & slow leaking from nozzles", high: "Hard start-up; inaccurate dosing" },
-  { test: "Medium Shear (MSV, Stormer)", range: "40–150 KU (ideal 60–80 KU)", low: "Dripping from open nozzles", high: "Excessive pumping pressure" },
-  { test: "High Shear (HSV, 10,000 s⁻¹)", range: "<40% pig: 0.02–0.1 Pa·s | >40% pig: 0.5–0.7 Pa·s", low: "Dripping from nozzles", high: "Heavy pump wear; impossible to pump" },
-  { test: "Delta Lab Ref. (Brookfield)", range: "~1075–1864 mPa·s (SP3/SP4)", low: "Settling / dripping", high: "Slow flow" },
+  {
+    test: "Low Shear (LSV, 0.01 s⁻¹ return)",
+    range: "0.3–10.0 Pa·s (pref. 0.5–6.0 · ideal 0.65–4.0)",
+    low: "Pigment settles in canister & slow leaking from nozzles",
+    high: "High start-up pressure → inaccurate dispensing",
+    source: "Akzo Nobel US20150291821A1 (¶0044)",
+  },
+  {
+    test: "Medium Shear (MSV, Stormer KU)",
+    range: "75 ± 15 KU (60–90 KU) · Machine Cold Cap: ≤ 120 KU (< 20 °C)",
+    low: "Drops below 60 KU at 45–50 °C → dripping from open POS nozzles & settling",
+    high: "Exceeds 120 KU below 20 °C → POS pump stalls, cavitates & mis-doses",
+    source: "Soujanya Smartint 1200 TDS + POS Machine Limit + Akzo",
+  },
+  {
+    test: "Temperature Stability Window (10–50 °C)",
+    range: "Cold (< 10–20 °C): stay ≤ 90 KU (hard cap 120 KU) · Hot (45–50 °C): stay ≥ 60 KU",
+    low: "At 45–50 °C, viscosity drops below 60 KU → leaks/drips & canister settling",
+    high: "Below 10–20 °C, viscosity thickens above 120 KU → exceeds dispenser limit",
+    source: "Soujanya Hint (75 ± 15 KU) + Dispenser Pump Spec",
+  },
+  {
+    test: "High Shear (HSV, 10,000 s⁻¹ Cone & Plate)",
+    range: "Overall 0.02–0.4 Pa·s · <40% pig: 0.02–0.1 | >40% pig: 0.5–0.7 Pa·s",
+    low: "Dripping / poor pump metering precision",
+    high: "Excessive POS pump seal wear; impossible to pump",
+    source: "Akzo Nobel US20150291821A1 (¶0046/0065)",
+  },
+  {
+    test: "Delta Lab Ref. (Brookfield SP3, 30 rpm)",
+    range: "~1075–1864 mPa·s (at ~31.8 °C)",
+    low: "Settling / dripping",
+    high: "Slow flow / air entrapment during grind",
+    source: "Delta Colorants Universal PPTX (p. 5–6)",
+  },
+];
+
+export const COMMERCIAL_BENCHMARKS = [
+  {
+    company: "Soujanya Color (Smartint 1200)",
+    docRef: "SOUJANYA- Smartint Machine Colorants.pdf",
+    badge: "VISCOSITY",
+    specHighlight: "75 ± 15 KU (60–90 KU) across all 16 POS canisters",
+    details:
+      "All 16 universal colorants (PW6, PBk7, PY74, PY83, PY138, PG7, PG36, PB15:1, PB15:3, PV23, PR112, PR254, PR122, PY42, PR101, Raw Umber) lock to 75 ± 15 KU, Total Solids 60–82%, SG 1.23–1.86.",
+  },
+  {
+    company: "Heubach (HEUCOTINT™ US)",
+    docRef: "HEUCOTINT_US_02-23.pdf",
+    badge: "HEGMAN & pH",
+    specHighlight: "Hegman 6 · pH 8.3–8.9 (typical 8.5) · VOC 0.00 g/L",
+    details:
+      "All 15 VOC-free/APE-free POS colorants (p. 3) specify Hegman Grind = 6 (~25 µm max coarse spec; 6–7 µm lab ideal) and finished batch pH 8.3–8.9 (oxides 8.4–8.8, PY74/PR254 8.5, PG7 8.7, PR122 8.3, PB15:2 8.9).",
+  },
+  {
+    company: "Lorama (ColourFal Zerø®)",
+    docRef: "ColourFal-Zero-Brochure-Standard-Digital-2025.pdf",
+    badge: "EXTENDER BASE",
+    specHighlight: "900-000 EXT: Talc 60 wt% solids · SG 1.78",
+    details:
+      "Page 8 lists 900-000 EXT (Canister EXT, Colour Index: Talc, 60% Solids by Wt, SG 1.78) to dilute strong bases cleanly—matching Valspar's ~60.5 wt% Talc extender paste.",
+  },
 ];
 
 export const QC_TESTS = [

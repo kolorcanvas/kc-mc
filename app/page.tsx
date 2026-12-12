@@ -1,5 +1,5 @@
-import FormulatorApp from "@/components/FormulatorApp";
+import HomeDashboardView from "@/components/HomeDashboardView";
 
 export default function Home() {
-  return <FormulatorApp />;
+  return <HomeDashboardView />;
 }

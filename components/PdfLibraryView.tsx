@@ -1,16 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
+import AppNavbar from "./AppNavbar";
 import {
-  ArrowLeft,
-  BookOpen,
   ChevronDown,
   ChevronUp,
   ExternalLink,
   FileText,
   FolderOpen,
-  Wrench,
 } from "lucide-react";
 
 interface PdfGuideDetail {
@@ -313,6 +310,49 @@ const PDF_GROUPS: { group: string; badge: string; items: PdfEntry[] }[] = [
       },
     ],
   },
+  {
+    group: "5. Industry & Competitor Benchmarks (Viscosity, Hegman, pH & Extender Hints)",
+    badge: "bg-sky-100 text-sky-800 border-sky-200",
+    items: [
+      {
+        title: "SOUJANYA- Smartint Machine Colorants.pdf — Viscosity Reference (KU)",
+        path: "/PDFs/hints of other companies/SOUJANYA- Smartint Machine Colorants.pdf",
+        tag: "VISCOSITY 75 ± 15 KU",
+        summary: "16-canister Smartint 1200 Series POS universal colorant TDS showing Stormer KU viscosity & solids specs.",
+        details: {
+          issueFound: "Beginners often guess Stormer KU viscosity across different organic/inorganic POS canisters.",
+          solution: "All 16 POS canisters (PW6, PBk7, PY74, PY83, PY138, PG7, PB15:3, PV23, PR112, PR254, PR122, PY42, PR101, Raw Umber) lock to 75 ± 15 KU (60–90 KU) for uniform POS pump dispensing.",
+          pageFocus: ["Page 1: Compare Viscosity (75 ± 15 KU), Specific Gravity, and Solids % across all 16 POS colorants."],
+        },
+      },
+      {
+        title: "HEUCOTINT_US_02-23.pdf — Hegman Grind & pH Reference",
+        path: "/PDFs/hints of other companies/HEUCOTINT_US_02-23.pdf",
+        tag: "HEGMAN 6 · pH 8.3–8.9",
+        summary: "Heubach VOC-free/APE-free universal POS colorants showing exact Hegman grind (6) and finished pH (8.3–8.9).",
+        details: {
+          issueFound: "What finished pH and Hegman grind do commercial VOC-free POS colorants actually run at?",
+          solution: "Every one of Heubach's 15 US POS colorants runs at Hegman 6 (≤ 25 µm max coarse spec; aim 6–7 µm / Hegman 7.5 in lab for zero valve wear) and pH 8.3–8.9 (median 8.5).",
+          pageFocus: ["Page 3 (Physical Properties table): Check Grind [Hegman] = 6, pH (8.3–8.9), VOC = 0.00 g/L, and Pigment/Vehicle Solids wt%."],
+        },
+      },
+      {
+        title: "ColourFal-Zero-Brochure-Standard-Digital-2025.pdf — 900-000 EXT Reference",
+        path: "/PDFs/hints of other companies/ColourFal-Zero-Brochure-Standard-Digital-2025.pdf",
+        tag: "EXT 900-000 (60% TALC)",
+        summary: "Lorama ColourFal Zerø® 2025 brochure — includes 900-000 EXT talc extender (60 wt% solids, SG 1.78).",
+        details: {
+          issueFound: "How do commercial systems adjust strong base tint strength cleanly without upsetting water balance?",
+          solution: "Page 8 specifies 900-000 EXT (Canister EXT, Colour Index: Talc, 60% Solids by Wt, SG 1.78) specifically to adjust tint strength cleanly—matching Valspar's 60.5 wt% Talc extender paste.",
+          pageFocus: [
+            "Pages 3–4: SmartTint® dry-tip, settling, freeze-thaw & post-tint viscosity drop overview.",
+            "Pages 5–7: 400, 475, 500 & 700 POS VOC-free colourant series specs.",
+            "Page 8 (950 In-Plant Series): Product Benefits bullet + 900-000 EXT row (Talc, 60 wt% solids, SG 1.78).",
+          ],
+        },
+      },
+    ],
+  },
 ];
 
 export default function PdfLibraryView() {
@@ -332,61 +372,41 @@ export default function PdfLibraryView() {
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-20 shadow-sm">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" /> Formulator Studio
-            </Link>
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg bg-teal-600 flex items-center justify-center">
-                <FolderOpen className="w-4 h-4 text-white" />
-              </div>
-              <div>
-                <h1 className="text-base font-bold leading-tight">
-                  PDF Library &amp; Source Documents (18)
-                </h1>
-                <p className="text-[11px] text-slate-300">
-                  Click &quot;Why Read &amp; Page Guide&quot; on any file to see issues found, solutions &amp; exact pages
-                </p>
-              </div>
+      <AppNavbar
+        activeSection="pdfs"
+        subtitle={`PDF Library (${allPaths.length} Documents) · Why Read & Exact Page Guides`}
+      />
+
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-sky-600 flex items-center justify-center shrink-0">
+              <FolderOpen className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-slate-900">
+                PDF Library &amp; Source Documents ({allPaths.length})
+              </h1>
+              <p className="text-[11px] text-slate-500">
+                Click &quot;Why Read &amp; Page Guide&quot; on any file to see issues found, solutions &amp; exact page numbers
+              </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <button
               onClick={expandAll}
-              className="text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg cursor-pointer"
+              className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-lg cursor-pointer"
             >
               Expand All
             </button>
             <button
               onClick={collapseAll}
-              className="text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1.5 rounded-lg cursor-pointer"
+              className="text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 px-3 py-1.5 rounded-lg cursor-pointer"
             >
               Collapse All
             </button>
-            <nav className="flex items-center gap-1.5 bg-slate-800 p-1 rounded-lg">
-              <Link
-                href="/lab-guide"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-amber-300 hover:text-white hover:bg-amber-700/50"
-              >
-                <Wrench className="w-3.5 h-3.5" /> Lab Guide
-              </Link>
-              <Link
-                href="/patent-book"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold text-teal-300 hover:text-white hover:bg-teal-700/60"
-              >
-                <BookOpen className="w-3.5 h-3.5" /> Patent Book
-              </Link>
-            </nav>
           </div>
         </div>
-      </header>
-
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
         {PDF_GROUPS.map((grp) => (
           <section
             key={grp.group}

@@ -194,14 +194,14 @@ export default function QcTrialLogTab({
 
       {/* Saved Batch Trial Log */}
       <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-        <div className="px-5 py-3.5 bg-teal-900 text-white flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-3.5 bg-teal-900 text-white flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <ClipboardList className="w-4 h-4 text-teal-200" />
+            <ClipboardList className="w-4 h-4 text-teal-200 shrink-0" />
             <h2 className="font-semibold text-sm">
               Saved Lab Batch Trial Log ({batches.length})
             </h2>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               ref={fileRef}
               type="file"
@@ -238,7 +238,7 @@ export default function QcTrialLogTab({
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[860px] text-xs">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
                   <th className="py-2 px-2">Cmp</th>
@@ -350,7 +350,7 @@ export default function QcTrialLogTab({
       {/* Side-by-Side Batch Compare */}
       {cmpA && cmpB && (
         <section className="bg-white border border-teal-300 rounded-xl shadow-sm overflow-hidden">
-          <div className="px-5 py-2.5 bg-teal-50 border-b border-teal-200 flex items-center justify-between">
+          <div className="px-4 sm:px-5 py-2.5 bg-teal-50 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-teal-900">
               <GitCompare className="w-4 h-4" />
               Side-by-Side Compare: {cmpA.pigmentCode} ({cmpA.date}) vs. {cmpB.pigmentCode} ({cmpB.date})
@@ -363,7 +363,7 @@ export default function QcTrialLogTab({
             </button>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="w-full min-w-[540px] text-xs">
               <thead>
                 <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
                   <th className="py-2 px-4">Parameter</th>
