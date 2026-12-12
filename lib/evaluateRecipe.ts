@@ -1,0 +1,310 @@
+import { DENSITIES, PigmentSpec, RecipeWeights, WEIGHT_FACTORS } from "./colorantsData";
+
+export type CheckStatus = "PASS" | "WARN" | "FAIL";
+
+export interface CheckResult {
+  id: string;
+  label: string;
+  status: CheckStatus;
+  valueText: string;
+  targetText: string;
+  message: string;
+  ifTooLow: string;
+  ifTooHigh: string;
+}
+
+export interface RecipeEvaluation {
+  waterPct: number;
+  totalSolidsPct: number;
+  totalHumectantPct: number;
+  humectantPlusDispersantPct: number;
+  solidsToLiquidsWt: number;
+  talcToPegWt: number;
+  valsparEquivRatio: number;
+  expectedNaohPct: number;
+  deltaSOnPigmentPct: number;
+  checks: CheckResult[];
+  failCount: number;
+  warnCount: number;
+  passCount: number;
+}
+
+export function evaluateRecipe(
+  pigment: PigmentSpec,
+  recipe: RecipeWeights,
+  talcGrade: "2um" | "2050n",
+  coHumectantType: "PPG 725" | "Glycerol"
+): RecipeEvaluation {
+  const nonWater =
+    recipe.pigment +
+    recipe.talc +
+    recipe.kaolin +
+    recipe.bentoneWbs +
+    recipe.deltaS5225 +
+    recipe.naoh25 +
+    recipe.peg400 +
+    recipe.coHumectant +
+    recipe.defoamer +
+    recipe.biocide;
+
+  const waterPct = Number((100 - nonWater).toFixed(2));
+  const totalSolidsPct = recipe.pigment + recipe.talc + recipe.kaolin + recipe.bentoneWbs;
+  const totalHumectantPct = recipe.peg400 + recipe.coHumectant;
+  const humectantPlusDispersantPct = totalHumectantPct + recipe.deltaS5225;
+  const solidsToLiquidsWt = humectantPlusDispersantPct > 0 ? totalSolidsPct / humectantPlusDispersantPct : 99;
+  const talcToPegWt = recipe.peg400 > 0 ? recipe.talc / recipe.peg400 : recipe.talc > 0 ? 99 : 0;
+  const fPig = pigment.typicalSG / DENSITIES.peg400;
+  const valsparEquivRatio =
+    totalHumectantPct > 0
+      ? (recipe.pigment / fPig +
+          recipe.talc / WEIGHT_FACTORS.talc +
+          recipe.kaolin / WEIGHT_FACTORS.kaolin +
+          recipe.bentoneWbs / WEIGHT_FACTORS.bentoneWbs) /
+        totalHumectantPct
+      : 99;
+  const expectedNaohPct = Number((recipe.deltaS5225 * 0.15).toFixed(2));
+  const deltaSOnPigmentPct = recipe.pigment > 0 ? (recipe.deltaS5225 / recipe.pigment) * 100 : 0;
+
+  const checks: CheckResult[] = [];
+
+  // 1. Water balance check
+  checks.push({
+    id: "water",
+    label: "Batch Total / Water Balance",
+    status: waterPct < 5 ? "FAIL" : waterPct < 12 ? "WARN" : "PASS",
+    valueText: `Water: ${waterPct.toFixed(2)}%`,
+    targetText: "≥ 12% water (Total = 100%)",
+    message:
+      waterPct < 0
+        ? `Formula exceeds 100% by ${Math.abs(waterPct).toFixed(2)}% — reduce solids or liquids!`
+        : waterPct < 12
+        ? "Very little water left — batch may be too thick to mill or pump."
+        : "Plenty of water balance for pre-mix (90%) and post-grind flush (10%).",
+    ifTooLow: "Over 100% total or thick un-pumpable paste; cannot dissolve/hydrate Bentone WBS properly.",
+    ifTooHigh: "Too watery → settling, low tinting strength, and dripping from open nozzles.",
+  });
+
+  // 2. Talc : PEG 400 weight ratio
+  const talcStatus: CheckStatus =
+    recipe.talc === 0
+      ? "PASS"
+      : talcToPegWt >= 4.9
+      ? "FAIL"
+      : talcToPegWt > 3.7
+      ? "WARN"
+      : "PASS";
+  checks.push({
+    id: "talc-peg",
+    label: "Talc : PEG 400 (Weight Ratio)",
+    status: talcStatus,
+    valueText: recipe.peg400 > 0 ? `${talcToPegWt.toFixed(2)} : 1` : "No PEG 400",
+    targetText: "< 4.9 : 1 (ideal ≤ 2.45–3.7 : 1)",
+    message:
+      recipe.talc === 0
+        ? "No talc used — zero talc-wicking risk at the nozzle tip."
+        : talcToPegWt >= 4.9
+        ? "EXCEEDS Valspar limit (4.9:1 wt) — high risk of overnight nozzle plugging!"
+        : talcToPegWt > 3.7
+        ? "Above ideal 3.7:1 wt — watch nozzle tip closely in 24 h Sand Trail test."
+        : "Safe zone — talc will not wick humectant dry at the POS nozzle.",
+    ifTooLow: "If pigment < 51% and total clay+extender < 2%, colorant may drip or settle.",
+    ifTooHigh: "Talc absorbs liquid at the tip → dries hard and plugs uncapped POS nozzles.",
+  });
+
+  // 3. Akzo Nobel Solids : (Humectant + DELTA-S 5225) weight ratio
+  const akzoStatus: CheckStatus =
+    solidsToLiquidsWt < 0.8 || solidsToLiquidsWt > 2.75
+      ? "FAIL"
+      : solidsToLiquidsWt < 1.0 || solidsToLiquidsWt > 2.1
+      ? "WARN"
+      : "PASS";
+  checks.push({
+    id: "akzo-ratio",
+    label: "Solids : (Humectant + DELTA-S 5225)",
+    status: akzoStatus,
+    valueText: `${solidsToLiquidsWt.toFixed(2)} : 1`,
+    targetText: "0.8–2.75 : 1 (ideal 1.0–2.1 : 1)",
+    message:
+      solidsToLiquidsWt < 0.8
+        ? "Too much liquid relative to solids — dried paint film will be too soft!"
+        : solidsToLiquidsWt > 2.75
+        ? "Too much solid relative to liquid — high risk of nozzle drying & blockage!"
+        : solidsToLiquidsWt < 1.0 || solidsToLiquidsWt > 2.1
+        ? "Acceptable (inside 0.8–2.75:1), though outside the 1.0–2.1:1 sweet spot."
+        : "Right in Akzo Nobel's ideal sweet spot (1.0–2.1:1 wt).",
+    ifTooLow: "Final tinted paint film stays soft, tacky, and easily damaged/blocked.",
+    ifTooHigh: "Colorant dries inside or at the nozzle outlet, causing plugs/inaccurate dosing.",
+  });
+
+  // 4. Combined Humectant + DELTA-S 5225 <= 28%
+  const humDsStatus: CheckStatus =
+    humectantPlusDispersantPct > 28
+      ? "FAIL"
+      : humectantPlusDispersantPct > 24
+      ? "WARN"
+      : humectantPlusDispersantPct < 10
+      ? "WARN"
+      : "PASS";
+  checks.push({
+    id: "hum-ds",
+    label: "Combined Humectant + DELTA-S 5225",
+    status: humDsStatus,
+    valueText: `${humectantPlusDispersantPct.toFixed(1)} wt%`,
+    targetText: "≤ 28 wt% (ideal 13–23.5 wt%)",
+    message:
+      humectantPlusDispersantPct > 28
+        ? "EXCEEDS 28 wt% ceiling — dried paint film will be soft and fail blocking!"
+        : humectantPlusDispersantPct > 24
+        ? "Approaching 28 wt% max — run ASTM D 4946-89 Blocking Test."
+        : humectantPlusDispersantPct < 10
+        ? "Very low humectant+dispersant — tip may dry out quickly in open nozzles."
+        : "Well balanced — protects open nozzles without softening paint film.",
+    ifTooLow: "Short open time → nozzle crusting and hard plugs overnight.",
+    ifTooHigh: "Plasticizes paint binder → soft film, slow drying, sticking/blocking.",
+  });
+
+  // 5. DELTA-S 5225 alone <= 13%
+  const dsStatus: CheckStatus =
+    recipe.deltaS5225 > 13
+      ? "FAIL"
+      : recipe.deltaS5225 < pigment.deltaSDosageRange[0] * 0.85
+      ? "WARN"
+      : "PASS";
+  checks.push({
+    id: "delta-s",
+    label: "DELTA-S 5225 Dispersant Alone",
+    status: dsStatus,
+    valueText: `${recipe.deltaS5225.toFixed(2)} wt% (${deltaSOnPigmentPct.toFixed(0)}% on pig)`,
+    targetText: `≤ 13 wt% (typ. ${pigment.deltaSDosageRange[0]}–${pigment.deltaSDosageRange[1]}% for ${pigment.code})`,
+    message:
+      recipe.deltaS5225 > 13
+        ? "EXCEEDS 13 wt% max! Will cause poor water resistance & blistering in dried paint."
+        : recipe.deltaS5225 < pigment.deltaSDosageRange[0] * 0.85
+        ? "May be too low for proper pigment wetting — watch for thick paste or flocculation."
+        : "Within Delta dosage guideline and Akzo's ≤ 13 wt% water-resistance limit.",
+    ifTooLow: "Poor wetting, thick grinding paste, weak color strength, settling/flocculation.",
+    ifTooHigh: "Ruins dried paint water resistance (blistering) and increases foaming.",
+  });
+
+  // 6. 25% NaOH neutralization (1.5 g per 10 g DELTA-S 5225)
+  const naohDiff = Math.abs(recipe.naoh25 - expectedNaohPct);
+  const naohStatus: CheckStatus =
+    naohDiff > 0.35 ? "FAIL" : naohDiff > 0.15 ? "WARN" : "PASS";
+  checks.push({
+    id: "naoh",
+    label: "25% NaOH Neutralization (1.5 : 10)",
+    status: naohStatus,
+    valueText: `${recipe.naoh25.toFixed(2)} wt%`,
+    targetText: `${expectedNaohPct.toFixed(2)} wt% (pH 8.0–8.5)`,
+    message:
+      recipe.naoh25 < expectedNaohPct - 0.15
+        ? `Under-neutralized by ${(expectedNaohPct - recipe.naoh25).toFixed(2)} g — liquid may stay turbid!`
+        : recipe.naoh25 > expectedNaohPct + 0.15
+        ? `Slightly above 1.5:10 ratio — check final batch pH stays ≤ 9.0 (talc slurry is pH 9.35).`
+        : "Matches Delta's exact 1.5:10 rule (turbid → clear red-transparent).",
+    ifTooLow: "DELTA-S 5225 stays milky/inactive → thick paste, poor dispersion, settling.",
+    ifTooHigh: "High pH (> 9.5) harms stability, sensitive organics, and metal dispenser parts.",
+  });
+
+  // 7. Minimum Clay + Extender when pigment < 51%
+  const clayPlusExt = recipe.talc + recipe.kaolin + recipe.bentoneWbs;
+  const minExtStatus: CheckStatus =
+    recipe.pigment < 51 && clayPlusExt < 2
+      ? "FAIL"
+      : pigment.category === "EASY" && recipe.bentoneWbs < 0.3
+      ? "WARN"
+      : "PASS";
+  checks.push({
+    id: "min-ext",
+    label: "Min. (Extender + Bentone WBS)",
+    status: minExtStatus,
+    valueText: `${clayPlusExt.toFixed(2)} wt% (WBS: ${recipe.bentoneWbs.toFixed(2)}%)`,
+    targetText:
+      recipe.pigment < 51 ? "≥ 2 wt% (when pig < 51%)" : "0.3–1.0% WBS (oxides ≥ 51%)",
+    message:
+      recipe.pigment < 51 && clayPlusExt < 2
+        ? "FAIL: Akzo Nobel requires ≥ 2 wt% (clay + extender) whenever pigment < 51%!"
+        : pigment.category === "EASY" && recipe.bentoneWbs < 0.3
+        ? "Dense iron oxide — recommend at least 0.3–1.0% Bentone WBS against hard settling."
+        : "Adequate body/suspension to prevent canister settling and nozzle dripping.",
+    ifTooLow: "Viscosity too low → drips/leaks from open nozzles & pigments sink.",
+    ifTooHigh: "Excess viscosity, slow pumping, heavier pump wear, and tip drying.",
+  });
+
+  // 8. Valspar Total Solids check (weight-converted)
+  const valStatus: CheckStatus =
+    valsparEquivRatio > 5.0
+      ? "FAIL"
+      : valsparEquivRatio > pigment.valsparLimitL
+      ? "WARN"
+      : "PASS";
+  checks.push({
+    id: "valspar-total",
+    label: `Valspar Solids Check (${pigment.code}, L ≤ ${pigment.valsparLimitL})`,
+    status: valStatus,
+    valueText: `Equiv L = ${valsparEquivRatio.toFixed(2)}`,
+    targetText: `≤ ${pigment.valsparLimitL.toFixed(1)} (max 5.0)`,
+    message:
+      valsparEquivRatio > 5.0
+        ? "EXCEEDS Valspar's 5.0 ceiling — severe risk of overnight nozzle plugging!"
+        : valsparEquivRatio > pigment.valsparLimitL
+        ? `Above ideal ${pigment.valsparLimitL} for ${pigment.code} — increase humectant or reduce talc/pigment.`
+        : "Comfortably inside Valspar's weight-converted anti-plugging limit.",
+    ifTooLow: "Check Akzo Solids:Liquids ratio so film doesn't turn soft.",
+    ifTooHigh: "Too much total solid per unit humectant → fast tip crusting & orifice plugs.",
+  });
+
+  // 9. Co-humectant (stalactite / freeze-thaw check)
+  checks.push({
+    id: "co-humectant",
+    label: `Co-Humectant (${coHumectantType}) Blend`,
+    status: recipe.coHumectant <= 0 ? "WARN" : "PASS",
+    valueText: `PEG 400: ${recipe.peg400.toFixed(1)}% + ${coHumectantType}: ${recipe.coHumectant.toFixed(1)}%`,
+    targetText: "Blend recommended (e.g., 7:3 to 3:7)",
+    message:
+      recipe.coHumectant <= 0
+        ? "Pure PEG 400 freezes solid at -15 °C (Lorama) and can form stalactites on open nozzles (Akzo)."
+        : coHumectantType === "PPG 725"
+        ? "PEG 400 + PPG 725 matches Akzo Nobel's anti-stalactite open-nozzle blend!"
+        : "PEG 400 + Glycerol improves freeze/thaw stability and reduces cost (Lorama approach).",
+    ifTooLow: "Pure PEG 400 freezes at -15 °C and builds gelatinous stalactites on open nozzles.",
+    ifTooHigh: "Over 20–25% total humectant softens the dried paint film.",
+  });
+
+  // 10. Talc grade particle size check
+  checks.push({
+    id: "talc-grade",
+    label: "Talc Particle Size Check (COA)",
+    status: recipe.talc > 0 && talcGrade === "2050n" ? "WARN" : "PASS",
+    valueText: recipe.talc === 0 ? "None used" : talcGrade === "2um" ? "2 MICRON (D97: 9.63 µm)" : "2050 N (D97: 22.13 µm)",
+    targetText: "D97 < 10 µm (Glidden ≤ 5 µm ideal)",
+    message:
+      recipe.talc === 0
+        ? "No talc selected."
+        : talcGrade === "2050n"
+        ? "CAUTION: 2050 N has D97 = 22.1 µm — higher risk of canister settling and pump seal wear."
+        : "MICRON TALC 2 MICRON fits inside the < 10 µm Hegman target.",
+    ifTooLow: "Finer talc has slightly higher oil absorption (47.2 vs 42.2 g/100g) — watch viscosity.",
+    ifTooHigh: "Particles > 15–20 µm settle faster and abrade POS dispensing valves/seals.",
+  });
+
+  const failCount = checks.filter((c) => c.status === "FAIL").length;
+  const warnCount = checks.filter((c) => c.status === "WARN").length;
+  const passCount = checks.filter((c) => c.status === "PASS").length;
+
+  return {
+    waterPct,
+    totalSolidsPct,
+    totalHumectantPct,
+    humectantPlusDispersantPct,
+    solidsToLiquidsWt,
+    talcToPegWt,
+    valsparEquivRatio,
+    expectedNaohPct,
+    deltaSOnPigmentPct,
+    checks,
+    failCount,
+    warnCount,
+    passCount,
+  };
+}

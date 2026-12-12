@@ -1,0 +1,566 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import {
+  AKZO_EXTENDER_BASES,
+  AKZO_LETDOWNS,
+  AKZO_STRONG_BASES,
+  LORAMA_TABLE,
+  PATENT_HIGHLIGHTS,
+  VALSPAR_TABLE,
+} from "@/lib/patentBookData";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  BookOpen,
+  Calculator,
+  CheckCircle2,
+  FlaskConical,
+  Layers,
+  Lightbulb,
+} from "lucide-react";
+
+type PatentTab = "akzo" | "valspar" | "lorama" | "glidden";
+
+export default function PatentBookView() {
+  const [tab, setTab] = useState<PatentTab>("akzo");
+  const [selectedLetdownId, setSelectedLetdownId] = useState<string>("ex3");
+  const [batchSizeG, setBatchSizeG] = useState<number>(100);
+
+  const activeLetdown =
+    AKZO_LETDOWNS.find((l) => l.id === selectedLetdownId) || AKZO_LETDOWNS[0];
+
+  const grams = (pct: number) =>
+    ((pct / 100) * batchSizeG).toFixed(batchSizeG >= 1000 ? 1 : 2);
+
+  const renderHighlights = (key: PatentTab) => {
+    const h = PATENT_HIGHLIGHTS[key];
+    return (
+      <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+        <div className="px-5 py-3 bg-teal-900 text-white flex items-center gap-2 text-sm font-bold">
+          <Lightbulb className="w-4 h-4 text-amber-300" />
+          Important Points, Why They Did It &amp; What Happens If Ignored
+        </div>
+        <div className="p-4 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            <div className="bg-amber-50 border border-amber-200 rounded-lg p-3">
+              <div className="font-bold text-amber-900 mb-1">⚠ Problem / Issue They Saw</div>
+              <p className="text-slate-700 leading-relaxed">{h.problem}</p>
+            </div>
+            <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
+              <div className="font-bold text-emerald-900 mb-1">✓ Why This Invention Was Made</div>
+              <p className="text-slate-700 leading-relaxed">{h.solution}</p>
+            </div>
+          </div>
+          <div className="overflow-x-auto border border-slate-200 rounded-lg">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                  <th className="py-2 px-3 w-[32%]">Important Point / Rule</th>
+                  <th className="py-2 px-3 w-[34%]">Why They Considered This</th>
+                  <th className="py-2 px-3 w-[34%] text-red-900">What Happens If You Don&apos;t Follow It</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 align-top">
+                {h.takeaways.map((t) => (
+                  <tr key={t.point} className="hover:bg-slate-50">
+                    <td className="py-2 px-3 font-bold text-slate-900">{t.point}</td>
+                    <td className="py-2 px-3 text-slate-700">{t.reason}</td>
+                    <td className="py-2 px-3 text-red-900 bg-red-50/40">{t.ifIgnored}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    );
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col bg-slate-50">
+      {/* Header */}
+      <header className="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-20 shadow-sm">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" /> Formulator Studio
+            </Link>
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-lg bg-teal-600 flex items-center justify-center">
+                <BookOpen className="w-4 h-4 text-white" />
+              </div>
+              <div>
+                <h1 className="text-base font-bold leading-tight">
+                  POS Colorant Patent Book
+                </h1>
+                <p className="text-[11px] text-slate-300">
+                  Reference Formulations · Extender-Base (With / Without PPG) · Valspar · Lorama · Glidden
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <nav className="flex flex-wrap items-center gap-1 bg-slate-800 p-1 rounded-lg">
+            {[
+              { id: "akzo" as PatentTab, label: "Akzo Nobel (Two-Base)" },
+              { id: "valspar" as PatentTab, label: "Valspar (11 POS)" },
+              { id: "lorama" as PatentTab, label: "Lorama (Int. 23A)" },
+              { id: "glidden" as PatentTab, label: "Glidden (Specs)" },
+            ].map((t) => (
+              <button
+                key={t.id}
+                onClick={() => setTab(t.id)}
+                className={`px-3 py-1.5 rounded-md text-xs font-semibold transition cursor-pointer ${
+                  tab === t.id
+                    ? "bg-teal-600 text-white shadow"
+                    : "text-slate-300 hover:text-white hover:bg-slate-700"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+        {/* === AKZO NOBEL TWO-BASE PATENT === */}
+        {tab === "akzo" && (
+          <div className="space-y-6">
+            <div className="bg-teal-50 border border-teal-200 rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-bold text-teal-900 uppercase tracking-wide">
+                  US20150291821A1 / EP2716721A1 — Akzo Nobel Coatings
+                </div>
+                <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                  Modular Two-Base Method: Extender Base + Strong Base (With vs. Without PPG)
+                </h2>
+                <p className="text-xs text-slate-700 mt-1">
+                  Instead of grinding extender into every pigment separately, Akzo Nobel makes{" "}
+                  <strong>one universal Extender Base</strong> (ASP 602 + Attagel 50) and{" "}
+                  <strong>concentrated Strong Bases</strong>, then blends them together. Adding{" "}
+                  <strong>PPG 725</strong> eliminates gelatinous stalactite build-up on open nozzles
+                  (score jumps from <strong>0–1</strong> to <strong>4–5 / 5</strong>!).
+                </p>
+              </div>
+              <div className="shrink-0 flex items-center gap-2 text-xs">
+                <span className="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-1 rounded-lg">
+                  Ex. 3 (With PPG): 4–5 / 5
+                </span>
+                <span className="bg-red-100 text-red-800 border border-red-200 font-bold px-2.5 py-1 rounded-lg">
+                  Ex. B (No PPG): 0–1 / 5
+                </span>
+              </div>
+            </div>
+
+            {/* Key Takeaways */}
+            {renderHighlights("akzo")}
+
+            {/* Interactive Let-Down Calculator */}
+            <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+              <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold">
+                  <Calculator className="w-4 h-4 text-teal-300" />
+                  Interactive Two-Base Let-Down Calculator (Strong Base + Extender Base)
+                </div>
+                <div className="flex items-center gap-1.5 text-xs">
+                  <span className="text-slate-300">Batch size:</span>
+                  {[100, 500, 1000, 5000].map((s) => (
+                    <button
+                      key={s}
+                      onClick={() => setBatchSizeG(s)}
+                      className={`px-2 py-0.5 rounded font-mono cursor-pointer border ${
+                        batchSizeG === s
+                          ? "bg-teal-500 text-white border-teal-500"
+                          : "bg-slate-800 text-slate-300 border-slate-700"
+                      }`}
+                    >
+                      {s >= 1000 ? `${s / 1000} kg` : `${s} g`}
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={10}
+                    step={50}
+                    value={batchSizeG}
+                    onChange={(e) => setBatchSizeG(Math.max(1, Number(e.target.value) || 100))}
+                    className="w-20 bg-slate-800 border border-slate-600 rounded px-2 py-0.5 font-mono text-white text-right"
+                  />
+                  <span className="text-slate-400">g</span>
+                </div>
+              </div>
+
+              <div className="p-4 border-b border-slate-100 flex flex-wrap gap-2">
+                {AKZO_LETDOWNS.map((l) => (
+                  <button
+                    key={l.id}
+                    onClick={() => setSelectedLetdownId(l.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
+                      selectedLetdownId === l.id
+                        ? l.hasPpg
+                          ? "bg-teal-50 border-teal-500 text-teal-900"
+                          : "bg-red-50 border-red-400 text-red-900"
+                        : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {l.hasPpg ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
+                    )}
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                <div className="lg:col-span-8 overflow-x-auto">
+                  <table className="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                        <th className="py-2 px-3">Component</th>
+                        <th className="py-2 px-3">Function</th>
+                        <th className="py-2 px-3 text-right">wt %</th>
+                        <th className="py-2 px-3 text-right">Grams ({batchSizeG} g)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {activeLetdown.ingredients.map((ing) => (
+                        <tr key={ing.name} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 font-semibold text-slate-900">{ing.name}</td>
+                          <td className="py-2 px-3 text-slate-600">{ing.role}</td>
+                          <td className="py-2 px-3 text-right font-mono">{ing.pct.toFixed(3)}%</td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-teal-800">
+                            {grams(ing.pct)} g
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div
+                  className={`lg:col-span-4 rounded-xl border p-4 space-y-2 text-xs ${
+                    activeLetdown.hasPpg
+                      ? "bg-emerald-50/60 border-emerald-200"
+                      : "bg-red-50 border-red-200"
+                  }`}
+                >
+                  <div className="font-bold text-slate-900 text-sm">{activeLetdown.label}</div>
+                  <div className="text-[11px] font-mono text-slate-600">
+                    Reference: {activeLetdown.tableRef} (US20150291821A1)
+                  </div>
+                  <div className="pt-2 border-t border-black/10">
+                    <span className="text-slate-600">Nozzle Build-Up Rating (6 × 5 mL): </span>
+                    <span className="font-bold text-slate-900">{activeLetdown.nozzleRating}</span>
+                  </div>
+                  <div className="text-slate-700">{activeLetdown.finalSummary}</div>
+                  {!activeLetdown.hasPpg && (
+                    <div className="text-red-800 font-semibold pt-1">
+                      ⚠ Control test: Without PPG 725, PEG 400 alone creates thick stalactites on open nozzles!
+                    </div>
+                  )}
+                  <div className="text-[11px] text-slate-600 pt-1">
+                    <strong>Ex. 10 binder warning:</strong> Adding 10 parts styrene-acrylic latex to Ex. 3 dropped rating from <strong>4–5</strong> down to <strong>2</strong>.
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* Table 1: Extender Base WITH PPG vs NO PPG */}
+            <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+              <div className="px-5 py-3 bg-slate-800 text-white flex items-center gap-2 text-sm font-bold">
+                <Layers className="w-4 h-4 text-teal-300" />
+                Table 1 — Extender Base Reference: Example 1 (WITH PPG) vs. Comp. Ex. A (NO PPG)
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                      <th className="py-2 px-4">Component Name</th>
+                      <th className="py-2 px-3">Source</th>
+                      <th className="py-2 px-3">Function</th>
+                      <th className="py-2 px-3 text-right bg-emerald-50 text-emerald-900">
+                        Ex. 1 (WITH PPG) wt%
+                      </th>
+                      <th className="py-2 px-3 text-right bg-red-50 text-red-900">
+                        Comp. Ex. A (NO PPG) wt%
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {AKZO_EXTENDER_BASES.map((row) => (
+                      <tr key={row.name} className="hover:bg-slate-50">
+                        <td className="py-2 px-4 font-semibold text-slate-900">{row.name}</td>
+                        <td className="py-2 px-3 text-slate-500">{row.source || "—"}</td>
+                        <td className="py-2 px-3 text-slate-600">{row.role}</td>
+                        <td className="py-2 px-3 text-right font-mono font-semibold bg-emerald-50/40">
+                          {row.ex1}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono bg-red-50/40">
+                          {row.ex2}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="px-5 py-2.5 bg-slate-50 border-t border-slate-200 text-[11px] text-slate-600">
+                <strong>Process note:</strong> HSD slow stir (500 rpm) → add ASP 602 + Attagel 50 → increase to <strong>1000 rpm for 15 min (&lt; 50 °C)</strong> → check Hegman <strong>&lt; 10 µm</strong> → add remaining water + biocides.
+              </div>
+            </section>
+
+            {/* Strong Bases Reference Tables */}
+            <section>
+              <div className="flex items-center gap-2 mb-3 text-sm font-bold text-slate-900">
+                <FlaskConical className="w-4 h-4 text-teal-700" />
+                Strong Base Reference Tables (Examples 2, 4, 6 &amp; 8 — wt%)
+              </div>
+              {/* Key Takeaways */}
+            {renderHighlights("lorama")}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {AKZO_STRONG_BASES.map((sb) => (
+                  <div
+                    key={sb.id}
+                    className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden"
+                  >
+                    <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200">
+                      <div className="text-xs font-bold text-slate-900">{sb.title}</div>
+                      <div className="text-[11px] text-teal-700 font-medium">
+                        {sb.pigmentName} · {sb.tableRef}
+                      </div>
+                    </div>
+                    <table className="w-full text-xs">
+                      <tbody className="divide-y divide-slate-100">
+                        {sb.rows.map((r) => (
+                          <tr key={r.name}>
+                            <td className="py-1.5 px-4 font-medium text-slate-800">{r.name}</td>
+                            <td className="py-1.5 px-2 text-slate-500 text-[11px]">{r.role}</td>
+                            <td className="py-1.5 px-4 text-right font-mono font-semibold">
+                              {r.parts.toFixed(3)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-600">
+                      {sb.millingNote}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* === VALSPAR 11-COLORANT POS PATENT === */}
+        {tab === "valspar" && (
+          <div className="space-y-5">
+            <div className="bg-slate-900 text-white rounded-xl p-5">
+              <div className="text-xs font-bold text-teal-300 uppercase">
+                US 8,822,580 B2 — Valspar Sourcing Inc. (Tables 2–12)
+              </div>
+              <h2 className="text-lg font-bold mt-0.5">
+                Complete 11-Colorant POS Array: Original vs. Reformulated (Anti-Plugging)
+              </h2>
+              <p className="text-xs text-slate-300 mt-1">
+                Values below are <strong>vol%</strong> (as published in the patent, because POS dispensers dose by volume). Notice how Valspar cut <strong>Talc</strong> on plugging-prone colors (e.g., <strong>Phthalo Blue: 19.7% → 11.4%</strong>, <strong>Red Oxide: 5.9% → 0.0%</strong>) and adjusted PEG 300 so every single colorant achieved <strong>≥ 24 h Sand Trail</strong> and <strong>Blocking ≥ 4</strong>!
+              </p>
+            </div>
+
+            {/* Key Takeaways */}
+            {renderHighlights("valspar")}
+
+            <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                    <th className="py-2.5 px-3">Colorant</th>
+                    <th className="py-2.5 px-2">Tbl</th>
+                    <th className="py-2.5 px-2 text-center">Pigment vol%<br /><span className="font-normal text-[10px]">Orig → Ref</span></th>
+                    <th className="py-2.5 px-2 text-center">Talc vol%<br /><span className="font-normal text-[10px]">Orig → Ref</span></th>
+                    <th className="py-2.5 px-2 text-center">PEG 300 vol%<br /><span className="font-normal text-[10px]">Orig → Ref</span></th>
+                    <th className="py-2.5 px-2 text-center">Ext : Hum<br /><span className="font-normal text-[10px]">(&lt; 2.0)</span></th>
+                    <th className="py-2.5 px-2 text-center">Tot : Hum<br /><span className="font-normal text-[10px]">(&lt; 5.0)</span></th>
+                    <th className="py-2.5 px-2 text-center">Block</th>
+                    <th className="py-2.5 px-2 text-center">Sand Trail<br /><span className="font-normal text-[10px]">Orig → Ref</span></th>
+                    <th className="py-2.5 px-2 text-right">VOC (g/L)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {VALSPAR_TABLE.map((r) => (
+                    <tr key={r.colorant} className="hover:bg-slate-50">
+                      <td className="py-2 px-3 font-semibold text-slate-900">{r.colorant}</td>
+                      <td className="py-2 px-2 font-mono text-slate-500">{r.table}</td>
+                      <td className="py-2 px-2 text-center font-mono">
+                        {r.origPig} → <strong>{r.refPig}</strong>
+                      </td>
+                      <td className="py-2 px-2 text-center font-mono text-teal-800">
+                        {r.origTalc} → <strong>{r.refTalc}</strong>
+                      </td>
+                      <td className="py-2 px-2 text-center font-mono">
+                        {r.origPeg} → <strong>{r.refPeg}</strong>
+                      </td>
+                      <td className="py-2 px-2 text-center font-mono">{r.extHumRatio}</td>
+                      <td className="py-2 px-2 text-center font-mono">{r.totHumRatio}</td>
+                      <td className="py-2 px-2 text-center font-bold text-slate-800">{r.blocking}</td>
+                      <td className="py-2 px-2 text-center font-mono">
+                        <span className="text-slate-500">{r.sandOrig}</span> →{" "}
+                        <span className="font-bold text-emerald-700">{r.sandRef}</span>
+                      </td>
+                      <td className="py-2 px-2 text-right font-mono">{r.vocRef}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* === LORAMA PATENT === */}
+        {tab === "lorama" && (
+          <div className="space-y-5">
+            <div className="bg-slate-900 text-white rounded-xl p-5">
+              <div className="text-xs font-bold text-teal-300 uppercase">
+                WO2012034208A1 / US 9,080,030 B2 — Lorama Inc.
+              </div>
+              <h2 className="text-lg font-bold mt-0.5">
+                Low-Cost VOC- &amp; APE-Free Universal Vehicle (Intermediate 23A) + 8 Colorant Tables
+              </h2>
+              <p className="text-xs text-slate-300 mt-1">
+                Lorama replaces expensive glycols with a simple synergistic blend of{" "}
+                <strong>Urea + Glycerol + PEG-400 + Water</strong> that achieves{" "}
+                <strong>14+ days open-air dry time</strong> and stays fluid at <strong>-15 °C</strong>{" "}
+                (whereas pure PEG-400 freezes solid!).
+              </p>
+            </div>
+
+            {/* Key Takeaways */}
+            {renderHighlights("lorama")}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                <h3 className="text-xs font-bold text-slate-900 mb-2">
+                  Table 1.10 — Intermediate 23A Vehicle (wt%)
+                </h3>
+                <table className="w-full text-xs">
+                  <tbody className="divide-y divide-slate-100">
+                    <tr><td className="py-1.5 font-semibold">Urea (carbamide)</td><td className="text-right font-mono font-bold">8.0 %</td></tr>
+                    <tr><td className="py-1.5 font-semibold">Water</td><td className="text-right font-mono font-bold">6.0 %</td></tr>
+                    <tr><td className="py-1.5 font-semibold">Glycerol (C₃ polyalcohol)</td><td className="text-right font-mono font-bold">53.0 %</td></tr>
+                    <tr><td className="py-1.5 font-semibold">PEG-400</td><td className="text-right font-mono font-bold">33.0 %</td></tr>
+                    <tr className="bg-slate-50"><td className="py-1.5 font-bold">Total</td><td className="text-right font-mono font-bold">100.0 %</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                <h3 className="text-xs font-bold text-slate-900 mb-2">
+                  Table 1.12 — Freeze/Thaw Stability (72 h at -15 °C)
+                </h3>
+                <table className="w-full text-xs">
+                  <tbody className="divide-y divide-slate-100">
+                    <tr><td className="py-1.5 font-semibold">60/40 EG/DEG (VOC control)</td><td className="text-right text-slate-600">Unchanged; fluid</td></tr>
+                    <tr className="bg-red-50/70"><td className="py-1.5 font-semibold text-red-900">Pure PEG-400 alone</td><td className="text-right font-bold text-red-800">Frozen solid!</td></tr>
+                    <tr className="bg-emerald-50/60"><td className="py-1.5 font-semibold text-emerald-900">Intermediate 23 (Urea+Glyc+PEG)</td><td className="text-right font-bold text-emerald-800">Fluid (slightly viscous)</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Key Takeaways */}
+            {renderHighlights("valspar")}
+
+            <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
+              <div className="px-5 py-3 bg-slate-800 text-white text-sm font-bold">
+                Tables 2.1–2.8 — 8 Universal Colorant Formulations (wt%)
+              </div>
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                    <th className="py-2 px-3">Colorant (Table)</th>
+                    <th className="py-2 px-3">Pigment</th>
+                    <th className="py-2 px-2 text-right">Int. 23A</th>
+                    <th className="py-2 px-2 text-right">Water</th>
+                    <th className="py-2 px-2 text-right">Surf. Pkg</th>
+                    <th className="py-2 px-2 text-right bg-teal-50 text-teal-900">Extender %</th>
+                    <th className="py-2 px-2 text-right">NaOH / Other</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {LORAMA_TABLE.map((r) => (
+                    <tr key={r.colorant} className="hover:bg-slate-50">
+                      <td className="py-2 px-3 font-semibold text-slate-900">
+                        {r.colorant} <span className="text-slate-400 font-normal">(T{r.table})</span>
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[11px]">{r.pigment}</td>
+                      <td className="py-2 px-2 text-right font-mono">{r.int23a.toFixed(1)}%</td>
+                      <td className="py-2 px-2 text-right font-mono">{r.water.toFixed(1)}%</td>
+                      <td className="py-2 px-2 text-right font-mono">{r.surfactantPkg.toFixed(1)}%</td>
+                      <td className="py-2 px-2 text-right font-mono font-bold bg-teal-50/40 text-teal-900">
+                        {r.extender.toFixed(1)}%
+                      </td>
+                      <td className="py-2 px-2 text-right font-mono text-slate-500">
+                        {(r.naoh + r.other).toFixed(1)}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* === GLIDDEN PATENT === */}
+        {tab === "glidden" && (
+          <div className="space-y-5">
+            {renderHighlights("glidden")}
+            <div className="bg-white border border-slate-200 rounded-xl shadow-sm p-6 space-y-4">
+            <div>
+              <div className="text-xs font-bold text-teal-700 uppercase">
+                US 5,340,394 — The Glidden Company (1994)
+              </div>
+              <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                Zero-VOC Tinting Concentrates — Key Engineering Takeaways
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+              <div className="bg-teal-50 border border-teal-200 rounded-lg p-4 space-y-1.5">
+                <div className="font-bold text-teal-900 text-sm">Extender Particle Size Rule (Col. 7)</div>
+                <p className="text-slate-700">
+                  Extender/filler pigments should <strong>never exceed 15 µm</strong> for paints, and{" "}
+                  <strong>should not be substantially larger than 5 µm</strong> in concentrated POS
+                  colorants — which is why your <strong>MICRON TALC 2 MICRON</strong> (D97 = 9.63 µm)
+                  is strongly preferred over <strong>2050 N</strong> (D97 = 22.13 µm).
+                </p>
+              </div>
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-1.5">
+                <div className="font-bold text-slate-900 text-sm">PVC &amp; Vehicle Rules</div>
+                <ul className="list-disc pl-4 space-y-1 text-slate-700">
+                  <li>Preferred PVC (Pigment Volume Concentration): <strong>20–45%</strong> (up to 70% max).</li>
+                  <li>Low-MW glycol impurities (e.g., EG/DEG/TEG) should be <strong>&lt; 0.2 wt%</strong>.</li>
+                  <li>Water typically <strong>10–30 wt%</strong>; PEG MW <strong>200–600</strong> (linear, not branched).</li>
+                  <li>Shear-thinning rheology ideal for Cowles dissolvers &amp; vertical sand mills.</li>
+                </ul>
+              </div>
+              <div className="md:col-span-2 bg-amber-50 border border-amber-200 rounded-lg p-4 text-slate-800">
+                <strong>Important Update vs. Newer Patents:</strong> Glidden (1994) used{" "}
+                <strong>alkyl polyglycosides (APG)</strong> as its non-ionic surfactant. Newer Akzo
+                Nobel patents (2012/2015) warn to <strong>avoid APG</strong> because of poor
+                stability, high viscosity, and yellow tint affecting whites/pastels. Stick with your{" "}
+                <strong>DELTA-S 5225</strong> dispersant!
+              </div>
+            </div>
+            </div>
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}

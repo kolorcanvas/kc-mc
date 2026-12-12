@@ -1,0 +1,962 @@
+export type DifficultyCategory = "EASY" | "MEDIUM" | "HARD";
+
+export interface SourceNote {
+  source: string;
+  docRef: string;
+  pigmentLoading: string;
+  extenderInfo: string;
+  dispersantInfo: string;
+  notes: string;
+}
+
+export interface RecipeWeights {
+  pigment: number;
+  talc: number;
+  kaolin: number;
+  bentoneWbs: number;
+  deltaS5225: number;
+  naoh25: number;
+  peg400: number;
+  coHumectant: number; // PPG 725 or Glycerol
+  defoamer: number;
+  biocide: number;
+}
+
+export interface PigmentSpec {
+  id: string;
+  code: string;
+  name: string;
+  group: "Yellows" | "Reds" | "Blues" | "Greens" | "Black";
+  category: DifficultyCategory;
+  swatchHex: string;
+  replacesNote?: string;
+  typicalSG: number;
+  valsparLimitL: number;
+  targetHegmanUm: string;
+  maxMillTempC: number;
+  oilAbsHint: string;
+  recommended: RecipeWeights;
+  deltaSDosageRange: [number, number]; // % on total formula
+  deltaSOnPigmentPct: [number, number]; // % on pigment weight
+  whyThisLoading: string;
+  mustHandle: string[];
+  dontWorryAbout: string[];
+  sources: SourceNote[];
+}
+
+export const DENSITIES = {
+  peg400: 1.125, // g/cm³ (midpoint of 1.12–1.13)
+  talc2um: 2.76, // g/cm³ (20 Microns COA)
+  talc2050n: 2.76, // g/cm³ (20 Microns COA)
+  kaolin: 2.6, // g/cm³ (typical hydrous alumino-silicate)
+  bentoneWbs: 2.5, // g/cm³ (Elementis leaflet)
+};
+
+export const WEIGHT_FACTORS = {
+  talc: DENSITIES.talc2um / DENSITIES.peg400, // 2.4533
+  kaolin: DENSITIES.kaolin / DENSITIES.peg400, // 2.3111
+  bentoneWbs: DENSITIES.bentoneWbs / DENSITIES.peg400, // 2.2222
+};
+
+export const PIGMENTS: PigmentSpec[] = [
+  // === CATEGORY A: EASY (High-Loading Inorganic Oxides) ===
+  {
+    id: "PR101",
+    code: "PR101",
+    name: "Red Oxide",
+    group: "Reds",
+    category: "EASY",
+    swatchHex: "#9E2A22",
+    typicalSG: 5.1,
+    valsparLimitL: 5.0,
+    targetHegmanUm: "< 10 µm",
+    maxMillTempC: 50,
+    oilAbsHint: "OA ~22–26 g/100g (low)",
+    recommended: {
+      pigment: 55.0,
+      talc: 0.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.8,
+      deltaS5225: 5.5,
+      naoh25: 0.83,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 0.6,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [2.5, 7.0],
+    deltaSOnPigmentPct: [5, 10],
+    whyThisLoading:
+      "Iron oxide is very dense (SG ~5.10) with low oil absorption. At 55 wt%, the pigment itself already supplies all the solids and body needed for POS dispensing—no talc extender is required.",
+    mustHandle: [
+      "Heavy settling in unstirred POS canisters — do NOT skip Bentone WBS (0.3–1.0%).",
+      "Check final Solids : (Humectant + DELTA-S) weight ratio stays ≤ 2.75:1 (keep humectant around 15–16%).",
+      "Keep DELTA-S 5225 neutralized to pH 8.0–8.5 with 25% NaOH before adding pigment.",
+    ],
+    dontWorryAbout: [
+      "No talc extender needed (0% is preferred; Valspar cut talc to 0% to eliminate tip drying).",
+      "Very easy to wet and grind; low risk of nozzle plugging compared to organics.",
+    ],
+    sources: [
+      {
+        source: "Delta Formulation 7",
+        docRef: "Formulation 7.pdf (VOC-free)",
+        pigmentLoading: "63.0 wt%",
+        extenderInfo: "0% Kaolin + 0.3% anti-settling",
+        dispersantInfo: "6.5% DELTA-S 5225 + 1.0% NaOH 25%",
+        notes: "Uses PEG 200 (13.3%) + TPGME (2.5%). OA = 22 g/100g.",
+      },
+      {
+        source: "Delta Universal Sheet",
+        docRef: "Universal colorants with DELTA-S 5225.pdf",
+        pigmentLoading: "48.0 wt%",
+        extenderInfo: "0% extender + 1.0% Bentone WBS",
+        dispersantInfo: "2.5% DELTA-S 5225 + 0.4% NaOH 25%",
+        notes: "Uses MPG (4.8%) + Glycerol (2.0%) + Defoamer (0.5%).",
+      },
+      {
+        source: "Akzo Nobel Patent",
+        docRef: "US20150291821A1 (Ex. 5)",
+        pigmentLoading: "38.9 wt% (final)",
+        extenderInfo: "6.5% ASP 602 + 2.2% Attagel 50",
+        dispersantInfo: "Non-ionic + anionic surfactant blend",
+        notes: "Open-nozzle build-up rating 4–5/5 after six 5 mL dispenses.",
+      },
+      {
+        source: "Valspar POS Patent",
+        docRef: "US 8,822,580 B2 (Table 10)",
+        pigmentLoading: "20.6 vol% (~57 wt%)",
+        extenderInfo: "0.0 vol% talc (reduced from 5.9%)",
+        dispersantInfo: "Ethoxylated surfactants + 12.8 vol% PEG 300",
+        notes: "Sand Trail > 24 h, Blocking = 6, VOC = 0.0 g/L.",
+      },
+      {
+        source: "Lorama Patent",
+        docRef: "WO2012034208A1 (Table 2.8)",
+        pigmentLoading: "60.0 wt%",
+        extenderInfo: "0% extender",
+        dispersantInfo: "6.2% surfactant pkg + 14% Int. 23A",
+        notes: "Intermediate 23A = Urea + Glycerol + PEG-400 + Water.",
+      },
+    ],
+  },
+  {
+    id: "PY42",
+    code: "PY42",
+    name: "Yellow Oxide",
+    group: "Yellows",
+    category: "EASY",
+    swatchHex: "#C9962B",
+    typicalSG: 4.05,
+    valsparLimitL: 5.0,
+    targetHegmanUm: "< 10 µm",
+    maxMillTempC: 45,
+    oilAbsHint: "OA ~34 g/100g (low-moderate)",
+    recommended: {
+      pigment: 50.0,
+      talc: 0.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.8,
+      deltaS5225: 5.0,
+      naoh25: 0.75,
+      peg400: 10.5,
+      coHumectant: 4.5,
+      defoamer: 0.6,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [2.5, 8.0],
+    deltaSOnPigmentPct: [5, 10],
+    whyThisLoading:
+      "Yellow iron oxide (SG ~4.05) has slightly higher oil absorption than Red Oxide, so 48–55 wt% pigment gives full hiding and smooth viscosity without needing talc.",
+    mustHandle: [
+      "Anti-settling: use 0.3–1.0% Bentone WBS (8% pre-gel or sheared powder in water first).",
+      "Heat control: keep milling below 45 °C — yellow iron oxide can shift shade if overheated.",
+      "Maintain neutralized pH 8.0–8.5 so DELTA-S 5225 stays completely active.",
+    ],
+    dontWorryAbout: [
+      "0–2% extender is plenty — no heavy talc loading needed.",
+      "Very good open-nozzle drying resistance (> 24 h in Valspar).",
+    ],
+    sources: [
+      {
+        source: "Delta Formulation 6 / TDS",
+        docRef: "Formulation 6.pdf",
+        pigmentLoading: "55.0 wt%",
+        extenderInfo: "0% extender + 0.3% anti-settling",
+        dispersantInfo: "7.7% DELTA-S 5225 + 1.1% NaOH 25%",
+        notes: "MEG (18.0%), OA = 34 g/100g.",
+      },
+      {
+        source: "Delta Universal Sheet / PPTX",
+        docRef: "Colorants Universal.pptx.pdf (Slide 4)",
+        pigmentLoading: "48.0 wt%",
+        extenderInfo: "0% extender + 1.0% Bentone WBS",
+        dispersantInfo: "2.5% DELTA-S 5225 + 0.4% NaOH 25%",
+        notes: "Brookfield 1320 mPa·s (SP4, 60 rpm). Storage 1620 mPa·s. ΔE 0.14 (acrylic), 0.25 (alkyd).",
+      },
+      {
+        source: "Valspar POS Patent",
+        docRef: "US 8,822,580 B2 (Table 11)",
+        pigmentLoading: "24.9 vol% (~57 wt%)",
+        extenderInfo: "0.0 vol% talc",
+        dispersantInfo: "7.8 vol% surfactant + 21.9 vol% PEG 300",
+        notes: "Sand Trail > 24 h, Blocking = 7, VOC = 0.0 g/L.",
+      },
+      {
+        source: "Lorama Patent",
+        docRef: "WO2012034208A1 (Table 2.7)",
+        pigmentLoading: "58.0 wt%",
+        extenderInfo: "2.0 wt% extender",
+        dispersantInfo: "7.4% surfactant pkg + 17% Int. 23A",
+        notes: "Minimal extender only for slight rheology tweak.",
+      },
+    ],
+  },
+
+  // === CATEGORY B: MEDIUM (Organic Yellows & DPP Red) ===
+  {
+    id: "PY74",
+    code: "PY74",
+    name: "Fast Yellow",
+    group: "Yellows",
+    category: "MEDIUM",
+    swatchHex: "#E8C51A",
+    typicalSG: 1.42,
+    valsparLimitL: 3.0,
+    targetHegmanUm: "< 10 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "OA ~37 g/100g · BET ~14–19 m²/g",
+    recommended: {
+      pigment: 20.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 4.2,
+      naoh25: 0.63,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 0.8,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [4.0, 6.5],
+    deltaSOnPigmentPct: [15, 22],
+    whyThisLoading:
+      "Monoazo organic yellow has low density (SG ~1.42). At 19–21 wt% pigment, adding 12% Talc 2 µm + 0.5% Bentone WBS brings total solids to ~32.5% so it won't drip from open nozzles.",
+    mustHandle: [
+      "Open-nozzle tip drying — keep humectant at 15–16% (blend PEG 400 + PPG 725 or Glycerol).",
+      "Check viscosity after 24 hours; organic yellows can thicken slightly after milling.",
+      "Do not overload talc above 15–16% or oil absorption will dry out the tip.",
+    ],
+    dontWorryAbout: [
+      "Easy to grind to < 10 µm on bead mill / HSD.",
+      "Very good color development with DELTA-S 5225.",
+    ],
+    sources: [
+      {
+        source: "Delta Formulation 7",
+        docRef: "Formulation 7.pdf (VOC-free)",
+        pigmentLoading: "19.4 wt%",
+        extenderInfo: "15.0 wt% Kaolin",
+        dispersantInfo: "4.0% DELTA-S 5225 + 0.8% NaOH 25%",
+        notes: "BET = 14 m²/g. Uses PEG 200 (12%) + TPGME (12.5%).",
+      },
+      {
+        source: "Delta Formulation 6 / TDS",
+        docRef: "Formulation 6.pdf (no extender)",
+        pigmentLoading: "40.0 wt%",
+        extenderInfo: "0% extender",
+        dispersantInfo: "6.5% DELTA-S 5225 + 1.0% NaOH 25%",
+        notes: "High-strength base (BET = 17 m²/g, OA = 37). Cut pig% in half when adding extender for POS.",
+      },
+      {
+        source: "Akzo Nobel Patent",
+        docRef: "US20150291821A1 (Ex. 3)",
+        pigmentLoading: "20.8 wt% (final)",
+        extenderInfo: "5.9% ASP 602 + 2.0% Attagel 50",
+        dispersantInfo: "Surfactant blend (non-ionic + anionic)",
+        notes: "Build-up score 4–5/5 (with PPG 725) vs. 0–1/5 (without PPG 725).",
+      },
+      {
+        source: "Valspar POS Patent",
+        docRef: "US 8,822,580 B2 (Table 2)",
+        pigmentLoading: "13.6 vol%",
+        extenderInfo: "15.0 vol% talc",
+        dispersantInfo: "Ethoxylated surfactants + 9.4 vol% PEG 300",
+        notes: "Sand Trail improved from 1 h → 24 h! Blocking = 4.",
+      },
+    ],
+  },
+  {
+    id: "PY154",
+    code: "PY154",
+    name: "HT Yellow",
+    group: "Yellows",
+    category: "MEDIUM",
+    replacesNote: "Replaces PY138",
+    swatchHex: "#E3B800",
+    typicalSG: 1.45,
+    valsparLimitL: 3.0,
+    targetHegmanUm: "< 10 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "Benzimidazolone · higher viscosity than PY74",
+    recommended: {
+      pigment: 20.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 5.0,
+      naoh25: 0.75,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 0.8,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [4.5, 6.5],
+    deltaSOnPigmentPct: [20, 28],
+    whyThisLoading:
+      "Not explicitly listed in the Delta PDFs; formulated on the PY74 / PR254 organic template (~20% pigment + 12% Talc 2 µm) with slightly higher DELTA-S 5225 (5.0% = ~25% on pigment) to control benzimidazolone viscosity.",
+    mustHandle: [
+      "If mill-base gets too thick during grinding, step DELTA-S 5225 up by +0.5–1.0 g (plus 0.08–0.15 g 25% NaOH).",
+      "Keep milling temperature strictly below 40 °C.",
+      "Verify final tinting strength against your target shade card (PY154 is slightly greener/cleaner than PY138).",
+    ],
+    dontWorryAbout: [
+      "Outstanding exterior durability and alkali/weather resistance.",
+      "Total solids : PEG ratio stays comfortably safe (~1.55:1 wt).",
+    ],
+    sources: [
+      {
+        source: "Delta TDS Guideline",
+        docRef: "DELTA-S 5225 tds_eng.pdf",
+        pigmentLoading: "No direct table (use PY74/PR254 analog)",
+        extenderInfo: "12–15% fine extender",
+        dispersantInfo: "10–20% (up to 25%) on organic pigment",
+        notes: "Start at 5.0 g DELTA-S 5225 per 20 g PY154 + 12 g talc.",
+      },
+      {
+        source: "Akzo Nobel Patent",
+        docRef: "US20150291821A1 (Class list)",
+        pigmentLoading: "15–20 wt% typical organic",
+        extenderInfo: "7–16 wt% extender + clay",
+        dispersantInfo: "≤ 13 wt% stabiliser total",
+        notes: "PY154 listed under monoazo/benzimidazolone suitable POS pigments.",
+      },
+    ],
+  },
+  {
+    id: "PY83",
+    code: "PY83",
+    name: "Orange Yellow",
+    group: "Yellows",
+    category: "MEDIUM",
+    replacesNote: "Replaces PY139",
+    swatchHex: "#E88B14",
+    typicalSG: 1.48,
+    valsparLimitL: 3.0,
+    targetHegmanUm: "< 10 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "Diarylide · moderate-high surface area",
+    recommended: {
+      pigment: 20.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 5.0,
+      naoh25: 0.75,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 0.8,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [4.5, 6.5],
+    deltaSOnPigmentPct: [20, 28],
+    whyThisLoading:
+      "Diarylide organic yellow/orange (replacing PY139). Balanced at 20% pigment + 12% Talc 2 µm + 0.5% Bentone WBS so it matches medium-yellow POS strength without excessive viscosity.",
+    mustHandle: [
+      "Keep mill temperature below 40 °C to prevent viscosity rise or shade darkening.",
+      "Test Leneta rub-out in BOTH acrylic emulsion and alkyd enamel (ΔE < 1.0).",
+      "Check tinting strength vs. your old PY139 standard and tweak pigment ±1–2% if needed.",
+    ],
+    dontWorryAbout: [
+      "Stays well inside both Valspar and Akzo Nobel ratios at 16% humectant.",
+    ],
+    sources: [
+      {
+        source: "Delta TDS Guideline",
+        docRef: "DELTA-S 5225 tds_eng.pdf",
+        pigmentLoading: "No direct table (use PY74 analog)",
+        extenderInfo: "12–15% fine extender",
+        dispersantInfo: "10–20% (up to 25%) on organic pigment",
+        notes: "Adjust NaOH at 1.5 pbw per 10 pbw DELTA-S 5225.",
+      },
+      {
+        source: "Akzo Nobel Patent",
+        docRef: "US20150291821A1 (Class list)",
+        pigmentLoading: "15–20 wt% typical organic",
+        extenderInfo: "≥ 2 wt% clay+extender when pig < 51%",
+        dispersantInfo: "PEG + PPG humectant blend",
+        notes: "C.I. Pigment Yellow 83 explicitly listed under suitable diazo pigments.",
+      },
+    ],
+  },
+  {
+    id: "PR254",
+    code: "PR254",
+    name: "Exterior Red",
+    group: "Reds",
+    category: "MEDIUM",
+    swatchHex: "#D12622",
+    typicalSG: 1.55,
+    valsparLimitL: 2.5,
+    targetHegmanUm: "< 10 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "BET ~26 m²/g (Formulation 7)",
+    recommended: {
+      pigment: 20.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 4.5,
+      naoh25: 0.68,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 0.8,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [4.0, 6.0],
+    deltaSOnPigmentPct: [18, 25],
+    whyThisLoading:
+      "Directly modeled on Delta Formulation 7 (20.5% PR254 + 15% Kaolin + 4.1% DELTA-S 5225). Using 12% Talc 2 µm keeps oil absorption slightly lower for open-nozzle POS safety.",
+    mustHandle: [
+      "Can show thixotropic thickening on standing — recheck Stormer viscosity (60–80 KU) after 24 h and after 60 °C heat aging.",
+      "Do not overheat during milling (< 40 °C).",
+    ],
+    dontWorryAbout: [
+      "One of the cleanest, most stable high-performance exterior organic reds.",
+    ],
+    sources: [
+      {
+        source: "Delta Formulation 7",
+        docRef: "Formulation 7.pdf (VOC-free)",
+        pigmentLoading: "20.5 wt%",
+        extenderInfo: "15.0 wt% Kaolin",
+        dispersantInfo: "4.1% DELTA-S 5225 + 0.9% NaOH 25%",
+        notes: "BET = 26 m²/g. Uses PEG 200 (13%) + TPGME (12.5%).",
+      },
+      {
+        source: "Akzo Nobel Patent",
+        docRef: "US20150291821A1 (Preferred list)",
+        pigmentLoading: "15–20 wt% typical",
+        extenderInfo: "7–16 wt% extender + clay",
+        dispersantInfo: "≤ 13 wt% stabiliser",
+        notes: "Explicitly named in Akzo's preferred pigment list (CI PR254).",
+      },
+    ],
+  },
+
+  // === CATEGORY C: HARD / HIGH-TINTING (Low-Loading Organics & Carbon Black) ===
+  {
+    id: "PR112",
+    code: "PR112",
+    name: "Interior Red",
+    group: "Reds",
+    category: "HARD",
+    swatchHex: "#B81D24",
+    typicalSG: 1.45,
+    valsparLimitL: 2.5,
+    targetHegmanUm: "< 10 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "OA ~45 g/100g · BET ~30 m²/g",
+    recommended: {
+      pigment: 15.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 7.5,
+      naoh25: 1.13,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 1.0,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [5.0, 10.0],
+    deltaSOnPigmentPct: [35, 55],
+    whyThisLoading:
+      "Delta Formulation 6 loads 30% PR112 with a huge 17% DELTA-S 5225 — which BREAKS Akzo Nobel's 13 wt% stabiliser cap (poor water resistance!). Cutting pigment in half to 15% lets us drop DELTA-S 5225 to 7.5% while adding 12% Talc 2 µm.",
+    mustHandle: [
+      "STRICT CAP: Never exceed 13 wt% DELTA-S 5225 — too much surfactant ruins dried paint water resistance / blistering.",
+      "Watch foaming during milling (keep 1.0% defoamer).",
+      "Combined Humectant + DELTA-S 5225 is 23.5% here — right at Akzo's ideal ceiling, so don't bump humectant higher!",
+    ],
+    dontWorryAbout: [
+      "15% PR112 still gives strong tinting power for interior architectural bases.",
+    ],
+    sources: [
+      {
+        source: "Delta Formulation 6 / TDS",
+        docRef: "Formulation 6.pdf (no extender)",
+        pigmentLoading: "30.0 wt%",
+        extenderInfo: "0% extender",
+        dispersantInfo: "17.0% DELTA-S 5225 + 2.6% NaOH 25%",
+        notes: "WARNING: 17% dispersant exceeds Akzo's 13% water-resistance limit! Halve pigment for POS.",
+      },
+      {
+        source: "Valspar POS Patent",
+        docRef: "US 8,822,580 B2 (Table 6)",
+        pigmentLoading: "7.3 vol% (PR209+PR112)",
+        extenderInfo: "8.6 vol% talc (cut from 11.4%)",
+        dispersantInfo: "Ethoxylated surfactants + 7.9 vol% PEG 300",
+        notes: "Sand Trail improved from 6 h → > 24 h! Blocking = 6.",
+      },
+      {
+        source: "Lorama Patent",
+        docRef: "WO2012034208A1 (Table 2.1)",
+        pigmentLoading: "10.2 wt% (PR188+PV19)",
+        extenderInfo: "28.0 wt% extender",
+        dispersantInfo: "5.2% surfactant pkg + 26% Int. 23A",
+        notes: "Low pigment + high extender for POS dosing.",
+      },
+    ],
+  },
+  {
+    id: "PR122",
+    code: "PR122",
+    name: "Magenta",
+    group: "Reds",
+    category: "HARD",
+    swatchHex: "#B52572",
+    typicalSG: 1.45,
+    valsparLimitL: 2.5,
+    targetHegmanUm: "< 7–10 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "Quinacridone · high surface area & OA",
+    recommended: {
+      pigment: 10.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 5.0,
+      naoh25: 0.75,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 1.0,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [4.0, 8.0],
+    deltaSOnPigmentPct: [35, 55],
+    whyThisLoading:
+      "Quinacridone Magenta is expensive and hard to grind. Every patent (Akzo Ex 9 = 8.9%, Lorama = 9.0%, Valspar = 5.8 vol%) uses low pigment (9–10%) + high extender (10–15% clay/talc) so it doses accurately without thickening.",
+    mustHandle: [
+      "Pass through bead mill multiple times (Akzo passed 3× with 1 mm beads) to reach < 7–10 µm.",
+      "Keep temperature strictly < 40 °C while grinding.",
+      "Check Leneta rub-out in both acrylic and alkyd (ΔE < 1.0) — poorly ground PR122 shows color shift.",
+    ],
+    dontWorryAbout: [
+      "Total Solids : PEG ratio is very safe (1.07:1 wt).",
+    ],
+    sources: [
+      {
+        source: "Akzo Nobel Patent",
+        docRef: "US20150291821A1 (Ex. 9)",
+        pigmentLoading: "8.85 wt% (final)",
+        extenderInfo: "10.4% ASP 602 + 3.5% Attagel 50",
+        dispersantInfo: "Surfactant blend + PPG 725 / PEG 400",
+        notes: "Strong base milled 3× in bead mill. Open-nozzle rating 4–5/5.",
+      },
+      {
+        source: "Valspar POS Patent",
+        docRef: "US 8,822,580 B2 (Table 7)",
+        pigmentLoading: "5.8 vol%",
+        extenderInfo: "13.9 vol% talc",
+        dispersantInfo: "Ethoxylated surfactants + 12.2 vol% PEG 300",
+        notes: "Sand Trail improved from < 2 h → > 24 h! Blocking = 6.",
+      },
+      {
+        source: "Lorama Patent",
+        docRef: "WO2012034208A1 (Table 2.5)",
+        pigmentLoading: "9.0 wt%",
+        extenderInfo: "33.0 wt% extender",
+        dispersantInfo: "8.2% surfactant pkg + 23% Int. 23A",
+        notes: "High extender balances low pigment %.",
+      },
+    ],
+  },
+  {
+    id: "PB153",
+    code: "PB15:3",
+    name: "Fast Blue (GS)",
+    group: "Blues",
+    category: "HARD",
+    swatchHex: "#0B5FA5",
+    typicalSG: 1.62,
+    valsparLimitL: 2.5,
+    targetHegmanUm: "< 7–10 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "OA ~45 g/100g · BET ~57 m²/g (VERY HIGH)",
+    recommended: {
+      pigment: 12.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 4.5,
+      naoh25: 0.68,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 1.0,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [4.0, 10.0],
+    deltaSOnPigmentPct: [25, 40],
+    whyThisLoading:
+      "Delta's 32–39% PB15:3 recipes are high-strength in-plant concentrates (way too strong for POS!). Phthalo Blue has huge surface area (BET = 57 m²/g) and is the #1 nozzle-plugging color in Valspar. Use 10–12% pigment + 12% Talc 2 µm.",
+    mustHandle: [
+      "#1 PLUGGING-PRONE COLOR: Always run the 24 h Sand Trail & 18 h Open Syringe test!",
+      "Do NOT overload talc (Valspar cut talc from 19.7 vol% down to 11.4 vol% to fix plugging).",
+      "Check flocculation / rub-out in solventborne alkyd paint (phthalo blue can float/flood).",
+    ],
+    dontWorryAbout: [
+      "12% PB15:3 gives strong POS tinting strength with plenty of water/humectant headroom.",
+    ],
+    sources: [
+      {
+        source: "Delta Formulation 7",
+        docRef: "Formulation 7.pdf (VOC-free)",
+        pigmentLoading: "39.0 wt% (strong base)",
+        extenderInfo: "0% extender",
+        dispersantInfo: "10.0% DELTA-S 5225 + 1.5% NaOH 25%",
+        notes: "BET = 57 m²/g. Too strong for direct POS dosing — let down or cut to ~12% + talc.",
+      },
+      {
+        source: "Valspar POS Patent",
+        docRef: "US 8,822,580 B2 (Table 5)",
+        pigmentLoading: "6.1 vol%",
+        extenderInfo: "11.4 vol% talc (cut from 19.7%!)",
+        dispersantInfo: "Ethoxylated surfactants + 11.5 vol% PEG 300",
+        notes: "Sand Trail jumped from 1 h → 24 h! Blocking = 6.",
+      },
+      {
+        source: "Lorama Patent",
+        docRef: "WO2012034208A1 (Table 2.6)",
+        pigmentLoading: "6.4 wt%",
+        extenderInfo: "32.0 wt% extender",
+        dispersantInfo: "7.5% surfactant pkg + 18% Int. 23A",
+        notes: "Very low pigment % balanced with high extender.",
+      },
+    ],
+  },
+  {
+    id: "PG7",
+    code: "PG7",
+    name: "HT Green",
+    group: "Greens",
+    category: "HARD",
+    swatchHex: "#007A4D",
+    typicalSG: 2.15,
+    valsparLimitL: 2.5,
+    targetHegmanUm: "< 7–10 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "OA ~42 g/100g · BET ~44 m²/g",
+    recommended: {
+      pigment: 12.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 4.5,
+      naoh25: 0.68,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 1.0,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [4.0, 10.0],
+    deltaSOnPigmentPct: [25, 40],
+    whyThisLoading:
+      "Similar to PB15:3, Delta's 32–39% PG7 recipes are strong in-plant bases. For POS dispensing, drop pigment to ~12% and add 12% Talc 2 µm + 0.5% Bentone WBS.",
+    mustHandle: [
+      "FOAMING: Delta had to use 1.5–2.7% defoamer (DELTA-FC 1590) for 32% PG7! Watch air entrapment while grinding.",
+      "Open-nozzle plugging check (Valspar flagged PG7 as plugging-prone primary).",
+    ],
+    dontWorryAbout: [
+      "Excellent universal color strength and stability once de-aerated and milled.",
+    ],
+    sources: [
+      {
+        source: "Delta PPTX / Universal",
+        docRef: "Colorants Universal.pptx.pdf (Slide 5)",
+        pigmentLoading: "32.0 wt% (strong base)",
+        extenderInfo: "0% extender + 0.2% HEC",
+        dispersantInfo: "10.0% DELTA-S 5225 + 1.5% NaOH",
+        notes: "Used 2.7% DELTA-FC 1590 defoamer! Brookfield 1864 mPa·s (SP3, 30 rpm).",
+      },
+      {
+        source: "Valspar POS Patent",
+        docRef: "US 8,822,580 B2 (Table 4)",
+        pigmentLoading: "6.5 vol%",
+        extenderInfo: "14.9 vol% talc",
+        dispersantInfo: "Ethoxylated surfactants + 10.4 vol% PEG 300",
+        notes: "Sand Trail improved from > 7 h → 24 h! Blocking = 7.",
+      },
+      {
+        source: "Lorama Patent",
+        docRef: "WO2012034208A1 (Table 2.4)",
+        pigmentLoading: "10.4 wt%",
+        extenderInfo: "38.0 wt% extender",
+        dispersantInfo: "8.2% surfactant pkg + 21% Int. 23A",
+        notes: "High extender ratio for POS dosing.",
+      },
+    ],
+  },
+  {
+    id: "PBk7",
+    code: "PBk7",
+    name: "Black",
+    group: "Black",
+    category: "HARD",
+    swatchHex: "#1F2328",
+    typicalSG: 1.8,
+    valsparLimitL: 2.5,
+    targetHegmanUm: "≤ 7 µm",
+    maxMillTempC: 40,
+    oilAbsHint: "DBP ~93 m³/100g (EXTREMELY HIGH)",
+    recommended: {
+      pigment: 10.0,
+      talc: 12.0,
+      kaolin: 0.0,
+      bentoneWbs: 0.5,
+      deltaS5225: 3.5,
+      naoh25: 0.53,
+      peg400: 11.0,
+      coHumectant: 5.0,
+      defoamer: 1.0,
+      biocide: 0.3,
+    },
+    deltaSDosageRange: [3.0, 8.5],
+    deltaSOnPigmentPct: [30, 42],
+    whyThisLoading:
+      "Carbon Black has extreme oil/liquid absorption (DBP = 93). Directly matches Delta Formulation 7 (10% PBk7 + 3.0% DELTA-S 5225 + 15% Kaolin), adjusted to 12% Talc 2 µm + 3.5% DELTA-S 5225 (+0.5% for talc/WBS).",
+    mustHandle: [
+      "LONGEST GRIND: Mill to ≤ 7 µm Hegman (Delta PPTX milled Printex 300 for 90 minutes!).",
+      "Alkyd rub-out check: carbon black often flocculates/shifts in solventborne alkyd paints (ΔE > 1 in Slide 6 of Delta PPTX!).",
+      "High liquid demand (DBP 93) — keep humectant at 15–16% and never exceed 15% talc.",
+    ],
+    dontWorryAbout: [
+      "Low pigment % (10%) already gives strong tinting strength and keeps cost low.",
+    ],
+    sources: [
+      {
+        source: "Delta Formulation 7",
+        docRef: "Formulation 7.pdf (VOC-free)",
+        pigmentLoading: "10.0 wt%",
+        extenderInfo: "15.0 wt% Kaolin",
+        dispersantInfo: "3.0% DELTA-S 5225 + 0.5% NaOH 25%",
+        notes: "DBP = 93. Uses PEG 200 (13%) + TPGME (12.3%).",
+      },
+      {
+        source: "Delta PPTX (Printex 300)",
+        docRef: "Colorants Universal.pptx.pdf (Slide 6)",
+        pigmentLoading: "20.0 wt%",
+        extenderInfo: "0% extender + 0.2% Bentone WBS",
+        dispersantInfo: "8.5% DELTA-S 5225 + 1.28% NaOH 25%",
+        notes: "Milled 90 min to 7 µm! Brookfield 1075 mPa·s. Note higher ΔE (3.37+) in alkyd — test your alkyd base carefully.",
+      },
+      {
+        source: "Akzo Nobel Patent",
+        docRef: "US20150291821A1 (Ex. 7)",
+        pigmentLoading: "6.26 wt% (final)",
+        extenderInfo: "15.8% ASP 602 + 4.5% Attagel 50",
+        dispersantInfo: "Surfactant blend + PPG 725 / PEG 400",
+        notes: "Milled 3× in bead mill. Open-nozzle rating 4–5/5.",
+      },
+      {
+        source: "Valspar POS Patent",
+        docRef: "US 8,822,580 B2 (Table 12)",
+        pigmentLoading: "7.1 vol%",
+        extenderInfo: "11.9 vol% talc",
+        dispersantInfo: "Ethoxylated surfactants + 8.0 vol% PEG 300",
+        notes: "Sand Trail > 24 h, Blocking = 5, VOC = 0.2 g/L.",
+      },
+    ],
+  },
+];
+
+export interface GoldenRule {
+  rule: string;
+  limit: string;
+  ideal: string;
+  source: string;
+  ifTooLow: string;
+  ifTooHigh: string;
+}
+
+export const GOLDEN_RULES: GoldenRule[] = [
+  {
+    rule: "Talc 2 µm : PEG 400 (weight)",
+    limit: "< 4.9 : 1",
+    ideal: "≤ 2.45–3.7 : 1 (1:1 typical)",
+    source: "Valspar (wt converted)",
+    ifTooLow: "If Pigment < 51% and total solids too low, colorant may drip from nozzles or settle.",
+    ifTooHigh: "Talc wicks moisture away from tip → colorant dries out and PLUGS POS nozzles overnight.",
+  },
+  {
+    rule: "Kaolin / Bentone WBS : PEG 400 (weight)",
+    limit: "< 4.6 / < 4.4 : 1",
+    ideal: "≤ 2.31 / 2.22 : 1",
+    source: "Valspar + Elementis TDS",
+    ifTooLow: "Insufficient anti-settling → hard sediment at bottom of canister (especially PR101/PY42).",
+    ifTooHigh: "Excessive viscosity, high pumping pressure, nozzle drying/plugging.",
+  },
+  {
+    rule: "Solids (Pig+Clay+Ext) : (Humectant+DELTA-S) (wt)",
+    limit: "0.8:1 to 2.75:1",
+    ideal: "1.0:1 to 2.1:1",
+    source: "Akzo Nobel US20150291821",
+    ifTooLow: "Dried paint film stays soft, tacky, and easily damaged (fails blocking).",
+    ifTooHigh: "Colorant dries out in/at the POS nozzle and blocks dispensing.",
+  },
+  {
+    rule: "Combined (Humectant + DELTA-S 5225) (wt%)",
+    limit: "≤ 28 wt% (pref. ≤ 24–26%)",
+    ideal: "13–23.5 wt%",
+    source: "Akzo Nobel US20150291821",
+    ifTooLow: "Tip dries out too fast; poor open-nozzle life.",
+    ifTooHigh: "Plasticizes paint binder → soft film, slow drying, sticking/blocking.",
+  },
+  {
+    rule: "DELTA-S 5225 alone (wt%)",
+    limit: "≤ 13 wt%",
+    ideal: "3.5–10.0 wt%",
+    source: "Akzo Nobel + Delta TDS",
+    ifTooLow: "Poor wetting, thick grinding paste, flocculation, settling, low color strength.",
+    ifTooHigh: "Poor water resistance & blistering in the final dried paint film (> 13%!).",
+  },
+  {
+    rule: "25% NaOH : DELTA-S 5225 (weight)",
+    limit: "1.5 g per 10.0 g DELTA-S",
+    ideal: "pH 8.0–8.5 (clear red-transparent)",
+    source: "Delta TDS",
+    ifTooLow: "DELTA-S 5225 stays milky/turbid → inactive, thick paste, flocculation.",
+    ifTooHigh: "pH > 9.5 can hurt storage stability, sensitive organics, or corrode metal parts.",
+  },
+  {
+    rule: "Min. (Bentone WBS + Talc) when Pig < 51%",
+    limit: "≥ 2 wt%",
+    ideal: "10–15% Talc + 0.2–0.8% WBS",
+    source: "Akzo Nobel US20150291821",
+    ifTooLow: "Viscosity too low → drips/leaks from open nozzles & pigments settle.",
+    ifTooHigh: "Excess solids raise high-shear viscosity → pump wear & tip drying.",
+  },
+  {
+    rule: "Total Particulate Solids (Pig+Clay+Ext)",
+    limit: "4–65 wt%",
+    ideal: "20–40 wt% (oxides 50–56%)",
+    source: "Akzo Nobel US20150291821",
+    ifTooLow: "Watery colorant, leaking, settling, poor strength.",
+    ifTooHigh: "Hard to pump, nozzle clogging, heavy wear.",
+  },
+];
+
+export const RAW_MATERIAL_COAS = [
+  {
+    name: "MICRON TALC 2 MICRON",
+    supplier: "20 Microns Ltd. (FDTALP30009)",
+    badge: "PREFERRED",
+    specs: [
+      ["PSD D(50)", "2.854 µm (spec 2.0–3.0)"],
+      ["PSD D(97)", "9.631 µm (spec 4.0–10.0) — PASSES <10 µm"],
+      ["Oil Absorption", "47.20 g/100 g"],
+      ["10% Slurry pH", "9.36 (alkaline — safe with DELTA-S)"],
+      ["True Specific Gravity", "~2.76 g/cm³ (use SG, NOT loose BD 338 g/L)"],
+      ["Weight Factor (SG/1.125)", "2.45"],
+    ],
+  },
+  {
+    name: "MICRON TALC 2050 N",
+    supplier: "20 Microns Ltd. (FDTALP30128)",
+    badge: "CAUTION",
+    specs: [
+      ["PSD D(50)", "6.245 µm (spec 5.0–7.0)"],
+      ["PSD D(97)", "22.132 µm (spec 17–23) — HIGH settling/wear risk!"],
+      ["Oil Absorption", "42.20 g/100 g"],
+      ["10% Slurry pH", "9.35 (alkaline — safe with DELTA-S)"],
+      ["True Specific Gravity", "2.76 g/cm³ (loose BD 356 g/L)"],
+      ["Weight Factor (SG/1.125)", "2.45"],
+    ],
+  },
+  {
+    name: "BENTONE® WBS",
+    supplier: "Elementis (Smectite Clay)",
+    badge: "THICKENER",
+    specs: [
+      ["Composition", "Beneficiated smectite clay, 100% active"],
+      ["Particle Size", "98% < 53 µm (must mill to < 7–10 µm!)"],
+      ["Specific Gravity", "ca. 2.5 g/cm³"],
+      ["Weight Factor (SG/1.125)", "2.22"],
+      ["Incorporation", "8% pre-gel in water (10 min HSD) OR shear powder in water first"],
+      ["DELTA-S wetting rule", "Add 5–10% DELTA-S 5225 on bentonite weight"],
+    ],
+  },
+  {
+    name: "DELTA-S® 5225",
+    supplier: "Delta Additives",
+    badge: "DISPERSANT",
+    specs: [
+      ["Composition", "Fatty acid-based polymer, > 98% active"],
+      ["Acid / Amine Value", "44–51 / 45–50 mg KOH/g"],
+      ["Neutralization", "1.5 pbw 25% NaOH per 10.0 pbw DELTA-S (pH 8.0–8.5)"],
+      ["Visual Cue", "Turbid/milky → clear red-transparent when ready"],
+      ["Dosage", "5–10% inorganic · 10–20% organic · 1–5% TiO₂ · 5–10% bentonite"],
+      ["Avoid", "Do NOT use Ammonia as neutralizer"],
+    ],
+  },
+];
+
+export const AVOID_LIST = [
+  { item: "Polymeric Binder / Latex", reason: "Must be 0% (never > 5%). Severely blocks POS nozzles (Akzo Ex. 10 dropped rating from 4–5 to 2!)." },
+  { item: "Ammonia with DELTA-S 5225", reason: "Not recommended by Delta (Tip 4.3). Always use 25% NaOH (or DELTA-S 95)." },
+  { item: "NPEs / APEs", reason: "Nonyl/octyl phenol ethoxylates — avoid for environmental & regulatory compliance." },
+  { item: "Alkyl Polyglycosides (APG)", reason: "Akzo Nobel warns: poor stability, viscous, and strong yellow color ruins whites/pastels." },
+  { item: "Cationic Surfactants", reason: "Flocculate anionic/non-ionic architectural base paints." },
+  { item: "Polyamide Dispersants (≥2 amino groups)", reason: "Avoided by Akzo Nobel for open-nozzle compatibility." },
+  { item: "Surfactant > 13 wt%", reason: "Causes poor water resistance and blistering in dried paint films." },
+  { item: "Excess HEC / Cellulosic Thickener", reason: "Can clash with solventborne alkyd paints — prefer Bentone WBS (keep HEC ≤ 0.2% max)." },
+];
+
+export const VISCOSITY_TARGETS = [
+  { test: "Low Shear (LSV, 0.01 s⁻¹)", range: "0.3–10.0 Pa·s (ideal 0.65–4.0)", low: "Settling & slow leaking from nozzles", high: "Hard start-up; inaccurate dosing" },
+  { test: "Medium Shear (MSV, Stormer)", range: "40–150 KU (ideal 60–80 KU)", low: "Dripping from open nozzles", high: "Excessive pumping pressure" },
+  { test: "High Shear (HSV, 10,000 s⁻¹)", range: "<40% pig: 0.02–0.1 Pa·s | >40% pig: 0.5–0.7 Pa·s", low: "Dripping from nozzles", high: "Heavy pump wear; impossible to pump" },
+  { test: "Delta Lab Ref. (Brookfield)", range: "~1075–1864 mPa·s (SP3/SP4)", low: "Settling / dripping", high: "Slow flow" },
+];
+
+export const QC_TESTS = [
+  {
+    id: "syringe",
+    title: "1. Open-Nozzle Syringe Test (18 h)",
+    method: "Draw 30 mL de-aerated colorant into syringe, hang open tip down at 25 °C for 18 h (or dispense 5 mL every hour × 6).",
+    target: "Rating 4–5/5 (dispenses easily by hand; no hard plug or stalactite).",
+  },
+  {
+    id: "sandtrail",
+    title: "2. Sand Trail Test (24 h)",
+    method: "Draw down 0.08 mm (3 mil) wet film, sprinkle fine sand strips every 30–60 min.",
+    target: "Sand must still stick at 24 hours (proves tip won't dry overnight).",
+  },
+  {
+    id: "blocking",
+    title: "3. Blocking Test (ASTM D 4946-89)",
+    method: "Mix 9 vol% colorant into clear waterborne base (Tg 10–20 °C), 6 mil film dried 7 days, press face-to-face at 50 °C.",
+    target: "Score ≥ 4/10 (ideal 6–9) — painted surfaces won't stick together.",
+  },
+  {
+    id: "rubout",
+    title: "4. Leneta 2% Rub-Out Test (Acrylic + Alkyd)",
+    method: "Let down 2% colorant in BOTH waterborne acrylic emulsion AND solventborne alkyd enamel. Finger-rub half while wet.",
+    target: "ΔE < 1.0 between rubbed and unrubbed (no flocculation / viscosity crash).",
+  },
+  {
+    id: "aging",
+    title: "5. Storage, Heat Aging & Water Spot",
+    method: "Recheck viscosity after 24 h and after 60 °C heat aging (~200 h). Put water drop on overnight-dried film.",
+    target: "Minimal viscosity drift, no hard settling, minimal blistering.",
+  },
+];
