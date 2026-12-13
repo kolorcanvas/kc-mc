@@ -40,6 +40,17 @@ export default function PatentBookView() {
     }
   }, []);
 
+  useEffect(() => {
+    const names: Record<PatentTab, string> = {
+      akzo: "Akzo Nobel",
+      valspar: "Valspar",
+      lorama: "Lorama",
+      glidden: "Glidden",
+      industry: "Suppliers",
+    };
+    document.title = `Patent Book · ${names[tab]}`;
+  }, [tab]);
+
   const activeLetdown =
     AKZO_LETDOWNS.find((l) => l.id === selectedLetdownId) || AKZO_LETDOWNS[0];
 

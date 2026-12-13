@@ -106,6 +106,21 @@ export default function FormulatorApp() {
           setRecipe({ ...found.recommended });
         }
       }
+      const pendingRaw = sessionStorage.getItem("kc_pending_studio_recipe_v1");
+      if (pendingRaw) {
+        sessionStorage.removeItem("kc_pending_studio_recipe_v1");
+        const pending = JSON.parse(pendingRaw) as {
+          pigmentId?: string;
+          recipe?: RecipeWeights;
+          coHumectantType?: "PPG 725" | "Glycerol";
+        };
+        if (pending.pigmentId) {
+          const found = PIGMENTS.find((p) => p.id === pending.pigmentId);
+          if (found) setSelectedId(found.id);
+        }
+        if (pending.recipe) setRecipe(pending.recipe);
+        if (pending.coHumectantType) setCoHumectantType(pending.coHumectantType);
+      }
     } catch {
       // ignore storage errors
     }
@@ -126,6 +141,16 @@ export default function FormulatorApp() {
     () => PIGMENTS.find((p) => p.id === selectedId) || PIGMENTS[0],
     [selectedId]
   );
+
+  useEffect(() => {
+    if (activeTab === "rulebook") {
+      document.title = "Rulebook & COAs";
+    } else if (activeTab === "qc") {
+      document.title = "Lab QC & Log";
+    } else {
+      document.title = `Studio · ${pigment.code}`;
+    }
+  }, [activeTab, pigment.code]);
 
   const evaluation = useMemo(
     () => evaluateRecipe(pigment, recipe, talcGrade, coHumectantType, paintSystem),
@@ -153,12 +178,17 @@ export default function FormulatorApp() {
   };
 
   const autoDsAndNaoh = () => {
-    const baseRatio =
-      pigment.recommended.pigment > 0
-        ? pigment.recommended.deltaS5225 / pigment.recommended.pigment
-        : 0.1;
+    const isExtPaste = pigment.id === "EXT_TALC60" || pigment.recommended.pigment === 0;
+    const baseRatio = isExtPaste
+      ? (pigment.recommended.talc > 0
+          ? pigment.recommended.deltaS5225 / pigment.recommended.talc
+          : 0.06)
+      : pigment.recommended.pigment > 0
+      ? pigment.recommended.deltaS5225 / pigment.recommended.pigment
+      : 0.1;
     setRecipe((prev) => {
-      const nextDs = Number((prev.pigment * baseRatio).toFixed(2));
+      const basis = prev.pigment > 0 ? prev.pigment : prev.talc + prev.kaolin;
+      const nextDs = Number((basis * baseRatio).toFixed(2));
       return {
         ...prev,
         deltaS5225: nextDs,
@@ -238,7 +268,10 @@ export default function FormulatorApp() {
         {
           key: "pigment",
           label: `${pigment.code} — ${pigment.name}`,
-          hint: `SG ~${pigment.typicalSG} · ${pigment.oilAbsHint}`,
+          hint:
+            pigment.id === "EXT_TALC60"
+              ? "0% prime pigment (extender paste — adjust Talc 2 µm below)"
+              : `SG ~${pigment.typicalSG} · ${pigment.oilAbsHint}`,
           accent: true,
         },
       ],
@@ -919,6 +952,48 @@ export default function FormulatorApp() {
                 <p className="text-xs text-slate-700 leading-relaxed bg-teal-50/60 border border-teal-100 rounded-lg p-3">
                   {pigment.whyThisLoading}
                 </p>
+                {pigment.id === "EXT_TALC60" && (
+                  <div className="bg-sky-50 border border-sky-200 rounded-lg p-3 text-xs space-y-1.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-sky-950">
+                        Heubach Benchmark Hint: COLANYL® EXTENDER MS 531 &amp; HOSTATINT™ MS 532
+                      </span>
+                      <a
+                        href={encodeURI("/PDFs/Heubach - talc exteneder.pdf")}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[11px] font-semibold text-teal-800 underline hover:text-teal-950"
+                      >
+                        Open Heubach PDF (p. 3 / 5) ↗
+                      </a>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-[11px]">
+                      <div className="bg-white border border-sky-200 rounded px-2 py-1">
+                        <div className="text-[9px] font-sans text-slate-500">Total Solids</div>
+                        <div className="font-bold text-teal-800">78%</div>
+                      </div>
+                      <div className="bg-white border border-sky-200 rounded px-2 py-1">
+                        <div className="text-[9px] font-sans text-slate-500">Total Talc / Ext.</div>
+                        <div className="font-bold text-slate-900">60%</div>
+                      </div>
+                      <div className="bg-white border border-sky-200 rounded px-2 py-1">
+                        <div className="text-[9px] font-sans text-slate-500">Humectant + Disp.</div>
+                        <div className="font-bold text-indigo-800">18%</div>
+                      </div>
+                      <div className="bg-white border border-sky-200 rounded px-2 py-1">
+                        <div className="text-[9px] font-sans text-slate-500">Water Content</div>
+                        <div className="font-bold text-sky-800">22%</div>
+                      </div>
+                      <div className="bg-white border border-sky-200 rounded px-2 py-1">
+                        <div className="text-[9px] font-sans text-slate-500">Density</div>
+                        <div className="font-bold text-slate-900">1.68 g/cm³</div>
+                      </div>
+                    </div>
+                    <div className="text-[11px] text-slate-700">
+                      <strong>Breakdown:</strong> <strong>78%</strong> Total Solids = <strong>60%</strong> Talc/Extender + <strong>18%</strong> Non-Volatile Humectant &amp; Dispersant (plus <strong>22%</strong> Water = 100%). Hostatint MS 532 (p. 5): 78% solids · 55% ext · 23% humectant+disp · 22% water · 1.59 g/cm³.
+                    </div>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="bg-amber-50/70 border border-amber-200 rounded-lg p-3">
                     <div className="font-bold text-amber-900 mb-1.5">⚠ Must Handle</div>

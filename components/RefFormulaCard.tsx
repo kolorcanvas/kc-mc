@@ -22,6 +22,8 @@ interface RefFormulaCardProps {
 
 function getIngredientRank(name: string): number {
   const n = name.toLowerCase();
+  if (n.startsWith("total solid")) return 1;
+  if (n.startsWith("total talc")) return 2;
   // 8–9: Totals and summary stats always at the very bottom
   if (n.startsWith("total")) return n.includes("pig+ext") || n.includes("ratio") ? 9 : 10;
   if (n.includes("ext:hum") || n.includes("tot:hum") || n.includes("voc (g/l)")) return 9;

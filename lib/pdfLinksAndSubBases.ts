@@ -31,6 +31,8 @@ export function getPdfUrl(docRef: string, source: string): string | null {
     return encodeURI("/PDFs/hints of other companies/HEUCOTINT_US_02-23.pdf");
   if (s.includes("colourfal") || s.includes("colorfall") || s.includes("900-000"))
     return encodeURI("/PDFs/hints of other companies/ColourFal-Zero-Brochure-Standard-Digital-2025.pdf");
+  if (s.includes("colanyl") || s.includes("ms 531") || s.includes("ms 532") || s.includes("talc exteneder"))
+    return encodeURI("/PDFs/Heubach - talc exteneder.pdf");
   if (s.includes("aerosil_r_805") || s.includes("r 805"))
     return encodeURI("/PDFs/solvent based/AEROSIL_R_805_TDS_EN_EN_TDS_PV_52043849_en_GB_WORLD (1).pdf");
   if (s.includes("aerosil_sipernat") || s.includes("ti 1251"))
@@ -212,7 +214,12 @@ export function parseCardToRecipe(
       continue;
     if (l.includes("water") || l.includes("demi-water")) continue;
 
-    if (l.includes("intermediate 23a")) {
+    if (l.startsWith("total solid")) continue;
+    if (l.includes("non-volatile humectant + dispersant")) {
+      out.peg400 += val - 4.0;
+      out.deltaS5225 += 3.6;
+      out.naoh25 += 0.54;
+    } else if (l.includes("intermediate 23a")) {
       coHumectantType = "Glycerol";
       out.peg400 += (val * 33) / 100;
       out.coHumectant += (val * 61) / 100; // 53% Glycerol + 8% Urea

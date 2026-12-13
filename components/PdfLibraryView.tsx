@@ -373,6 +373,21 @@ const PDF_GROUPS: { group: string; badge: string; items: PdfEntry[] }[] = [
           ],
         },
       },
+      {
+        title: "Heubach - talc exteneder.pdf — COLANYL® 500 / HOSTATINT™ 500 (MS 531)",
+        path: "/PDFs/Heubach - talc exteneder.pdf",
+        tag: "MS 531 (60% EXT · 78% SOLIDS)",
+        summary: "COLANYL Extender MS 531 (60% extender, 78% total solids, 22% water, density 1.68 g/cm³) & Hostatint MS 532 (55% / 78% / 22% / 1.59 g/cm³).",
+        details: {
+          issueFound: "How much humectant/dispersant liquid does a commercial 60% extender paste actually hold alongside water?",
+          solution: "COLANYL MS 531 holds 60% extender + 78% total solids (= 18% non-volatile humectant/dispersant) + 22% water at 1.68 g/cm³ density.",
+          pageFocus: [
+            "Page 2 & 4: Extender MS 531 / MS 532 purpose & VOC (< 800 ppm) notes.",
+            "Page 3 bottom: COLANYL EXTENDER MS 531 row (60% / 78% / 22% / 1.68).",
+            "Page 5 bottom: HOSTATINT EXTENDER MS 532 (55% / 78% / 22% / 1.59) & CC 532 (30% / 61% / 39% / 1.28).",
+          ],
+        },
+      },
     ],
   },
   {

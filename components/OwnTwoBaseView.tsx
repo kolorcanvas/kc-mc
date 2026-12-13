@@ -86,16 +86,26 @@ export default function OwnTwoBaseView() {
               </p>
             </div>
           </div>
-          <a
-            href={encodeURI(
-              "/PDFs/hints of other companies/ColourFal-Zero-Brochure-Standard-Digital-2025.pdf"
-            )}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 px-3 py-1.5 rounded-lg hover:bg-teal-100 shrink-0"
-          >
-            ColourFal 900-000 EXT (p. 8) <ExternalLink className="w-3 h-3" />
-          </a>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <a
+              href={encodeURI("/PDFs/Heubach - talc exteneder.pdf")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-900 bg-white border border-sky-300 px-3 py-1.5 rounded-lg hover:bg-sky-50 shrink-0"
+            >
+              Heubach MS 531 (60% / 78% Solids) <ExternalLink className="w-3 h-3" />
+            </a>
+            <a
+              href={encodeURI(
+                "/PDFs/hints of other companies/ColourFal-Zero-Brochure-Standard-Digital-2025.pdf"
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 px-3 py-1.5 rounded-lg hover:bg-teal-100 shrink-0"
+            >
+              ColourFal 900-000 EXT (p. 8) <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
         </div>
 
         {/* TOP 3 SIDE-BY-SIDE EXTENDER PASTE TEMPLATES */}
@@ -296,7 +306,7 @@ export default function OwnTwoBaseView() {
                 </tbody>
               </table>
             </div>
-            <div className="px-3.5 py-2 bg-teal-50 border-t border-teal-200 text-[10px] text-teal-950 space-y-0.5">
+            <div className="px-3.5 py-2 bg-teal-50 border-t border-teal-200 text-[10px] text-teal-950 space-y-1">
               {talcWaterPct < 0 && (
                 <div className="text-red-700 font-bold flex items-center gap-1">
                   <AlertTriangle className="w-3 h-3" /> Water is negative — reduce Talc % or PEG %!
@@ -306,6 +316,12 @@ export default function OwnTwoBaseView() {
                 <strong>Let-down tip:</strong> Blend <strong>15–25%</strong> of this 60% Talc paste into
                 Strong Base to hit 10–15% Talc. Watch final <strong>Talc / PEG &lt; 4.9</strong>{" "}
                 (paste ratio alone: {Number.isFinite(talcPegRatio) ? `${talcPegRatio.toFixed(1)}:1` : "∞"}).
+              </div>
+              <div className="bg-sky-50 border border-sky-200 rounded px-2 py-1 text-sky-950">
+                <strong>Heubach COLANYL® MS 531 Benchmark:</strong> Total Solids{" "}
+                <strong>78%</strong> · Total Talc / Extender <strong>60%</strong> · Non-Volatile
+                Humectant + Dispersant <strong>18%</strong> · Water <strong>22%</strong> · Density{" "}
+                <strong>1.68 g/cm³</strong> (Hostatint MS 532: 78% solids / 55% ext / 23% humectant+disp / 22% water / 1.59 g/cm³).
               </div>
             </div>
           </div>

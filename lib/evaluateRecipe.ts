@@ -66,7 +66,14 @@ export function evaluateRecipe(
         totalHumectantPct
       : 99;
   const expectedNaohPct = Number((recipe.deltaS5225 * 0.15).toFixed(2));
-  const deltaSOnPigmentPct = recipe.pigment > 0 ? (recipe.deltaS5225 / recipe.pigment) * 100 : 0;
+  const clayPlusExt = recipe.talc + recipe.kaolin + recipe.bentoneWbs;
+  const isExtConcentrate = pigment.id === "EXT_TALC60" || (recipe.pigment === 0 && clayPlusExt > 0);
+  const deltaSOnPigmentPct =
+    recipe.pigment > 0
+      ? (recipe.deltaS5225 / recipe.pigment) * 100
+      : clayPlusExt > 0
+      ? (recipe.deltaS5225 / clayPlusExt) * 100
+      : 0;
 
   const checks: CheckResult[] = [];
 
@@ -92,7 +99,9 @@ export function evaluateRecipe(
     recipe.talc === 0
       ? "PASS"
       : talcToPegWt >= 4.9
-      ? "FAIL"
+      ? isExtConcentrate
+        ? "WARN"
+        : "FAIL"
       : talcToPegWt > 3.7
       ? "WARN"
       : "PASS";
@@ -105,12 +114,14 @@ export function evaluateRecipe(
     label: "Talc : PEG 400 (Weight Ratio)",
     status: talcStatus,
     valueText: recipe.peg400 > 0 ? `${talcToPegWt.toFixed(2)} : 1` : "No PEG 400",
-    targetText: "< 4.9 : 1 (ideal ≤ 2.45–3.7 : 1)",
+    targetText: isExtConcentrate ? "< 4.9 : 1 if neat (higher OK for blend paste)" : "< 4.9 : 1 (ideal ≤ 2.45–3.7 : 1)",
     message:
       recipe.talc === 0
         ? "No talc used — zero talc-wicking risk at the nozzle tip."
         : talcToPegWt >= 4.9
-        ? "EXCEEDS Valspar limit (4.9:1 wt) — high risk of overnight nozzle plugging!"
+        ? isExtConcentrate
+          ? "Concentrate Paste Mode: OK when blended 15–25% into Strong Bases + extra PEG; raise PEG 400 to ≥ 12.5% if dispensing neat."
+          : "EXCEEDS Valspar limit (4.9:1 wt) — high risk of overnight nozzle plugging!"
         : talcToPegWt > 3.7
         ? "Above ideal 3.7:1 wt — watch nozzle tip closely in 24 h Sand Trail test."
         : "Safe zone — talc will not wick humectant dry at the POS nozzle.",
@@ -122,7 +133,9 @@ export function evaluateRecipe(
   // 3. Akzo Nobel Solids : (Humectant + DELTA-S 5225) weight ratio
   const akzoStatus: CheckStatus =
     solidsToLiquidsWt < 0.8 || solidsToLiquidsWt > 2.75
-      ? "FAIL"
+      ? isExtConcentrate && solidsToLiquidsWt > 2.75
+        ? "WARN"
+        : "FAIL"
       : solidsToLiquidsWt < 1.0 || solidsToLiquidsWt > 2.1
       ? "WARN"
       : "PASS";
@@ -141,12 +154,14 @@ export function evaluateRecipe(
     label: "Solids : (Humectant + DELTA-S 5225)",
     status: akzoStatus,
     valueText: `${solidsToLiquidsWt.toFixed(2)} : 1`,
-    targetText: "0.8–2.75 : 1 (ideal 1.0–2.1 : 1)",
+    targetText: isExtConcentrate ? "0.8–2.75 : 1 when let-down" : "0.8–2.75 : 1 (ideal 1.0–2.1 : 1)",
     message:
       solidsToLiquidsWt < 0.8
         ? "Too much liquid relative to solids — dried paint film will be too soft!"
         : solidsToLiquidsWt > 2.75
-        ? "Too much solid relative to liquid — high risk of nozzle drying & blockage!"
+        ? isExtConcentrate
+          ? "Normal for 60% Extender Paste Concentrate — balance with extra PEG/PPG during Strong Base let-down."
+          : "Too much solid relative to liquid — high risk of nozzle drying & blockage!"
         : solidsToLiquidsWt < 1.0 || solidsToLiquidsWt > 2.1
         ? "Acceptable (inside 0.8–2.75:1), though outside the 1.0–2.1:1 sweet spot."
         : "Right in Akzo Nobel's ideal sweet spot (1.0–2.1:1 wt).",
@@ -189,12 +204,15 @@ export function evaluateRecipe(
     ifTooHigh: "Plasticizes paint binder → soft film, slow drying, sticking/blocking.",
   });
 
-  // 5. DELTA-S 5225 alone <= 13% AND Delta TDS % on pigment check
-  const isInorganic = pigment.category === "EASY" || pigment.id === "PW6";
+  // 5. DELTA-S 5225 alone <= 13% AND Delta TDS % on pigment (or extender in concentrate mode)
+  const isInorganic = pigment.category === "EASY" || pigment.id === "PW6" || isExtConcentrate;
   const tdsPctRange: [number, number] = isInorganic ? [5, 10] : [10, 20];
-  const extAllowance = recipe.talc * 0.05 + recipe.kaolin * 0.05 + recipe.bentoneWbs * 0.1;
-  const dsTdsMin = (recipe.pigment * tdsPctRange[0]) / 100;
-  const dsTdsMaxWithExt = (recipe.pigment * tdsPctRange[1]) / 100 + extAllowance;
+  const extAllowance = isExtConcentrate
+    ? 0
+    : recipe.talc * 0.05 + recipe.kaolin * 0.05 + recipe.bentoneWbs * 0.1;
+  const activeSolidBasis = isExtConcentrate ? clayPlusExt : recipe.pigment;
+  const dsTdsMin = (activeSolidBasis * tdsPctRange[0]) / 100;
+  const dsTdsMaxWithExt = (activeSolidBasis * tdsPctRange[1]) / 100 + extAllowance;
 
   const dsStatus: CheckStatus =
     recipe.deltaS5225 > 13
@@ -206,7 +224,7 @@ export function evaluateRecipe(
     recipe.deltaS5225 > 13
       ? `Reduce DELTA-S 5225 by −${(recipe.deltaS5225 - 13).toFixed(2)}% (and re-run Auto NaOH).`
       : recipe.deltaS5225 > dsTdsMaxWithExt + 0.5
-      ? `Delta TDS suggests ${tdsPctRange[0]}–${tdsPctRange[1]}% on pigment (${((recipe.pigment * tdsPctRange[1]) / 100).toFixed(2)} g) + ~${extAllowance.toFixed(2)} g for talc/WBS = ${dsTdsMaxWithExt.toFixed(2)} g max. You can reduce DELTA-S by −${(recipe.deltaS5225 - dsTdsMaxWithExt).toFixed(2)} g unless high BET/DBP requires it.`
+      ? `Delta TDS suggests ${tdsPctRange[0]}–${tdsPctRange[1]}% on ${isExtConcentrate ? "talc/extender" : "pigment"} (${((activeSolidBasis * tdsPctRange[1]) / 100).toFixed(2)} g)${extAllowance > 0 ? ` + ~${extAllowance.toFixed(2)} g ext/WBS` : ""} = ${dsTdsMaxWithExt.toFixed(2)} g max.`
       : recipe.deltaS5225 < dsTdsMin * 0.85
       ? `Below Delta TDS ${tdsPctRange[0]}% min (${dsTdsMin.toFixed(2)} g). Raise DELTA-S 5225 by +${(dsTdsMin - recipe.deltaS5225).toFixed(2)} g (and click Auto NaOH).`
       : undefined;
@@ -214,8 +232,10 @@ export function evaluateRecipe(
     id: "delta-s",
     label: "DELTA-S 5225 Dispersant Alone",
     status: dsStatus,
-    valueText: `${recipe.deltaS5225.toFixed(2)} wt% (${deltaSOnPigmentPct.toFixed(0)}% on pig)`,
-    targetText: `≤ 13 wt% · TDS: ${tdsPctRange[0]}–${tdsPctRange[1]}% on pig (+~${extAllowance.toFixed(1)}g ext/WBS)`,
+    valueText: `${recipe.deltaS5225.toFixed(2)} wt% (${deltaSOnPigmentPct.toFixed(1)}% on ${isExtConcentrate ? "talc/ext" : "pig"})`,
+    targetText: isExtConcentrate
+      ? `≤ 13 wt% · TDS: 5–10% on Talc/Extender (${dsTdsMin.toFixed(1)}–${dsTdsMaxWithExt.toFixed(1)}g)`
+      : `≤ 13 wt% · TDS: ${tdsPctRange[0]}–${tdsPctRange[1]}% on pig (+~${extAllowance.toFixed(1)}g ext/WBS)`,
     message:
       recipe.deltaS5225 > 13
         ? "EXCEEDS 13 wt% max! Will cause poor water resistance & blistering in dried paint."
@@ -254,7 +274,6 @@ export function evaluateRecipe(
   });
 
   // 7. Minimum Clay + Extender when pigment < 51%
-  const clayPlusExt = recipe.talc + recipe.kaolin + recipe.bentoneWbs;
   const minExtStatus: CheckStatus =
     recipe.pigment < 51 && clayPlusExt < 2
       ? "FAIL"
@@ -281,7 +300,9 @@ export function evaluateRecipe(
   // 8. Valspar Total Solids check (weight-converted)
   const valStatus: CheckStatus =
     valsparEquivRatio > 5.0
-      ? "FAIL"
+      ? isExtConcentrate
+        ? "WARN"
+        : "FAIL"
       : valsparEquivRatio > pigment.valsparLimitL
       ? "WARN"
       : "PASS";
@@ -290,10 +311,12 @@ export function evaluateRecipe(
     label: `Valspar Solids Check (${pigment.code}, L ≤ ${pigment.valsparLimitL})`,
     status: valStatus,
     valueText: `Equiv L = ${valsparEquivRatio.toFixed(2)}`,
-    targetText: `≤ ${pigment.valsparLimitL.toFixed(1)} (max 5.0)`,
+    targetText: isExtConcentrate ? `≤ ${pigment.valsparLimitL.toFixed(1)} when let-down` : `≤ ${pigment.valsparLimitL.toFixed(1)} (max 5.0)`,
     message:
       valsparEquivRatio > 5.0
-        ? "EXCEEDS Valspar's 5.0 ceiling — severe risk of overnight nozzle plugging!"
+        ? isExtConcentrate
+          ? "Concentrate Mode: OK for blending 15–25% into Strong Bases (raise humectant if loading neat)."
+          : "EXCEEDS Valspar's 5.0 ceiling — severe risk of overnight nozzle plugging!"
         : valsparEquivRatio > pigment.valsparLimitL
         ? `Above ideal ${pigment.valsparLimitL} for ${pigment.code} — increase humectant or reduce talc/pigment.`
         : "Comfortably inside Valspar's weight-converted anti-plugging limit.",

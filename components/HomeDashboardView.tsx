@@ -344,7 +344,7 @@ export default function HomeDashboardView() {
               },
               {
                 href: "/pdfs",
-                title: "Patent Book & PDF Source Library (34)",
+                title: "Patent Book & PDF Source Library (35)",
                 desc: "All Delta TDS docs, 5 POS patents with Why Read & exact page numbers, raw material COAs, competitor brochures, thickeners & solvent MC PDFs.",
                 icon: FolderOpen,
                 tone: "border-sky-200 hover:border-sky-500",

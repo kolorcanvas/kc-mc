@@ -800,4 +800,53 @@ export const FULL_REF_FORMULAS: Record<string, FullRefCard[]> = {
       ].map(([item, qty]) => ({ item, qty })),
     },
   ],
+  EXT_TALC60: [
+    {
+      source: "ColourFal Zerø® 900-000 EXT (DELTA-S Guide)",
+      docRef: "ColourFal-Zero-Brochure-Standard-Digital-2025.pdf",
+      unit: "wt%",
+      lines: [
+        ["Talc 2 µm (Extender — 60% Solids)", "60.00"],
+        ["DELTA-S® 5225 (6% on Talc)", "3.60"],
+        ["NaOH (25% in water · 1.5:10)", "0.54"],
+        ["PEG 400 (Humectant)", "5.00"],
+        ["PPG 725 (Co-Humectant)", "4.00"],
+        ["Bentone WBS (Anti-settling)", "0.30"],
+        ["DELTA-FC 1590 Defoamer", "0.50"],
+        ["Biocide / Preservative", "0.30"],
+        ["DM Water", "25.76"],
+        ["Total", "100.00"],
+      ].map(([item, qty]) => ({ item, qty })),
+      footerNote:
+        "Brochure p. 8 spec: 900-000 EXT (Talc, 60 wt% solids, SG 1.78, 8/8 LF, 5/5 WF). Blend 15–25% into Strong Bases.",
+    },
+    {
+      source: "Valspar Talc Extender Paste (Reform.)",
+      docRef: "US 8,822,580 B2 (p. 12)",
+      unit: "wt% (conv.)",
+      lines: [
+        ["Talc (Extender)", "60.5"],
+        ["Rhodasurf BC-630 (Non-ionic Surf.)", "1.9"],
+        ["Soy Lecithin (Co-surfactant)", "1.9"],
+        ["PEG 300 (Humectant)", "4.0"],
+        ["Water + Biocide (balance)", "31.7"],
+        ["Total", "100.0"],
+      ].map(([item, qty]) => ({ item, qty })),
+      footerNote: "Converted from vol% to wt%. Valspar replaced VOC Lutensol XP-50 with Rhodasurf BC-630.",
+    },
+    {
+      source: "Heubach COLANYL® EXTENDER MS 531",
+      docRef: "Heubach - talc exteneder.pdf (p. 3)",
+      unit: "wt%",
+      lines: [
+        ["Total Solid Content", "78.0"],
+        ["Total Talc / Extender Content", "60.0"],
+        ["Non-Volatile Humectant + Dispersant", "18.0"],
+        ["Water Content", "22.0"],
+        ["Total Weight (60% Talc + 18% Liq + 22% Water)", "100.0"],
+      ].map(([item, qty]) => ({ item, qty })),
+      footerNote:
+        "Brochure p. 3: Pigment 60% · Total Solids 78% · Water 22% · Density 1.68 g/cm³ (~800 ppm VOC, APEO-free). Hostatint MS 532 (p. 5): 55% ext / 78% solids / 22% water / 1.59 g/cm³.",
+    },
+  ],
 };

@@ -32,6 +32,15 @@ export default function LabGuideView() {
     }
   }, []);
 
+  useEffect(() => {
+    const names: Record<GuideTab, string> = {
+      troubleshooting: "Troubleshooting",
+      correction: "Mid-Batch Fix",
+      glossary: "Glossary",
+    };
+    document.title = `Lab Guide · ${names[tab]}`;
+  }, [tab]);
+
   // #7 Mid-Batch Correction Helper
   const [curBatchG, setCurBatchG] = useState<number>(1000);
   const [curDsPct, setCurDsPct] = useState<number>(4.5);
