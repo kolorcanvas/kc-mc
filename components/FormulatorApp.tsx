@@ -1015,27 +1015,103 @@ export default function FormulatorApp() {
               </section>
 
               {/* Dynamic 6-Step Mixing Order */}
-              <section className="lg:col-span-6 bg-white border border-slate-200 rounded-xl shadow-sm p-5">
-                <div className="text-sm font-bold text-slate-900 mb-3">
+              <section className="lg:col-span-6 bg-white border border-slate-200 rounded-xl shadow-sm p-5 space-y-3">
+                <div className="text-sm font-bold text-slate-900">
                   Exact 6-Step Mixing Order ({batchSizeG} g Batch — DELTA-S 5225)
                 </div>
-                <ol className="space-y-2 text-xs text-slate-700">
-                  {[
-                    `Pre-mix liquids (3 min): ${grams(evaluation.waterPct * 0.9)} g DM Water (90%) + ${grams(recipe.peg400)} g PEG 400 + ${grams(recipe.coHumectant)} g ${coHumectantType} + ${grams(recipe.defoamer)} g Defoamer.`,
-                    `Hydrate thickener (5 min): Add ${grams(recipe.bentoneWbs)} g Bentone WBS${recipe.hec > 0 ? ` + ${grams(recipe.hec)} g HEC${paintSystem === "universal" ? " (waterborne only!)" : ""}` : ""} under good shear (or use equivalent 8% pre-gel in water).`,
-                    `Add dispersant (2 min): Slowly add ${grams(recipe.deltaS5225)} g DELTA-S 5225. Liquid turns completely turbid/milky.`,
-                    `Neutralize (5 min): Slowly add ${grams(recipe.naoh25)} g of 25% NaOH until turbid liquid turns CLEAR, RED-TRANSPARENT (pH 8.0–8.5).`,
-                    `Pigment, Talc & Grind: Add ${grams(recipe.pigment)} g ${pigment.code}${recipe.talc > 0 ? ` + ${grams(recipe.talc)} g Talc (${talcGrade === "2um" ? "2 µm" : "5 µm — 2050 N"})` : ""}${recipe.kaolin > 0 ? ` + ${grams(recipe.kaolin)} g Kaolin` : ""}. Mill to ${pigment.targetHegmanUm}; keep < ${pigment.maxMillTempC} °C.`,
-                    `Post-add flush (10 min): Rinse with ${grams(evaluation.waterPct * 0.1)} g DM Water (10%) + ${grams(recipe.biocide)} g Biocide. Check final pH (8.0–9.0).`,
-                  ].map((step, i) => (
-                    <li key={i} className="flex gap-2.5 items-start">
-                      <span className="w-5 h-5 rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                        {i + 1}
-                      </span>
-                      <span>{step}</span>
-                    </li>
-                  ))}
-                </ol>
+                {(() => {
+                  const isInorganicOrExt = ["PR101", "PY42", "PW6", "PBr7", "EXT_TALC60"].includes(
+                    pigment.id
+                  );
+                  const isMediumOrg = ["PY74", "PY154", "PY83", "PR254", "PY74_65"].includes(
+                    pigment.id
+                  );
+                  const beadInstruction = isInorganicOrExt
+                    ? "HSD 1000 rpm only (15–30 min) — NO bead mill required (Akzo Ex. 1 & 4)."
+                    : isMediumOrg
+                    ? "HSD 1000 rpm (30 min) → 1× bead mill pass using your 0.9/1.1 mm MagCe Ceramic Beads (or 1 mm glass beads) at 1000–1500 rpm (Akzo Ex. 2)."
+                    : "HSD 1000 rpm (30 min) → 1–3× passes using your 0.9/1.1 mm MagCe Ceramic Beads (Akzo used 3× passes w/ 1 mm glass beads @ 1000–1500 rpm).";
+
+                  return (
+                    <>
+                      <ol className="space-y-2 text-xs text-slate-700">
+                        {[
+                          `Pre-mix liquids (3 min): ${grams(evaluation.waterPct * 0.9)} g DM Water (90%) + ${grams(recipe.peg400)} g PEG 400 + ${grams(recipe.coHumectant)} g ${coHumectantType} + ${grams(recipe.defoamer)} g Defoamer.`,
+                          `Hydrate thickener (5 min): Add ${grams(recipe.bentoneWbs)} g Bentone WBS${recipe.hec > 0 ? ` + ${grams(recipe.hec)} g HEC${paintSystem === "universal" ? " (waterborne only!)" : ""}` : ""} under good shear (or use equivalent 8% pre-gel in water).`,
+                          `Add dispersant (2 min): Slowly add ${grams(recipe.deltaS5225)} g DELTA-S 5225. Liquid turns completely turbid/milky.`,
+                          `Neutralize (5 min): Slowly add ${grams(recipe.naoh25)} g of 25% NaOH until turbid liquid turns CLEAR, RED-TRANSPARENT (pH 8.0–8.5).`,
+                          `Pigment, Talc & Grinding Stage: Add ${grams(recipe.pigment)} g ${pigment.code}${recipe.talc > 0 ? ` + ${grams(recipe.talc)} g Talc (${talcGrade === "2um" ? "2 µm" : "5 µm — 2050 N"})` : ""}${recipe.kaolin > 0 ? ` + ${grams(recipe.kaolin)} g Kaolin` : ""}. ${beadInstruction} Target ${pigment.targetHegmanUm}; keep < ${pigment.maxMillTempC} °C.`,
+                          `Post-add flush (10 min): Rinse with ${grams(evaluation.waterPct * 0.1)} g DM Water (10%) + ${grams(recipe.biocide)} g Biocide. Check final pH (8.0–9.0).`,
+                        ].map((step, i) => (
+                          <li key={i} className="flex gap-2.5 items-start">
+                            <span className="w-5 h-5 rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
+                              {i + 1}
+                            </span>
+                            <span>{step}</span>
+                          </li>
+                        ))}
+                      </ol>
+
+                      <div className="bg-amber-50/70 border border-amber-300 rounded-lg p-3 text-[11px] text-slate-800 space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="font-bold text-slate-950">
+                            Grinding Media: Your MagCe Ceramic Beads vs. Patent 1 mm Glass Beads
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 font-extrabold text-[10px] uppercase">
+                            In Your Lab
+                          </span>
+                        </div>
+                        <div className="bg-white border border-amber-200 rounded px-2.5 py-2 text-[11px] space-y-0.5">
+                          <div>
+                            <strong>Your Media:</strong>{" "}
+                            <span className="font-semibold text-amber-950">
+                              MagCe Ceramic Beads (Zirconium Oxide · Brown) · Size{" "}
+                              <span className="underline">0.9 / 1.1 mm</span> · Bulk Density{" "}
+                              <span className="underline">3.8 kg/L</span>
+                            </span>{" "}
+                            (25 kg Bucket)
+                          </div>
+                          <div className="text-[10px] text-slate-600">
+                            Matches Akzo Nobel&apos;s <strong>1 mm</strong> patent size! Because Zirconium Oxide (
+                            <strong>3.8 kg/L</strong> bulk) is ~2.4× denser than standard glass beads (~1.5 kg/L), it grinds faster with zero glass breakage — check Hegman after 1–2 passes and watch mill temp (&lt; {pigment.maxMillTempC} °C).
+                          </div>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+                          <div
+                            className={`rounded px-2 py-1 border ${
+                              isInorganicOrExt
+                                ? "bg-emerald-50 border-emerald-300 text-emerald-950 font-semibold"
+                                : "bg-white border-slate-200"
+                            }`}
+                          >
+                            <span className="block text-[10px] font-bold">Inorganics / Extenders</span>
+                            HSD 1000 rpm (15–30 min), 0 bead passes (Akzo Ex. 1, 4)
+                          </div>
+                          <div
+                            className={`rounded px-2 py-1 border ${
+                              isMediumOrg
+                                ? "bg-amber-100 border-amber-400 text-amber-950 font-semibold"
+                                : "bg-white border-slate-200"
+                            }`}
+                          >
+                            <span className="block text-[10px] font-bold">Medium Organics (PY74)</span>
+                            1× pass · <strong>0.9/1.1 mm MagCe</strong> (ref: 1 mm glass, Akzo Ex. 2)
+                          </div>
+                          <div
+                            className={`rounded px-2 py-1 border ${
+                              !isInorganicOrExt && !isMediumOrg
+                                ? "bg-rose-50 border-rose-300 text-rose-950 font-semibold"
+                                : "bg-white border-slate-200"
+                            }`}
+                          >
+                            <span className="block text-[10px] font-bold">Hard Organics / Black</span>
+                            1–3× passes · <strong>0.9/1.1 mm MagCe</strong> (ref: 3× 1 mm glass, Akzo Ex. 6, 8)
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
               </section>
             </div>
 

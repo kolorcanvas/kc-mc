@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import AppNavbar from "./AppNavbar";
-import { AlertTriangle, ExternalLink, Layers, RotateCcw } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, Layers, RotateCcw } from "lucide-react";
 
 export default function OwnTwoBaseView() {
   // 1. Live Let-Down Calculator
@@ -11,6 +11,10 @@ export default function OwnTwoBaseView() {
   const [extBasePct, setExtBasePct] = useState<number>(35);
   const [extraPegPct, setExtraPegPct] = useState<number>(10);
   const [extraPpgPct, setExtraPpgPct] = useState<number>(5);
+  const [expandBlendPaste, setExpandBlendPaste] = useState<boolean>(false);
+  const [selectedPasteTemplate, setSelectedPasteTemplate] = useState<"universal" | "talc" | "kaolin">(
+    "universal"
+  );
 
   const letdownUsedPct = strongBasePct + extBasePct + extraPegPct + extraPpgPct;
   const letdownWaterPct = Number((100 - letdownUsedPct).toFixed(2));
@@ -625,6 +629,164 @@ export default function OwnTwoBaseView() {
                 Using <strong>50–60% Talc or Kaolin Paste</strong> → blend only <strong>15–25%</strong>{" "}
                 paste to hit 10–15% final extender solids!
               </div>
+
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setExpandBlendPaste((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                    expandBlendPaste
+                      ? "bg-teal-700 text-white border-teal-700"
+                      : "bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100"
+                  }`}
+                >
+                  <Layers className="w-3.5 h-3.5" />
+                  {expandBlendPaste
+                    ? "Hide Expanded Extender Paste Ingredients"
+                    : "Include Extender Paste Ingredients into Final Blend"}
+                  {expandBlendPaste ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+
+                {expandBlendPaste && (
+                  <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                    {(
+                      [
+                        ["universal", "1. 20% Extender Base"],
+                        ["talc", `2. ${talcConcPct}% Talc Paste`],
+                        ["kaolin", `3. ${kaolinConcPct}% Kaolin Paste`],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setSelectedPasteTemplate(id)}
+                        className={`px-2 py-1 rounded font-semibold border cursor-pointer ${
+                          selectedPasteTemplate === id
+                            ? "bg-slate-900 text-white border-slate-900"
+                            : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {expandBlendPaste &&
+                (() => {
+                  const pasteItems =
+                    selectedPasteTemplate === "universal"
+                      ? [
+                          { name: "Talc 2 µm (FDTALP30009)", pct: 20.0 },
+                          { name: "Bentone WBS (smectite clay)", pct: 2.5 },
+                          { name: "DELTA-S® 5225", pct: 1.0 },
+                          { name: "25% NaOH solution", pct: 0.15 },
+                          { name: "PEG 400", pct: 4.0 },
+                          { name: "PPG 725", pct: 8.0 },
+                          { name: "DELTA-FC 1590 Defoamer + Biocide", pct: 0.5 },
+                          { name: "DM Water", pct: 63.85 },
+                        ]
+                      : selectedPasteTemplate === "talc"
+                      ? [
+                          { name: `Talc 2 µm (${talcConcPct}% paste)`, pct: talcConcPct },
+                          { name: "Bentone WBS (Anti-settling)", pct: talcWbsPct },
+                          { name: "DELTA-S® 5225", pct: talcDsPct },
+                          { name: "25% NaOH solution", pct: talcNaohPct },
+                          { name: "PEG 400", pct: talcPegPct },
+                          { name: "DELTA-FC 1590 Defoamer + Biocide", pct: talcDefoamerPct + talcBiocidePct },
+                          { name: "DM Water", pct: talcWaterPct },
+                        ]
+                      : [
+                          { name: `Kaolin Clay (${kaolinConcPct}% paste)`, pct: kaolinConcPct },
+                          { name: "Bentone WBS (Anti-settling)", pct: kaolinWbsPct },
+                          { name: "DELTA-S® 5225", pct: kaolinDsPct },
+                          { name: "25% NaOH solution", pct: kaolinNaohPct },
+                          { name: "PEG 400", pct: kaolinPegPct },
+                          { name: "DELTA-FC 1590 Defoamer + Biocide", pct: kaolinDefoamerPct + kaolinBiocidePct },
+                          { name: "DM Water", pct: kaolinWaterPct },
+                        ];
+
+                  const finalRows: {
+                    name: string;
+                    direct: number;
+                    fromPaste: number;
+                    total: number;
+                  }[] = [
+                    {
+                      name: "Pigment Strong Base (unexpanded)",
+                      direct: strongBasePct,
+                      fromPaste: 0,
+                      total: strongBasePct,
+                    },
+                  ];
+
+                  pasteItems.forEach((it) => {
+                    const fromPaste = Number(((it.pct * extBasePct) / 100).toFixed(2));
+                    let direct = 0;
+                    if (it.name === "PEG 400") direct = extraPegPct;
+                    else if (it.name === "PPG 725") direct = extraPpgPct;
+                    else if (it.name === "DM Water") direct = letdownWaterPct;
+                    finalRows.push({
+                      name: it.name,
+                      direct,
+                      fromPaste,
+                      total: Number((direct + fromPaste).toFixed(2)),
+                    });
+                  });
+
+                  if (selectedPasteTemplate !== "universal" && extraPpgPct > 0) {
+                    finalRows.push({
+                      name: "PPG 725 (Direct let-down)",
+                      direct: extraPpgPct,
+                      fromPaste: 0,
+                      total: extraPpgPct,
+                    });
+                  }
+
+                  return (
+                    <div className="bg-teal-50/40 border border-teal-200 rounded-lg p-3 overflow-x-auto">
+                      <div className="text-[11px] font-bold text-teal-950 mb-1.5">
+                        Expanded Extender Paste Ingredients Included ({extBasePct}% Extender Paste →
+                        Total Added in Final Blend)
+                      </div>
+                      <table className="w-full min-w-[440px] text-[11px] bg-white border border-teal-200 rounded">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                            <th className="py-1.5 px-2.5 text-left">Ingredient</th>
+                            <th className="py-1.5 px-2 text-right text-indigo-800">Direct %</th>
+                            <th className="py-1.5 px-2 text-right text-teal-800">From Paste %</th>
+                            <th className="py-1.5 px-2 text-right font-bold">Total Final wt%</th>
+                            <th className="py-1.5 px-2.5 text-right font-bold text-teal-900">
+                              Grams ({twoBaseBatchG} g)
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 font-mono">
+                          {finalRows.map((r) => (
+                            <tr key={r.name} className={r.fromPaste > 0 ? "bg-teal-50/20" : ""}>
+                              <td className="py-1 px-2.5 font-sans text-slate-800">{r.name}</td>
+                              <td className="py-1 px-2 text-right text-indigo-800">
+                                {r.direct > 0 ? r.direct.toFixed(2) : "—"}
+                              </td>
+                              <td className="py-1 px-2 text-right text-teal-800">
+                                {r.fromPaste > 0 ? r.fromPaste.toFixed(2) : "—"}
+                              </td>
+                              <td className="py-1 px-2 text-right font-bold">{r.total.toFixed(2)}</td>
+                              <td className="py-1 px-2.5 text-right font-bold text-teal-900">
+                                {gVal(r.total)} g
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })()}
             </div>
           </div>
         </div>

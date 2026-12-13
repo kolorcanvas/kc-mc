@@ -9,6 +9,7 @@ import {
   AKZO_LETDOWN_SPLITS,
   AKZO_STRONG_BASE_MAP,
   getPdfUrl,
+  getValsparPasteBreakdown,
   LORAMA_INT_23A,
   parseCardToRecipe,
 } from "@/lib/pdfLinksAndSubBases";
@@ -136,6 +137,13 @@ export default function RefFormulaCard({ pigmentId, card, onLoadToStudio }: RefF
   const isAkzo =
     card.source.toLowerCase().includes("akzo") && Boolean(AKZO_LETDOWN_SPLITS[pigmentId]);
   const isLorama = card.source.toLowerCase().includes("lorama");
+  const valsparPaste =
+    card.source.toLowerCase().includes("valspar") && pigmentId !== "EXT_TALC60"
+      ? getValsparPasteBreakdown(
+          card.docRef,
+          [...card.lines].sort((a, b) => getIngredientRank(a.item) - getIngredientRank(b.item))
+        )
+      : null;
 
   const loramaIntLine = isLorama
     ? card.lines.find((l) => l.item.toLowerCase().includes("intermediate 23a"))
@@ -361,16 +369,37 @@ export default function RefFormulaCard({ pigmentId, card, onLoadToStudio }: RefF
         </tbody>
       </table>
 
-      {(isAkzo || isLorama) && (
+      {valsparPaste &&
+        (() => {
+          const tRow = valsparPaste.rows.find((r) => r.item.toLowerCase().includes("talc"));
+          if (!tRow) return null;
+          const hasFree = tRow.directPct >= 0.1;
+          return (
+            <div className="px-3 py-1 bg-amber-50/80 border-t border-amber-200 text-[10px] text-amber-950">
+              <strong>Talc Source:</strong>{" "}
+              {hasFree
+                ? `BOTH (${tRow.fromPastePct.toFixed(1)}% via ${valsparPaste.pasteWtPct.toFixed(
+                    1
+                  )}% Paste + ${tRow.directPct.toFixed(1)}% Direct Free Talc)`
+                : `100% Pre-Made Talc Paste (${valsparPaste.pasteWtPct.toFixed(
+                    1
+                  )}% paste → ${tRow.totalPct.toFixed(1)}% Talc, 0% Free)`}
+            </div>
+          );
+        })()}
+
+      {(isAkzo || isLorama || valsparPaste) && (
         <button
           onClick={() => setExpanded((v) => !v)}
           className="w-full px-3 py-1.5 bg-teal-50 hover:bg-teal-100 border-t border-teal-200 text-[11px] font-bold text-teal-900 flex items-center justify-center gap-1.5 transition cursor-pointer"
         >
           <Layers className="w-3 h-3" />
           {expanded
-            ? "Hide Sub-Base Breakdown"
+            ? "Hide Sub-Base / Extender Breakdown"
             : isAkzo
             ? "Expand Extender + Strong Base Columns"
+            : valsparPaste
+            ? `Include Extender Paste Ingredients (~${valsparPaste.pasteWtPct.toFixed(1)} wt%)`
             : "Expand Intermediate 23A Ingredients"}
           {expanded ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
         </button>
@@ -378,6 +407,41 @@ export default function RefFormulaCard({ pigmentId, card, onLoadToStudio }: RefF
 
       {expanded && isAkzo && renderAkzoBreakdown()}
       {expanded && isLorama && renderLoramaBreakdown()}
+      {expanded && valsparPaste && (
+        <div className="border-t border-teal-200 bg-teal-50/40 p-2.5 space-y-1.5">
+          <div className="text-[10px] font-bold text-teal-950">
+            Talc Extender Paste Breakdown (~{valsparPaste.pasteWtPct.toFixed(1)} wt% Paste from p. 12)
+          </div>
+          <div className="overflow-x-auto bg-white border border-teal-200 rounded">
+            <table className="w-full text-[10px]">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th className="py-1 px-2 text-left">Ingredient</th>
+                  <th className="py-1 px-1.5 text-right text-indigo-800">Direct %</th>
+                  <th className="py-1 px-1.5 text-right text-teal-800">From Paste %</th>
+                  <th className="py-1 px-1.5 text-right font-bold text-slate-900">Total %</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 font-mono">
+                {valsparPaste.rows.map((r) => (
+                  <tr key={r.item} className={r.fromPastePct > 0 ? "bg-teal-50/20" : ""}>
+                    <td className="py-1 px-2 font-sans text-slate-800">{r.item}</td>
+                    <td className="py-1 px-1.5 text-right text-indigo-800">
+                      {r.directPct > 0 ? r.directPct.toFixed(2) : "—"}
+                    </td>
+                    <td className="py-1 px-1.5 text-right text-teal-800">
+                      {r.fromPastePct > 0 ? r.fromPastePct.toFixed(2) : "—"}
+                    </td>
+                    <td className="py-1 px-1.5 text-right font-bold text-slate-900">
+                      {r.totalPct.toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {card.footerNote && (
         <div className="px-3 py-1.5 bg-amber-50/70 border-t border-amber-100 text-[10px] text-slate-700">

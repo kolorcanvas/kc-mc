@@ -11,10 +11,17 @@ import {
   VALSPAR_TABLE,
 } from "@/lib/patentBookData";
 import {
+  AKZO_DETAILED_STRONG_BASES,
+  AKZO_LETDOWNS_FULL,
+  expandAkzoColumns,
+} from "@/lib/patentFormulationsData";
+import {
   AlertTriangle,
   BookOpen,
   Calculator,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   ExternalLink,
   FlaskConical,
   Layers,
@@ -27,6 +34,7 @@ export default function PatentBookView() {
   const [tab, setTab] = useState<PatentTab>("akzo");
   const [selectedLetdownId, setSelectedLetdownId] = useState<string>("ex3");
   const [batchSizeG, setBatchSizeG] = useState<number>(100);
+  const [expandAkzoCalc, setExpandAkzoCalc] = useState<boolean>(false);
 
   useEffect(() => {
     try {
@@ -245,7 +253,7 @@ export default function PatentBookView() {
               </div>
 
               <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-                <div className="lg:col-span-8 overflow-x-auto">
+                <div className="lg:col-span-8 space-y-3 overflow-x-auto">
                   <table className="w-full min-w-[560px] text-xs border border-slate-200 rounded-lg overflow-hidden">
                     <thead>
                       <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
@@ -268,6 +276,80 @@ export default function PatentBookView() {
                       ))}
                     </tbody>
                   </table>
+
+                  <button
+                    type="button"
+                    onClick={() => setExpandAkzoCalc((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                      expandAkzoCalc
+                        ? "bg-teal-700 text-white border-teal-700"
+                        : "bg-teal-50 text-teal-900 border-teal-300 hover:bg-teal-100"
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    {expandAkzoCalc
+                      ? "Hide Expanded Extender + Strong Base Ingredients"
+                      : "Include Extender Base + Strong Base Ingredients Directly"}
+                    {expandAkzoCalc ? (
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+
+                  {expandAkzoCalc &&
+                    (() => {
+                      const ldFull = AKZO_LETDOWNS_FULL.find(
+                        (x) => x.id === `ld-${activeLetdown.id}`
+                      );
+                      const sbFull = ldFull
+                        ? AKZO_DETAILED_STRONG_BASES.find((s) => s.id === ldFull.strongBaseId)
+                        : null;
+                      if (!ldFull || !sbFull) return null;
+                      const rows = expandAkzoColumns(ldFull, sbFull, ldFull.defaultExtType);
+                      return (
+                        <div className="bg-teal-50/40 border border-teal-200 rounded-lg p-3 overflow-x-auto">
+                          <div className="text-[11px] font-bold text-teal-950 mb-2">
+                            Expanded Final Ingredients ({ldFull.exampleRef} — Strong Base +{" "}
+                            {ldFull.defaultExtType === "ex1" ? "Ex. 1 w/ PPG" : "Comp. Ex. A No PPG"})
+                          </div>
+                          <table className="w-full min-w-[540px] text-[11px] bg-white border border-teal-200 rounded">
+                            <thead>
+                              <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                                <th className="py-1.5 px-2.5 text-left">Ingredient</th>
+                                <th className="py-1.5 px-2 text-right text-indigo-800">Strong %</th>
+                                <th className="py-1.5 px-2 text-right text-teal-800">Extender %</th>
+                                <th className="py-1.5 px-2 text-right text-amber-800">Direct %</th>
+                                <th className="py-1.5 px-2 text-right font-bold">Total wt%</th>
+                                <th className="py-1.5 px-2.5 text-right font-bold text-teal-900">
+                                  Grams ({batchSizeG} g)
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-mono">
+                              {rows.map((r) => (
+                                <tr key={r.name}>
+                                  <td className="py-1 px-2.5 font-sans text-slate-800">{r.name}</td>
+                                  <td className="py-1 px-2 text-right text-indigo-800">
+                                    {r.strong > 0.0005 ? r.strong.toFixed(2) : "—"}
+                                  </td>
+                                  <td className="py-1 px-2 text-right text-teal-800">
+                                    {r.extender > 0.0005 ? r.extender.toFixed(2) : "—"}
+                                  </td>
+                                  <td className="py-1 px-2 text-right text-amber-800">
+                                    {r.direct > 0.0005 ? r.direct.toFixed(2) : "—"}
+                                  </td>
+                                  <td className="py-1 px-2 text-right font-bold">{r.total.toFixed(2)}</td>
+                                  <td className="py-1 px-2.5 text-right font-bold text-teal-900">
+                                    {grams(r.total)} g
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      );
+                    })()}
                 </div>
 
                 <div

@@ -299,6 +299,8 @@ export default function RulebookTab() {
                         ? "bg-emerald-100 text-emerald-800"
                         : mat.badge === "CAUTION"
                         ? "bg-amber-100 text-amber-800"
+                        : mat.badge === "GRINDING MEDIA"
+                        ? "bg-indigo-100 text-indigo-800"
                         : "bg-teal-100 text-teal-800"
                     }`}
                   >

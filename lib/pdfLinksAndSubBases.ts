@@ -145,6 +145,75 @@ export const LORAMA_INT_23A: SubBaseItem[] = [
   { name: "PEG-400 (Humectant)", pct: 33.0 },
 ];
 
+/**
+ * Valspar Reformulated Talc Extender Paste (US 8,822,580 B2, PDF p. 12 / Col. 13, converted to wt%)
+ * Orig: 35.8 vol% Talc, 5.8 vol% PEG 300, 3.0 vol% Rhodasurf BC-630, 3.0 vol% Soy Lecithin, 52.4 vol% Water+Biocide
+ */
+export const VALSPAR_TALC_PASTE_WT: SubBaseItem[] = [
+  { name: "Talc (Extender)", pct: 60.5 },
+  { name: "PEG 300 (Humectant)", pct: 4.0 },
+  { name: "Rhodasurf BC-630 (Non-ionic Surf.)", pct: 1.9 },
+  { name: "Soy Lecithin (Co-surfactant)", pct: 1.9 },
+  { name: "Water + Biocide (balance)", pct: 31.7 },
+];
+
+export const VALSPAR_PASTE_WT_PCT_BY_TABLE: Record<string, { pasteWtPct: number; pasteVolPct: number }> = {
+  "Table 2": { pasteWtPct: 22.0, pasteVolPct: 18.0 },
+  "Table 3": { pasteWtPct: 11.2, pasteVolPct: 8.5 },
+  "Table 4": { pasteWtPct: 36.1, pasteVolPct: 29.9 },
+  "Table 5": { pasteWtPct: 24.5, pasteVolPct: 18.8 },
+  "Table 6": { pasteWtPct: 26.1, pasteVolPct: 19.1 },
+  "Table 7": { pasteWtPct: 15.3, pasteVolPct: 12.1 },
+  "Table 8": { pasteWtPct: 9.9, pasteVolPct: 8.5 },
+  "Table 9": { pasteWtPct: 18.7, pasteVolPct: 22.6 },
+  "Table 12": { pasteWtPct: 34.3, pasteVolPct: 26.9 },
+};
+
+export interface ValsparExpandedPasteResult {
+  tableKey: string;
+  pasteWtPct: number;
+  pasteVolPct: number;
+  rows: { item: string; directPct: number; fromPastePct: number; totalPct: number }[];
+}
+
+export function getValsparPasteBreakdown(
+  docRef: string,
+  lines: { item: string; qty: string }[]
+): ValsparExpandedPasteResult | null {
+  const match = Object.keys(VALSPAR_PASTE_WT_PCT_BY_TABLE).find((k) =>
+    docRef.includes(`(${k})`) || docRef.includes(k)
+  );
+  if (!match) return null;
+  const { pasteWtPct, pasteVolPct } = VALSPAR_PASTE_WT_PCT_BY_TABLE[match];
+
+  const rows: { item: string; directPct: number; fromPastePct: number; totalPct: number }[] = [];
+  for (const l of lines) {
+    const lower = l.item.toLowerCase();
+    if (
+      lower.startsWith("total") ||
+      lower.includes("ext:hum") ||
+      lower.includes("voc")
+    ) {
+      continue;
+    }
+    const totalPct = parseFloat(l.qty);
+    if (!Number.isFinite(totalPct)) continue;
+
+    let pasteRatio = 0;
+    if (lower.includes("talc")) pasteRatio = 0.605;
+    else if (lower.includes("peg 300")) pasteRatio = 0.04;
+    else if (lower.includes("rhodasurf bc-630")) pasteRatio = 0.019;
+    else if (lower.includes("lecithin")) pasteRatio = 0.019;
+    else if (lower.startsWith("water")) pasteRatio = 0.317;
+
+    const fromPastePct = Math.min(totalPct, Number((pasteWtPct * pasteRatio).toFixed(2)));
+    const directPct = Math.max(0, Number((totalPct - fromPastePct).toFixed(2)));
+    rows.push({ item: l.item, directPct, fromPastePct, totalPct });
+  }
+
+  return { tableKey: match, pasteWtPct, pasteVolPct, rows };
+}
+
 import type { RecipeWeights } from "./colorantsData";
 import type { FullRefCard } from "./fullReferenceFormulas";
 

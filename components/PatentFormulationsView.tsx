@@ -14,6 +14,7 @@ import {
   AKZO_LETDOWNS_FULL,
   expandAkzoColumns,
   getIngredientRank,
+  getValsparPasteBreakdown,
   GLIDDEN_EVAL_STORIES,
   GLIDDEN_GRADING_RUBRIC,
   GLIDDEN_PATENT_FORMULAS,
@@ -103,8 +104,9 @@ export default function PatentFormulationsView() {
   // For Strong Base cards: which paired letdown is currently selected & expanded
   const [sbExpandedLetdown, setSbExpandedLetdown] = useState<Record<string, string | null>>({});
 
-  // Track expanded Intermediate 23A cards in Lorama
+  // Track expanded Intermediate 23A cards in Lorama & Talc Extender Paste in Valspar
   const [expandedLorama, setExpandedLorama] = useState<Record<string, boolean>>({});
+  const [expandedValspar, setExpandedValspar] = useState<Record<string, boolean>>({});
   const [showRubric, setShowRubric] = useState<boolean>(true);
 
   useEffect(() => {
@@ -887,10 +889,17 @@ export default function PatentFormulationsView() {
                 const sortedLines = [...entry.card.lines].sort(
                   (a, b) => getIngredientRank(a.item) - getIngredientRank(b.item)
                 );
+                const pasteInfo =
+                  entry.pigmentId === "EXT_TALC60"
+                    ? null
+                    : getValsparPasteBreakdown(entry.card.docRef, sortedLines);
+                const isValExpanded = Boolean(expandedValspar[entry.id]);
                 return (
                   <div
                     key={entry.id}
-                    className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col"
+                    className={`bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col ${
+                      isValExpanded ? "lg:col-span-2" : ""
+                    }`}
                   >
                     <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-start justify-between gap-2">
                       <div>
@@ -954,6 +963,49 @@ export default function PatentFormulationsView() {
                       </div>
                     )}
 
+                    {entry.pigmentId !== "EXT_TALC60" &&
+                      (() => {
+                        const talcRow = pasteInfo?.rows.find((r) =>
+                          r.item.toLowerCase().includes("talc")
+                        );
+                        if (pasteInfo && talcRow) {
+                          const hasFree = talcRow.directPct >= 0.1;
+                          return (
+                            <div
+                              className={`px-4 py-1.5 border-b text-[11px] font-medium ${
+                                hasFree
+                                  ? "bg-amber-50/80 border-amber-200 text-amber-950"
+                                  : "bg-sky-50/80 border-sky-200 text-sky-950"
+                              }`}
+                            >
+                              <strong>How Talc Is Added: </strong>
+                              {hasFree ? (
+                                <>
+                                  <strong>BOTH</strong> —{" "}
+                                  <strong>{pasteInfo.pasteWtPct.toFixed(1)} wt% Talc Paste</strong> (supplies{" "}
+                                  <strong>{talcRow.fromPastePct.toFixed(1)}%</strong> Talc) +{" "}
+                                  <strong>{talcRow.directPct.toFixed(1)}% Direct Free Talc</strong> ={" "}
+                                  <strong>{talcRow.totalPct.toFixed(1)}% Total Talc</strong>
+                                </>
+                              ) : (
+                                <>
+                                  <strong>100% Pre-Made Talc Extender Paste Only</strong> (
+                                  <strong>{pasteInfo.pasteWtPct.toFixed(1)} wt% paste</strong> →{" "}
+                                  <strong>{talcRow.totalPct.toFixed(1)}% Total Talc</strong> ·{" "}
+                                  <strong>0% direct free talc</strong>)
+                                </>
+                              )}
+                            </div>
+                          );
+                        }
+                        return (
+                          <div className="px-4 py-1.5 border-b bg-slate-100/70 border-slate-200 text-[11px] text-slate-700">
+                            <strong>How Talc Is Added: </strong>
+                            <strong>NONE</strong> — 0.0% Talc Extender Paste &amp; 0.0% Direct Free Talc
+                          </div>
+                        );
+                      })()}
+
                     <div className="overflow-x-auto flex-1">
                       <table className="w-full text-xs">
                         <thead>
@@ -999,6 +1051,110 @@ export default function PatentFormulationsView() {
                         </tbody>
                       </table>
                     </div>
+
+                    {pasteInfo && (
+                      <div className="px-4 py-2 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedValspar((prev) => ({
+                              ...prev,
+                              [entry.id]: !prev[entry.id],
+                            }))
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-semibold border cursor-pointer ${
+                            isValExpanded
+                              ? "bg-teal-700 text-white border-teal-700"
+                              : "bg-white text-teal-900 border-teal-300 hover:bg-teal-50"
+                          }`}
+                        >
+                          <Layers className="w-3.5 h-3.5" />
+                          {isValExpanded ? "Hide" : "Include"} Extender Paste Ingredients (~
+                          {pasteInfo.pasteWtPct.toFixed(1)} wt% Paste)
+                          {isValExpanded ? (
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <span className="text-[11px] text-slate-500">
+                          Col. 13 Paste ({pasteInfo.pasteVolPct.toFixed(1)} vol% ≈{" "}
+                          {pasteInfo.pasteWtPct.toFixed(1)} wt%)
+                        </span>
+                      </div>
+                    )}
+
+                    {pasteInfo && isValExpanded && (
+                      <div className="border-t border-teal-200 bg-teal-50/40 p-3 space-y-2">
+                        <div className="text-[11px] text-teal-950">
+                          <strong>
+                            Extender Paste Contribution Included (~{pasteInfo.pasteWtPct.toFixed(1)}{" "}
+                            wt% of Colorant):
+                          </strong>{" "}
+                          Splits each ingredient into <strong>Free / Direct Added (wt%)</strong> +{" "}
+                          <strong>From p. 12 Talc Extender Paste (wt%)</strong> ={" "}
+                          <strong>Total in Formulation (wt%)</strong>.
+                        </div>
+                        <div className="overflow-x-auto bg-white border border-teal-200 rounded-lg">
+                          <table className="w-full min-w-[520px] text-[11px]">
+                            <thead>
+                              <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                                <th className="py-1.5 px-2.5 text-left">Ingredient (Lab Order)</th>
+                                <th className="py-1.5 px-2 text-right text-indigo-800">
+                                  Direct / Free (wt%)
+                                </th>
+                                <th className="py-1.5 px-2 text-right text-teal-800">
+                                  From Extender Paste (wt%)
+                                </th>
+                                <th className="py-1.5 px-2 text-right font-bold text-slate-900">
+                                  Total in Batch (wt%)
+                                </th>
+                                <th className="py-1.5 px-2.5 text-right font-bold text-teal-900 bg-teal-50/60">
+                                  Batch ({batchSizeG} g)
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-100 font-mono">
+                              {pasteInfo.rows.map((r) => (
+                                <tr
+                                  key={r.item}
+                                  className={r.fromPastePct > 0 ? "bg-teal-50/20" : "hover:bg-slate-50"}
+                                >
+                                  <td className="py-1 px-2.5 font-sans text-slate-800">{r.item}</td>
+                                  <td className="py-1 px-2 text-right text-indigo-800">
+                                    {r.directPct > 0 ? r.directPct.toFixed(2) : "—"}
+                                  </td>
+                                  <td className="py-1 px-2 text-right font-semibold text-teal-800">
+                                    {r.fromPastePct > 0 ? r.fromPastePct.toFixed(2) : "—"}
+                                  </td>
+                                  <td className="py-1 px-2 text-right font-bold text-slate-900">
+                                    {r.totalPct.toFixed(2)}
+                                  </td>
+                                  <td className="py-1 px-2.5 text-right font-bold text-teal-900 bg-teal-50/40">
+                                    {fmtGrams(r.totalPct)}
+                                  </td>
+                                </tr>
+                              ))}
+                              <tr className="bg-slate-100 font-bold border-t border-slate-300">
+                                <td className="py-1.5 px-2.5 font-sans text-slate-900">Total</td>
+                                <td className="py-1.5 px-2 text-right text-indigo-900">
+                                  {pasteInfo.rows.reduce((s, r) => s + r.directPct, 0).toFixed(1)}
+                                </td>
+                                <td className="py-1.5 px-2 text-right text-teal-900">
+                                  {pasteInfo.rows.reduce((s, r) => s + r.fromPastePct, 0).toFixed(1)}
+                                </td>
+                                <td className="py-1.5 px-2 text-right text-slate-950">
+                                  {pasteInfo.rows.reduce((s, r) => s + r.totalPct, 0).toFixed(1)}
+                                </td>
+                                <td className="py-1.5 px-2.5 text-right text-teal-950">
+                                  {fmtGrams(pasteInfo.rows.reduce((s, r) => s + r.totalPct, 0))}
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
 
                     {(entry.card.footerNote || VALSPAR_STORY_MAP[entry.id]) && (
                       <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 text-[11px] space-y-1.5">

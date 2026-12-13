@@ -4,8 +4,10 @@ import { VALSPAR_TABLE, type ValsparRow } from "./patentBookData";
 import {
   AKZO_EX1_WITH_PPG,
   AKZO_EXA_NO_PPG,
+  getValsparPasteBreakdown,
   LORAMA_INT_23A,
   parseCardToRecipe,
+  VALSPAR_TALC_PASTE_WT,
   type SubBaseItem,
 } from "./pdfLinksAndSubBases";
 
@@ -1185,4 +1187,11 @@ export const GLIDDEN_EVAL_STORIES: Record<string, { deltaESummary: string; story
   },
 };
 
-export { AKZO_EX1_WITH_PPG, AKZO_EXA_NO_PPG, LORAMA_INT_23A, parseCardToRecipe };
+export {
+  AKZO_EX1_WITH_PPG,
+  AKZO_EXA_NO_PPG,
+  getValsparPasteBreakdown,
+  LORAMA_INT_23A,
+  parseCardToRecipe,
+  VALSPAR_TALC_PASTE_WT,
+};

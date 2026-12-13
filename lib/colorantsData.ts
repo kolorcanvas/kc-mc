@@ -1296,6 +1296,18 @@ export const RAW_MATERIAL_COAS = [
       ["Avoid", "Do NOT use Ammonia as neutralizer"],
     ],
   },
+  {
+    name: "MagCe CERAMIC GRINDING BEADS (IN LAB)",
+    supplier: "Zirconium Oxide Ceramic · HSN 69149090 · 25 kg Bucket",
+    badge: "GRINDING MEDIA",
+    specs: [
+      ["Bead Size", "0.9 / 1.1 mm (matches Akzo 1.0 mm patent spec!)"],
+      ["Raw Material & Color", "Zirconium Oxide Powder · Brown"],
+      ["Bulk Density", "3.8 kg/L (~2.4× heavier than glass beads ~1.5 kg/L)"],
+      ["Mill Behavior vs. Glass", "Higher kinetic impact → faster grind, zero glass-chip wear"],
+      ["Pass & Temp Control", "Keep < 40 °C (< 43 °C PBk7); check Hegman after 1–2 passes"],
+    ],
+  },
 ];
 
 export const AVOID_LIST = [
