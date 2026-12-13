@@ -18,6 +18,10 @@ export function getPdfUrl(docRef: string, source: string): string | null {
     return encodeURI("/PDFs/WO2012034208A1 (1) (1).pdf");
   if (s.includes("5,340,394") || s.includes("glidden"))
     return encodeURI("/PDFs/pos pigment -2-patent (1).pdf");
+  if (s.includes("bentone 27") || s.includes("bentone-27"))
+    return encodeURI("/PDFs/Raw Materials/thickners/Bentone-27.pdf");
+  if (s.includes("attagel"))
+    return encodeURI("/PDFs/Raw Materials/thickners/Attagel+50_TDS_30329508_EN.pdf");
   if (s.includes("bentone")) return encodeURI("/PDFs/Raw Materials/BENTONE_WBS.pdf");
   if (s.includes("2 micron")) return encodeURI("/PDFs/Raw Materials/QC_Certificate_MICRON TALC 2 MICRON.PDF");
   if (s.includes("2050")) return encodeURI("/PDFs/Raw Materials/QC_Certificate_MICRON TALC 2050 N.PDF");
@@ -27,6 +31,20 @@ export function getPdfUrl(docRef: string, source: string): string | null {
     return encodeURI("/PDFs/hints of other companies/HEUCOTINT_US_02-23.pdf");
   if (s.includes("colourfal") || s.includes("colorfall") || s.includes("900-000"))
     return encodeURI("/PDFs/hints of other companies/ColourFal-Zero-Brochure-Standard-Digital-2025.pdf");
+  if (s.includes("aerosil_r_805") || s.includes("r 805"))
+    return encodeURI("/PDFs/solvent based/AEROSIL_R_805_TDS_EN_EN_TDS_PV_52043849_en_GB_WORLD (1).pdf");
+  if (s.includes("aerosil_sipernat") || s.includes("ti 1251"))
+    return encodeURI("/PDFs/solvent based/Aerosil_Sipernat (1).pdf");
+  if (s.includes("formulations 4") || s.includes("4207"))
+    return encodeURI("/PDFs/solvent based/Solvent Base MC.pdf");
+  if (s.includes("formulations 5") || s.includes("4002"))
+    return encodeURI("/PDFs/solvent based/Solvent Base MC-2.pdf");
+  if (s.includes("formulations 1") || s.includes("3011"))
+    return encodeURI("/PDFs/solvent based/industrial-solvent-MC.pdf");
+  if (s.includes("formulations 2") || s.includes("3046"))
+    return encodeURI("/PDFs/solvent based/Solvent based MC.pdf");
+  if (s.includes("add-6245"))
+    return encodeURI("/PDFs/solvent based/low-voc-add-6245.pdf");
   return null;
 }
 

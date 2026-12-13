@@ -4,10 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
+  Beaker,
   ChevronDown,
   ClipboardCheck,
   Droplets,
   FileText,
+  Flame,
   FlaskConical,
   FolderOpen,
   HelpCircle,
@@ -22,6 +24,8 @@ export type NavSection =
   | "home"
   | "studio"
   | "two-base"
+  | "solvent-mc"
+  | "thickeners"
   | "rulebook"
   | "qc"
   | "lab-guide"
@@ -193,6 +197,30 @@ export default function AppNavbar({
             Own Two-Base
           </Link>
 
+          <Link
+            href="/solvent-mc"
+            onClick={() => setOpenMenu(null)}
+            className={pillClass(
+              activeSection === "solvent-mc",
+              "text-orange-200 hover:text-white hover:bg-orange-700/50"
+            )}
+          >
+            <Flame className="w-3.5 h-3.5" />
+            Solvent MC
+          </Link>
+
+          <Link
+            href="/thickeners"
+            onClick={() => setOpenMenu(null)}
+            className={pillClass(
+              activeSection === "thickeners",
+              "text-sky-200 hover:text-white hover:bg-sky-700/50"
+            )}
+          >
+            <Beaker className="w-3.5 h-3.5" />
+            Thickeners
+          </Link>
+
           {renderHomeNav("rulebook", "rulebook", "Rulebook & COAs", BookOpen)}
           {renderHomeNav("qc", "qc", `Lab QC & Log (${qcCount})`, ClipboardCheck)}
 
@@ -350,7 +378,7 @@ export default function AppNavbar({
                   className="px-3 py-2 hover:bg-sky-50 flex items-center gap-2 font-bold text-sky-900"
                 >
                   <FileText className="w-3.5 h-3.5 text-sky-600" />
-                  PDF Library &amp; Source Docs (21)
+                  PDF Library &amp; Source Docs (34)
                 </Link>
               </div>
             )}
@@ -376,6 +404,20 @@ export default function AppNavbar({
               className={mobileLinkClass(activeSection === "two-base")}
             >
               <Layers className="w-4 h-4 shrink-0 text-teal-300" /> Own Two-Base System
+            </Link>
+            <Link
+              href="/solvent-mc"
+              onClick={() => setMobileOpen(false)}
+              className={mobileLinkClass(activeSection === "solvent-mc")}
+            >
+              <Flame className="w-4 h-4 shrink-0 text-orange-300" /> Solvent MC &amp; Alkyd Thickeners
+            </Link>
+            <Link
+              href="/thickeners"
+              onClick={() => setMobileOpen(false)}
+              className={mobileLinkClass(activeSection === "thickeners")}
+            >
+              <Beaker className="w-4 h-4 shrink-0 text-sky-300" /> Thickeners (Water vs. Solvent)
             </Link>
             {renderHomeNav("rulebook", "rulebook", "Rulebook & COAs", BookOpen, true)}
             {renderHomeNav("qc", "qc", `Lab QC & Log (${qcCount})`, ClipboardCheck, true)}
@@ -440,7 +482,7 @@ export default function AppNavbar({
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-sky-300 hover:bg-slate-800"
             >
-              <FileText className="w-3.5 h-3.5 shrink-0" /> PDF Library &amp; Source Docs (21)
+              <FileText className="w-3.5 h-3.5 shrink-0" /> PDF Library &amp; Source Docs (34)
             </Link>
           </div>
         </div>

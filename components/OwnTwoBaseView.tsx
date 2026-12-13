@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import AppNavbar from "./AppNavbar";
-import { ExternalLink, Layers } from "lucide-react";
+import { AlertTriangle, ExternalLink, Layers, RotateCcw } from "lucide-react";
 
 export default function OwnTwoBaseView() {
+  // 1. Live Let-Down Calculator
   const [twoBaseBatchG, setTwoBaseBatchG] = useState<number>(1000);
   const [strongBasePct, setStrongBasePct] = useState<number>(50);
   const [extBasePct, setExtBasePct] = useState<number>(35);
@@ -13,135 +14,553 @@ export default function OwnTwoBaseView() {
 
   const letdownUsedPct = strongBasePct + extBasePct + extraPegPct + extraPpgPct;
   const letdownWaterPct = Number((100 - letdownUsedPct).toFixed(2));
-  const gVal = (pct: number) =>
-    ((pct / 100) * twoBaseBatchG).toFixed(twoBaseBatchG >= 1000 ? 1 : 2);
+  const gVal = (pct: number, batch = twoBaseBatchG) =>
+    ((pct / 100) * batch).toFixed(batch >= 1000 ? 1 : 2);
+
+  // 2. Editable 60% Talc Paste (ColourFal 900-000 EXT / Valspar Style)
+  const [talcBatchG, setTalcBatchG] = useState<number>(100);
+  const [talcConcPct, setTalcConcPct] = useState<number>(60);
+  const [talcDsOnFillerPct, setTalcDsOnFillerPct] = useState<number>(6);
+  const [talcPegPct, setTalcPegPct] = useState<number>(5);
+  const [talcWbsPct, setTalcWbsPct] = useState<number>(0.3);
+
+  const talcDsPct = Number(((talcConcPct * talcDsOnFillerPct) / 100).toFixed(2));
+  const talcNaohPct = Number((talcDsPct * 0.15).toFixed(2));
+  const talcDefoamerPct = 0.5;
+  const talcBiocidePct = 0.3;
+  const talcWaterPct = Number(
+    (
+      100 -
+      (talcConcPct + talcDsPct + talcNaohPct + talcPegPct + talcWbsPct + talcDefoamerPct + talcBiocidePct)
+    ).toFixed(2)
+  );
+  const talcPegRatio = talcPegPct > 0 ? talcConcPct / talcPegPct : Infinity;
+
+  // 3. Editable Kaolin Paste (ASP 602 / ASP 170 + DELTA-S 5225)
+  const [kaolinBatchG, setKaolinBatchG] = useState<number>(100);
+  const [kaolinConcPct, setKaolinConcPct] = useState<number>(50);
+  const [kaolinDsOnFillerPct, setKaolinDsOnFillerPct] = useState<number>(6);
+  const [kaolinPegPct, setKaolinPegPct] = useState<number>(6);
+  const [kaolinWbsPct, setKaolinWbsPct] = useState<number>(0.3);
+
+  const kaolinDsPct = Number(((kaolinConcPct * kaolinDsOnFillerPct) / 100).toFixed(2));
+  const kaolinNaohPct = Number((kaolinDsPct * 0.15).toFixed(2));
+  const kaolinDefoamerPct = 0.5;
+  const kaolinBiocidePct = 0.3;
+  const kaolinWaterPct = Number(
+    (
+      100 -
+      (kaolinConcPct +
+        kaolinDsPct +
+        kaolinNaohPct +
+        kaolinPegPct +
+        kaolinWbsPct +
+        kaolinDefoamerPct +
+        kaolinBiocidePct)
+    ).toFixed(2)
+  );
+  const kaolinPegRatio = kaolinPegPct > 0 ? kaolinConcPct / kaolinPegPct : Infinity;
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
       <AppNavbar
         activeSection="two-base"
-        subtitle="Own Two-Base System · Master Extender Base + Strong Base Let-Down Calculator"
+        subtitle="Own Two-Base System · Universal Extender Base + 60% Talc Paste + Editable Kaolin Paste"
       />
 
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <div className="bg-teal-50 border border-teal-200 rounded-xl p-4 flex items-start gap-3">
-          <div className="w-9 h-9 rounded-lg bg-teal-700 flex items-center justify-center shrink-0 mt-0.5">
-            <Layers className="w-5 h-5 text-white" />
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-6 space-y-5">
+        {/* Top Banner */}
+        <div className="bg-teal-50 border border-teal-200 rounded-xl p-4 flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-teal-700 flex items-center justify-center shrink-0 mt-0.5">
+              <Layers className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-base font-bold text-slate-900">
+                Your Own Two-Base System (Universal Extender Base + 60% Talc Paste + Editable Kaolin Paste)
+              </h1>
+              <p className="text-xs text-slate-700 mt-1">
+                Compare your ready-to-blend <strong>20% Talc + 2.5% Bentone WBS Extender Base</strong>{" "}
+                directly beside high-solids <strong>60% Talc Paste (ColourFal 900-000 EXT style)</strong>{" "}
+                and an editable <strong>Kaolin (ASP 602 / ASP 170) + DELTA-S® 5225</strong> paste.
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-base font-bold text-slate-900">
-              Your Own Two-Base System (DELTA-S 5225 + Talc 2 µm + Bentone WBS)
-            </h1>
-            <p className="text-xs text-slate-700 mt-1">
-              Make <strong>one master drum of Extender Base</strong> using your own raw materials,
-              and keep filler-free <strong>Strong Bases</strong> for each pigment. Blend them to hit
-              target tinting strength and 60–90 KU (ideal 60–80 KU) viscosity in minutes.
-            </p>
-          </div>
+          <a
+            href={encodeURI(
+              "/PDFs/hints of other companies/ColourFal-Zero-Brochure-Standard-Digital-2025.pdf"
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 px-3 py-1.5 rounded-lg hover:bg-teal-100 shrink-0"
+          >
+            ColourFal 900-000 EXT (p. 8) <ExternalLink className="w-3 h-3" />
+          </a>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {/* Master Extender Base Recipe */}
-          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-            <div className="px-4 py-3 bg-slate-900 text-white text-xs font-bold">
-              Template: Universal Extender Base (100 g / 100%)
+        {/* TOP 3 SIDE-BY-SIDE EXTENDER PASTE TEMPLATES */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
+          {/* 1. Template: Universal Extender Base */}
+          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold">1. Template: Universal Extender Base</div>
+                <div className="text-[10px] text-slate-300">Ready-to-blend drum (20% Talc + 2.5% WBS)</div>
+              </div>
+              <span className="text-[10px] font-bold bg-slate-700 px-2 py-0.5 rounded">100%</span>
             </div>
-            <table className="w-full text-xs">
-              <tbody className="divide-y divide-slate-100">
-                {[
-                  ["DM Water", "63.85 %", "90% pre-mix + 10% flush"],
-                  ["PEG 400", "4.00 %", "Humectant"],
-                  ["PPG 725", "8.00 %", "Anti-stalactite co-humectant"],
-                  ["DELTA-FC 1590 Defoamer", "0.20 %", "Anti-foam"],
-                  ["Bentone WBS (smectite clay)", "2.50 %", "Anti-settling / body"],
-                  ["Talc 2 µm (FDTALP30009)", "20.00 %", "Fine extender (<10 µm)"],
-                  ["DELTA-S 5225", "1.00 %", "Wets talc + bentonite"],
-                  ["25% NaOH solution", "0.15 %", "Neutralize DELTA-S (1.5:10)"],
-                  ["Biocide / Preservative", "0.30 %", "Post-grind"],
-                ].map(([n, pct, note]) => (
-                  <tr key={n}>
-                    <td className="py-1.5 px-4 font-semibold text-slate-900">{n}</td>
-                    <td className="py-1.5 px-2 text-right font-mono font-bold text-teal-800">
-                      {pct}
-                    </td>
-                    <td className="py-1.5 px-4 text-slate-500 text-[11px]">{note}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="px-4 py-2 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-600">
+            <div className="overflow-x-auto flex-1">
+              <table className="w-full text-xs">
+                <tbody className="divide-y divide-slate-100">
+                  {[
+                    ["DM Water", "63.85 %", "90% pre-mix + 10% flush"],
+                    ["PEG 400", "4.00 %", "Humectant"],
+                    ["PPG 725", "8.00 %", "Anti-stalactite co-humectant"],
+                    ["DELTA-FC 1590 Defoamer", "0.20 %", "Anti-foam"],
+                    ["Bentone WBS (smectite clay)", "2.50 %", "Anti-settling / body"],
+                    ["Talc 2 µm (FDTALP30009)", "20.00 %", "Fine extender (<10 µm)"],
+                    ["DELTA-S 5225", "1.00 %", "Wets talc + bentonite"],
+                    ["25% NaOH solution", "0.15 %", "Neutralize DELTA-S (1.5:10)"],
+                    ["Biocide / Preservative", "0.30 %", "Post-grind"],
+                  ].map(([n, pct, note]) => (
+                    <tr key={n}>
+                      <td className="py-1.5 px-3 font-semibold text-slate-900">{n}</td>
+                      <td className="py-1.5 px-2 text-right font-mono font-bold text-teal-800 whitespace-nowrap">
+                        {pct}
+                      </td>
+                      <td className="py-1.5 px-3 text-slate-500 text-[11px]">{note}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-600">
               Milling: Hydrate Bentone WBS in water → add DELTA-S + NaOH until clear → add Talc 2 µm
               → HSD 1000 rpm, 15 min (&lt; 50 °C), Hegman <strong>≥ 6 (ideal &lt; 10 µm)</strong>.
             </div>
           </div>
 
-          {/* Blend / Let-Down Calculator */}
-          <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-            <div className="px-4 py-3 bg-teal-900 text-white text-xs font-bold">
-              Live Let-Down Blend Calculator
-            </div>
-            <div className="p-4 space-y-3 text-xs">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
-                    Batch Size (g)
-                  </label>
-                  <input
-                    type="number"
-                    value={twoBaseBatchG}
-                    onChange={(e) =>
-                      setTwoBaseBatchG(Math.max(10, Number(e.target.value) || 100))
-                    }
-                    className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
-                  />
+          {/* 2. HIGHLIGHTED: How to Make Your Own 60% Talc Paste (Editable Concentrate) */}
+          <div className="bg-white border-2 border-teal-500 rounded-xl shadow-md overflow-hidden flex flex-col">
+            <div className="px-4 py-3 bg-teal-900 text-white flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold flex items-center gap-1.5">
+                  2. How to Make {talcConcPct}% Talc Paste
+                  <span className="text-[9px] font-extrabold bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded uppercase">
+                    Featured
+                  </span>
                 </div>
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
-                    Strong Base %
-                  </label>
-                  <input
-                    type="number"
-                    value={strongBasePct}
-                    onChange={(e) => setStrongBasePct(Number(e.target.value) || 0)}
-                    className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
-                    Extender Base %
-                  </label>
-                  <input
-                    type="number"
-                    value={extBasePct}
-                    onChange={(e) => setExtBasePct(Number(e.target.value) || 0)}
-                    className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
-                    Extra PEG 400 %
-                  </label>
-                  <input
-                    type="number"
-                    value={extraPegPct}
-                    onChange={(e) => setExtraPegPct(Number(e.target.value) || 0)}
-                    className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
-                    Extra PPG 725 %
-                  </label>
-                  <input
-                    type="number"
-                    value={extraPpgPct}
-                    onChange={(e) => setExtraPpgPct(Number(e.target.value) || 0)}
-                    className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
-                  />
+                <div className="text-[10px] text-teal-200">
+                  ColourFal 900-000 EXT (60% Talc, SG 1.78) &amp; Valspar style
                 </div>
               </div>
+              <button
+                onClick={() => {
+                  setTalcBatchG(100);
+                  setTalcConcPct(60);
+                  setTalcDsOnFillerPct(6);
+                  setTalcPegPct(5);
+                  setTalcWbsPct(0.3);
+                }}
+                className="text-[10px] font-semibold bg-white/15 hover:bg-white/25 px-2 py-1 rounded flex items-center gap-1 cursor-pointer"
+                title="Reset to 60% Talc paste defaults"
+              >
+                <RotateCcw className="w-3 h-3" /> 60%
+              </button>
+            </div>
 
-              <table className="w-full border border-slate-200 rounded-lg overflow-hidden">
+            {/* Editable Concentrate Controls */}
+            <div className="p-3 bg-teal-50/70 border-b border-teal-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div>
+                <label className="text-[10px] font-bold text-teal-950 block mb-0.5">
+                  Talc Conc. %
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  max={75}
+                  step={1}
+                  value={talcConcPct}
+                  onChange={(e) => setTalcConcPct(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full border border-teal-400 rounded px-2 py-1 font-mono font-bold bg-white text-teal-950"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
+                  DS % on Talc
+                </label>
+                <input
+                  type="number"
+                  min={2}
+                  max={15}
+                  step={0.5}
+                  value={talcDsOnFillerPct}
+                  onChange={(e) => setTalcDsOnFillerPct(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full border border-slate-300 rounded px-2 py-1 font-mono bg-white"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
+                  PEG 400 %
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={25}
+                  step={0.5}
+                  value={talcPegPct}
+                  onChange={(e) => setTalcPegPct(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full border border-slate-300 rounded px-2 py-1 font-mono bg-white"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
+                  Batch (g)
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  step={50}
+                  value={talcBatchG}
+                  onChange={(e) => setTalcBatchG(Math.max(1, Number(e.target.value) || 100))}
+                  className="w-full border border-slate-300 rounded px-2 py-1 font-mono bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto flex-1">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 text-[10px]">
+                    <th className="py-1 px-3 text-left">Raw Material</th>
+                    <th className="py-1 px-2 text-right">wt %</th>
+                    <th className="py-1 px-3 text-right">Grams ({talcBatchG}g)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-mono">
+                  <tr className="bg-teal-50/40">
+                    <td className="py-1.5 px-3 font-sans font-bold text-slate-900">
+                      Talc 2 µm (FDTALP30009)
+                    </td>
+                    <td className="py-1.5 px-2 text-right font-bold text-teal-900">
+                      {talcConcPct.toFixed(1)}%
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-bold">{gVal(talcConcPct, talcBatchG)} g</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans font-semibold text-slate-800">
+                      DELTA-S® 5225 ({talcDsOnFillerPct}% on talc)
+                    </td>
+                    <td className="py-1.5 px-2 text-right">{talcDsPct.toFixed(2)}%</td>
+                    <td className="py-1.5 px-3 text-right">{gVal(talcDsPct, talcBatchG)} g</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans text-slate-700">
+                      25% NaOH (1.5:10 on DS → clear)
+                    </td>
+                    <td className="py-1.5 px-2 text-right">{talcNaohPct.toFixed(2)}%</td>
+                    <td className="py-1.5 px-3 text-right">{gVal(talcNaohPct, talcBatchG)} g</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans text-slate-700">PEG 400 (Humectant)</td>
+                    <td className="py-1.5 px-2 text-right">{talcPegPct.toFixed(1)}%</td>
+                    <td className="py-1.5 px-3 text-right">{gVal(talcPegPct, talcBatchG)} g</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans text-slate-700">
+                      Bentone WBS (Anti-settling)
+                    </td>
+                    <td className="py-1.5 px-2 text-right">{talcWbsPct.toFixed(2)}%</td>
+                    <td className="py-1.5 px-3 text-right">{gVal(talcWbsPct, talcBatchG)} g</td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans text-slate-700">
+                      DELTA-FC 1590 Defoamer + Biocide
+                    </td>
+                    <td className="py-1.5 px-2 text-right">
+                      {(talcDefoamerPct + talcBiocidePct).toFixed(1)}%
+                    </td>
+                    <td className="py-1.5 px-3 text-right">
+                      {gVal(talcDefoamerPct + talcBiocidePct, talcBatchG)} g
+                    </td>
+                  </tr>
+                  <tr className={talcWaterPct < 0 ? "bg-red-50 text-red-900" : "bg-sky-50"}>
+                    <td className="py-1.5 px-3 font-sans font-bold">DM Water (auto balance)</td>
+                    <td className="py-1.5 px-2 text-right font-bold">
+                      {talcWaterPct.toFixed(2)}%
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-bold">
+                      {gVal(talcWaterPct, talcBatchG)} g
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="px-3.5 py-2 bg-teal-50 border-t border-teal-200 text-[10px] text-teal-950 space-y-0.5">
+              {talcWaterPct < 0 && (
+                <div className="text-red-700 font-bold flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" /> Water is negative — reduce Talc % or PEG %!
+                </div>
+              )}
+              <div>
+                <strong>Let-down tip:</strong> Blend <strong>15–25%</strong> of this 60% Talc paste into
+                Strong Base to hit 10–15% Talc. Watch final <strong>Talc / PEG &lt; 4.9</strong>{" "}
+                (paste ratio alone: {Number.isFinite(talcPegRatio) ? `${talcPegRatio.toFixed(1)}:1` : "∞"}).
+              </div>
+            </div>
+          </div>
+
+          {/* 3. NEW EDITABLE: How to Make Kaolin Paste using DELTA-S 5225 */}
+          <div className="bg-white border-2 border-indigo-400 rounded-xl shadow-md overflow-hidden flex flex-col">
+            <div className="px-4 py-3 bg-indigo-900 text-white flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-bold flex items-center gap-1.5">
+                  3. How to Make {kaolinConcPct}% Kaolin Paste (DELTA-S 5225)
+                </div>
+                <div className="text-[10px] text-indigo-200">
+                  ASP 602 / ASP 170 China Clay · Editable Concentrate %
+                </div>
+              </div>
+              <button
+                onClick={() => {
+                  setKaolinBatchG(100);
+                  setKaolinConcPct(50);
+                  setKaolinDsOnFillerPct(6);
+                  setKaolinPegPct(6);
+                  setKaolinWbsPct(0.3);
+                }}
+                className="text-[10px] font-semibold bg-white/15 hover:bg-white/25 px-2 py-1 rounded flex items-center gap-1 cursor-pointer"
+                title="Reset to 50% Kaolin paste defaults"
+              >
+                <RotateCcw className="w-3 h-3" /> 50%
+              </button>
+            </div>
+
+            {/* Editable Kaolin Concentrate Controls */}
+            <div className="p-3 bg-indigo-50/70 border-b border-indigo-200 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div>
+                <label className="text-[10px] font-bold text-indigo-950 block mb-0.5">
+                  Kaolin Conc. %
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  max={70}
+                  step={1}
+                  value={kaolinConcPct}
+                  onChange={(e) => setKaolinConcPct(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full border border-indigo-400 rounded px-2 py-1 font-mono font-bold bg-white text-indigo-950"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
+                  DS % on Kaolin
+                </label>
+                <input
+                  type="number"
+                  min={2}
+                  max={15}
+                  step={0.5}
+                  value={kaolinDsOnFillerPct}
+                  onChange={(e) =>
+                    setKaolinDsOnFillerPct(Math.max(0, Number(e.target.value) || 0))
+                  }
+                  className="w-full border border-slate-300 rounded px-2 py-1 font-mono bg-white"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
+                  PEG 400 %
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={25}
+                  step={0.5}
+                  value={kaolinPegPct}
+                  onChange={(e) => setKaolinPegPct(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full border border-slate-300 rounded px-2 py-1 font-mono bg-white"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-600 block mb-0.5">
+                  Batch (g)
+                </label>
+                <input
+                  type="number"
+                  min={10}
+                  step={50}
+                  value={kaolinBatchG}
+                  onChange={(e) => setKaolinBatchG(Math.max(1, Number(e.target.value) || 100))}
+                  className="w-full border border-slate-300 rounded px-2 py-1 font-mono bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-x-auto flex-1">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 text-[10px]">
+                    <th className="py-1 px-3 text-left">Raw Material</th>
+                    <th className="py-1 px-2 text-right">wt %</th>
+                    <th className="py-1 px-3 text-right">Grams ({kaolinBatchG}g)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 font-mono">
+                  <tr className="bg-indigo-50/40">
+                    <td className="py-1.5 px-3 font-sans font-bold text-slate-900">
+                      Kaolin Clay (ASP 602 / ASP 170)
+                    </td>
+                    <td className="py-1.5 px-2 text-right font-bold text-indigo-900">
+                      {kaolinConcPct.toFixed(1)}%
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-bold">
+                      {gVal(kaolinConcPct, kaolinBatchG)} g
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans font-semibold text-slate-800">
+                      DELTA-S® 5225 ({kaolinDsOnFillerPct}% on Kaolin)
+                    </td>
+                    <td className="py-1.5 px-2 text-right">{kaolinDsPct.toFixed(2)}%</td>
+                    <td className="py-1.5 px-3 text-right">
+                      {gVal(kaolinDsPct, kaolinBatchG)} g
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans text-slate-700">
+                      25% NaOH (1.5:10 on DS → clear)
+                    </td>
+                    <td className="py-1.5 px-2 text-right">{kaolinNaohPct.toFixed(2)}%</td>
+                    <td className="py-1.5 px-3 text-right">
+                      {gVal(kaolinNaohPct, kaolinBatchG)} g
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans text-slate-700">PEG 400 (Humectant)</td>
+                    <td className="py-1.5 px-2 text-right">{kaolinPegPct.toFixed(1)}%</td>
+                    <td className="py-1.5 px-3 text-right">
+                      {gVal(kaolinPegPct, kaolinBatchG)} g
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans text-slate-700">
+                      Bentone WBS (Anti-settling)
+                    </td>
+                    <td className="py-1.5 px-2 text-right">{kaolinWbsPct.toFixed(2)}%</td>
+                    <td className="py-1.5 px-3 text-right">
+                      {gVal(kaolinWbsPct, kaolinBatchG)} g
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-1.5 px-3 font-sans text-slate-700">
+                      DELTA-FC 1590 Defoamer + Biocide
+                    </td>
+                    <td className="py-1.5 px-2 text-right">
+                      {(kaolinDefoamerPct + kaolinBiocidePct).toFixed(1)}%
+                    </td>
+                    <td className="py-1.5 px-3 text-right">
+                      {gVal(kaolinDefoamerPct + kaolinBiocidePct, kaolinBatchG)} g
+                    </td>
+                  </tr>
+                  <tr className={kaolinWaterPct < 0 ? "bg-red-50 text-red-900" : "bg-sky-50"}>
+                    <td className="py-1.5 px-3 font-sans font-bold">DM Water (auto balance)</td>
+                    <td className="py-1.5 px-2 text-right font-bold">
+                      {kaolinWaterPct.toFixed(2)}%
+                    </td>
+                    <td className="py-1.5 px-3 text-right font-bold">
+                      {gVal(kaolinWaterPct, kaolinBatchG)} g
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="px-3.5 py-2 bg-indigo-50 border-t border-indigo-200 text-[10px] text-indigo-950 space-y-0.5">
+              {kaolinWaterPct < 0 && (
+                <div className="text-red-700 font-bold flex items-center gap-1">
+                  <AlertTriangle className="w-3 h-3" /> Water is negative — lower Kaolin Conc. %!
+                </div>
+              )}
+              <div>
+                <strong>Mixing:</strong> Hydrate WBS → clear DELTA-S + NaOH → add Kaolin slowly (500→1000
+                rpm, Hegman ≥ 6). Final <strong>Kaolin / PEG &lt; 4.6</strong> (paste:{" "}
+                {Number.isFinite(kaolinPegRatio) ? `${kaolinPegRatio.toFixed(1)}:1` : "∞"}).
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* LIVE LET-DOWN BLEND CALCULATOR */}
+        <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <div className="px-4 py-3 bg-teal-900 text-white text-xs font-bold flex flex-wrap items-center justify-between gap-2">
+            <span>Live Let-Down Blend Calculator (Strong Base + Any Extender Paste Above)</span>
+            <span className="text-[11px] font-normal text-teal-200">
+              Blend Strong Base + your 20% Extender Base, 60% Talc Paste, or Kaolin Paste
+            </span>
+          </div>
+          <div className="p-4 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start text-xs">
+            <div className="lg:col-span-5 grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
+                  Batch Size (g)
+                </label>
+                <input
+                  type="number"
+                  value={twoBaseBatchG}
+                  onChange={(e) =>
+                    setTwoBaseBatchG(Math.max(10, Number(e.target.value) || 100))
+                  }
+                  className="w-full border border-slate-300 rounded px-2 py-1.5 font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
+                  Strong Base %
+                </label>
+                <input
+                  type="number"
+                  value={strongBasePct}
+                  onChange={(e) => setStrongBasePct(Number(e.target.value) || 0)}
+                  className="w-full border border-slate-300 rounded px-2 py-1.5 font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
+                  Extender Base %
+                </label>
+                <input
+                  type="number"
+                  value={extBasePct}
+                  onChange={(e) => setExtBasePct(Number(e.target.value) || 0)}
+                  className="w-full border border-slate-300 rounded px-2 py-1.5 font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
+                  Extra PEG 400 %
+                </label>
+                <input
+                  type="number"
+                  value={extraPegPct}
+                  onChange={(e) => setExtraPegPct(Number(e.target.value) || 0)}
+                  className="w-full border border-slate-300 rounded px-2 py-1.5 font-mono"
+                />
+              </div>
+              <div>
+                <label className="text-[10px] font-bold text-slate-500 block mb-0.5">
+                  Extra PPG 725 %
+                </label>
+                <input
+                  type="number"
+                  value={extraPpgPct}
+                  onChange={(e) => setExtraPpgPct(Number(e.target.value) || 0)}
+                  className="w-full border border-slate-300 rounded px-2 py-1.5 font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 space-y-2 overflow-x-auto">
+              <table className="w-full min-w-[340px] border border-slate-200 rounded-lg overflow-hidden">
                 <thead className="bg-slate-100 text-slate-700">
                   <tr>
                     <th className="py-1.5 px-3 text-left">Component</th>
@@ -153,10 +572,14 @@ export default function OwnTwoBaseView() {
                   <tr>
                     <td className="py-1.5 px-3 font-sans font-semibold">Pigment Strong Base</td>
                     <td className="py-1.5 px-3 text-right">{strongBasePct.toFixed(1)}%</td>
-                    <td className="py-1.5 px-3 text-right font-bold">{gVal(strongBasePct)} g</td>
+                    <td className="py-1.5 px-3 text-right font-bold">
+                      {gVal(strongBasePct)} g
+                    </td>
                   </tr>
                   <tr>
-                    <td className="py-1.5 px-3 font-sans font-semibold">Your Extender Base</td>
+                    <td className="py-1.5 px-3 font-sans font-semibold">
+                      Your Extender / Talc / Kaolin Paste
+                    </td>
                     <td className="py-1.5 px-3 text-right">{extBasePct.toFixed(1)}%</td>
                     <td className="py-1.5 px-3 text-right font-bold">{gVal(extBasePct)} g</td>
                   </tr>
@@ -175,14 +598,16 @@ export default function OwnTwoBaseView() {
                     <td className="py-1.5 px-3 text-right font-bold">
                       {letdownWaterPct.toFixed(2)}%
                     </td>
-                    <td className="py-1.5 px-3 text-right font-bold">{gVal(letdownWaterPct)} g</td>
+                    <td className="py-1.5 px-3 text-right font-bold">
+                      {gVal(letdownWaterPct)} g
+                    </td>
                   </tr>
                 </tbody>
               </table>
               <div className="text-[11px] text-slate-500">
-                Hint: Typical blend for organics/blacks ={" "}
-                <strong>30–50% Strong Base + 40–60% Extender Base</strong>; for iron oxides ={" "}
-                <strong>65–85% Strong Base + 0–25% Extender Base</strong>.
+                Hint: Using <strong>20% Extender Base</strong> → blend 30–50% Strong + 40–60% Extender.
+                Using <strong>50–60% Talc or Kaolin Paste</strong> → blend only <strong>15–25%</strong>{" "}
+                paste to hit 10–15% final extender solids!
               </div>
             </div>
           </div>
@@ -190,12 +615,12 @@ export default function OwnTwoBaseView() {
 
         {/* Patent Reference Extender Bases */}
         <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-          <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 sm:px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
             <div className="text-sm font-bold">
               Patent Reference Extender Base Formulations (With PPG, Without PPG &amp; Valspar Talc Paste)
             </div>
             <span className="text-[11px] text-teal-300">
-              Compare these directly against your own Extender Base above
+              Compare these directly against your own Extender Bases above
             </span>
           </div>
           <div className="p-4 grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
@@ -342,58 +767,6 @@ export default function OwnTwoBaseView() {
               </table>
               <div className="px-3 py-1.5 bg-amber-50/70 border-t border-amber-100 text-[10px] text-slate-700">
                 Valspar replaced Lutensol XP-50 with VOC-free Rhodasurf BC-630 (converted to wt%).
-              </div>
-            </div>
-          </div>
-
-          {/* Commercial Extender Base Hint: ColourFal Zero 900-000 EXT */}
-          <div className="mx-4 mb-4 p-4 rounded-xl border border-teal-200 bg-teal-50/50 text-xs space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="font-bold text-teal-950 text-sm">
-                Commercial Benchmark Hint: ColourFal Zerø® 900-000 EXT (60 wt% Talc Extender Paste)
-              </div>
-              <a
-                href={encodeURI(
-                  "/PDFs/hints of other companies/ColourFal-Zero-Brochure-Standard-Digital-2025.pdf"
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-teal-800 bg-white border border-teal-300 px-2.5 py-1 rounded-md hover:bg-teal-100"
-              >
-                ColourFal Zero Brochure (p. 8) <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px] text-slate-700">
-              <div className="bg-white border border-teal-100 rounded-lg p-2.5">
-                <div className="font-bold text-slate-900 mb-1">Exact Brochure Spec (p. 8)</div>
-                <p>
-                  Product <strong>900-000 EXT</strong> (Canister <strong>EXT</strong>, CI:{" "}
-                  <strong>Talc</strong>): <strong>60 wt% Talc solids</strong>, Specific Gravity{" "}
-                  <strong>1.78</strong>, Lightfastness 8/8, Weatherfastness 5/5. Matches
-                  Valspar&apos;s reformulated <strong>60.5 wt% Talc</strong> extender paste.
-                </p>
-              </div>
-              <div className="bg-white border border-teal-100 rounded-lg p-2.5">
-                <div className="font-bold text-slate-900 mb-1">
-                  How to Make Your Own 60% Talc Paste
-                </div>
-                <p>
-                  Combine <strong>60.0 g Talc 2 µm</strong> +{" "}
-                  <strong>3.0–4.5 g neutralized DELTA-S 5225</strong> (5–7.5% on talc) +{" "}
-                  <strong>~4–6 g PEG 400</strong> + <strong>0.5 g defoamer + 0.3 g biocide</strong>{" "}
-                  + <strong>~26–32 g DM Water</strong> → mill to Hegman ≥ 6 (≤ 10 µm).
-                </p>
-              </div>
-              <div className="bg-white border border-teal-100 rounded-lg p-2.5">
-                <div className="font-bold text-slate-900 mb-1">
-                  20% Ready Base vs. 60% Concentrate
-                </div>
-                <p>
-                  A <strong>60 wt% Talc</strong> paste lets you blend only{" "}
-                  <strong>15–25%</strong> into a Strong Base to hit <strong>10–15 wt% Talc</strong>{" "}
-                  in the final colorant (preserving high pigment/water room). Always keep final{" "}
-                  <strong>Talc / PEG 400 &lt; 4.9 wt</strong> so the tip doesn&apos;t dry out!
-                </p>
               </div>
             </div>
           </div>

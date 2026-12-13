@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Droplets,
+  Flame,
   FlaskConical,
   FolderOpen,
   Gauge,
@@ -343,11 +344,27 @@ export default function HomeDashboardView() {
               },
               {
                 href: "/pdfs",
-                title: "Patent Book & PDF Source Library (21)",
-                desc: "All Delta TDS docs, 5 POS patents with Why Read & exact page numbers, raw material COAs, and competitor brochures ready to open in new tabs.",
+                title: "Patent Book & PDF Source Library (34)",
+                desc: "All Delta TDS docs, 5 POS patents with Why Read & exact page numbers, raw material COAs, competitor brochures, thickeners & solvent MC PDFs.",
                 icon: FolderOpen,
                 tone: "border-sky-200 hover:border-sky-500",
                 iconBg: "bg-sky-600 text-white",
+              },
+              {
+                href: "/solvent-mc",
+                title: "Solvent MC & Alkyd Reference Guide",
+                desc: "Bentone 27, Aerosil 200 (alkyds), Aerosil R 805 (PEG 400), Soya Lecithin bridge, and Formulations 1, 2, 4, 5 & ADD-6245 tables.",
+                icon: Flame,
+                tone: "border-orange-200 hover:border-orange-500",
+                iconBg: "bg-orange-600 text-white",
+              },
+              {
+                href: "/thickeners",
+                title: "Thickeners Guide (Water vs. Solvent)",
+                desc: "Split comparison of Water-Based (HEC, Bentone WBS, Attagel 50, Optigel SH, Laponite) vs. Solvent-Based (AEROSIL 200 / R 805, Bentone 27).",
+                icon: Beaker,
+                tone: "border-sky-200 hover:border-sky-500",
+                iconBg: "bg-sky-700 text-white",
               },
             ].map((card) => {
               const Icon = card.icon;
