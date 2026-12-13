@@ -26,6 +26,7 @@ export type NavSection =
   | "studio"
   | "two-base"
   | "formulations"
+  | "mixing"
   | "solvent-mc"
   | "thickeners"
   | "rulebook"
@@ -208,6 +209,7 @@ export default function AppNavbar({
               onClick={() => setOpenMenu((m) => (m === "more" ? null : "more"))}
               className={pillClass(
                 activeSection === "formulations" ||
+                  activeSection === "mixing" ||
                   activeSection === "qc" ||
                   activeSection === "solvent-mc" ||
                   activeSection === "thickeners" ||
@@ -237,6 +239,18 @@ export default function AppNavbar({
                 >
                   <Layers className="w-3.5 h-3.5 text-teal-600" />
                   Formulations (All Patents)
+                </Link>
+                <Link
+                  href="/mixing"
+                  onClick={() => setOpenMenu(null)}
+                  className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-semibold ${
+                    activeSection === "mixing"
+                      ? "bg-amber-50 text-amber-900"
+                      : "text-amber-900"
+                  }`}
+                >
+                  <FlaskConical className="w-3.5 h-3.5 text-amber-600" />
+                  Mixing &amp; Grinding (0→100)
                 </Link>
                 {onHomeTabSelect ? (
                   <button
@@ -478,6 +492,13 @@ export default function AppNavbar({
               className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-teal-200 hover:bg-slate-800"
             >
               <Layers className="w-3.5 h-3.5 shrink-0" /> Formulations (All Patents)
+            </Link>
+            <Link
+              href="/mixing"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800"
+            >
+              <FlaskConical className="w-3.5 h-3.5 shrink-0" /> Mixing &amp; Grinding (0→100)
             </Link>
             {renderHomeNav("qc", "qc", `Lab QC & Log (${qcCount})`, ClipboardCheck, true)}
             <Link
