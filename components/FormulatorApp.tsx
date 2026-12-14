@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   DifficultyCategory,
   PIGMENTS,
@@ -590,13 +591,22 @@ export default function FormulatorApp() {
                       </div>
                     </div>
                   </div>
-                  <button
-                    onClick={() => setRecipe({ ...pigment.recommended })}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 border border-slate-300 bg-white px-2 py-1 rounded-md cursor-pointer"
-                    title="Reset to recommended recipe"
-                  >
-                    <RotateCcw className="w-3 h-3" /> Reset
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      href="/pidifine-studio"
+                      className="text-[11px] font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-300 px-2 py-1 rounded-md"
+                      title="Convert Pidilite Pidifine Pigment Pastes into POS Machine Colorants"
+                    >
+                      Pidifine Paste Studio ↗
+                    </Link>
+                    <button
+                      onClick={() => setRecipe({ ...pigment.recommended })}
+                      className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900 border border-slate-300 bg-white px-2 py-1 rounded-md cursor-pointer"
+                      title="Reset to recommended recipe"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset
+                    </button>
+                  </div>
                 </div>
 
                 {/* Controls: Batch size, Talc grade, Co-Humectant, Paint System */}

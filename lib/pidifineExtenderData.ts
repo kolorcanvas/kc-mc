@@ -1,0 +1,297 @@
+import {
+  PIDIFINE_PASTES,
+  PidifineConversionWeights,
+  PidifineSpec,
+} from "./pidifineData";
+
+export interface ExtenderBaseFormula {
+  id: string;
+  name: string;
+  description: string;
+  talc: number;
+  kaolin: number;
+  bentoneWbs: number;
+  deltaS5225: number;
+  naoh25: number;
+  peg400: number;
+  coHumectant: number;
+  defoamer: number;
+  biocide: number;
+}
+
+export const EXTENDER_BASE_PRESETS: ExtenderBaseFormula[] = [
+  {
+    id: "universal-40",
+    name: "Universal 40% Talc + WBS Base (Recommended)",
+    description:
+      "Balanced 40% Talc 2 µm + 1.6% Bentone WBS + pre-neutralized DELTA-S 5225 + PEG 400/PPG 725. Use at 20–32.5% across ALL 10 organic & black Pidifine pastes (even high-dose P 709 & P 791!).",
+    talc: 40.0,
+    kaolin: 0.0,
+    bentoneWbs: 1.6,
+    deltaS5225: 4.0,
+    naoh25: 0.6,
+    peg400: 16.0,
+    coHumectant: 6.0,
+    defoamer: 1.0,
+    biocide: 0.4,
+  },
+  {
+    id: "easy-pour-30",
+    name: "Easy-Pour 30% Talc + WBS Base",
+    description:
+      "Lower-viscosity 30% Talc base for easy drum pumping. Dose at 27–40% for organics/blacks (leaves slightly less free water room on P 709 / P 791).",
+    talc: 30.0,
+    kaolin: 0.0,
+    bentoneWbs: 1.2,
+    deltaS5225: 3.0,
+    naoh25: 0.45,
+    peg400: 15.0,
+    coHumectant: 6.0,
+    defoamer: 0.8,
+    biocide: 0.35,
+  },
+  {
+    id: "colourfal-60",
+    name: "ColourFal-Style 60% Talc Concentrate",
+    description:
+      "High-solids 60% Talc concentrate (like ColourFal 900-000 EXT). Dose at just 13–22% and top up extra PEG 400 + PPG 725 in the let-down blend.",
+    talc: 60.0,
+    kaolin: 0.0,
+    bentoneWbs: 1.8,
+    deltaS5225: 4.5,
+    naoh25: 0.68,
+    peg400: 6.0,
+    coHumectant: 0.0,
+    defoamer: 0.6,
+    biocide: 0.3,
+  },
+];
+
+export interface PidifineExtenderBlend {
+  pasteWt: number; // wt% Pidifine paste
+  extenderBaseWt: number; // wt% Single Universal Extender Base imported
+  extraPeg400: number; // wt% extra PEG 400 trim
+  extraCoHumectant: number; // wt% extra PPG 725 / Glycerol trim
+  extraWbs: number; // wt% extra Bentone WBS (for 0%-Talc iron oxides)
+  extraHec: number; // wt% optional HEC (max 0.5%)
+  extraDeltaS: number; // wt% extra DELTA-S 5225 (if adding extra WBS for oxides)
+  extraNaoh: number; // wt% extra 25% NaOH
+  extraDefoamer: number; // wt% extra defoamer (e.g. PG7)
+  extraBiocide: number; // wt% extra biocide
+}
+
+/** Recommended 2-Part + Trim blends calibrated for the default Universal 40% Talc + WBS Base */
+export const DEFAULT_EXTENDER_BLENDS: Record<string, PidifineExtenderBlend> = {
+  // Oxides: 0% Talc Extender Base (use WBS pre-gel only so PR101/PY42 don't exceed 56% solids or dry tips)
+  P721: {
+    pasteWt: 76.0,
+    extenderBaseWt: 0.0,
+    extraPeg400: 10.0,
+    extraCoHumectant: 3.5,
+    extraWbs: 0.6,
+    extraHec: 0.0,
+    extraDeltaS: 0.5,
+    extraNaoh: 0.08,
+    extraDefoamer: 0.3,
+    extraBiocide: 0.2,
+  },
+  P701: {
+    pasteWt: 84.0,
+    extenderBaseWt: 0.0,
+    extraPeg400: 8.0,
+    extraCoHumectant: 3.0,
+    extraWbs: 0.6,
+    extraHec: 0.0,
+    extraDeltaS: 0.5,
+    extraNaoh: 0.08,
+    extraDefoamer: 0.3,
+    extraBiocide: 0.2,
+  },
+  // Medium Yellows & Exterior Red
+  P709: {
+    pasteWt: 66.0,
+    extenderBaseWt: 25.0, // supplies 10.0% Talc, 0.40% WBS, 1.0% DS, 4.0% PEG, 1.5% PPG
+    extraPeg400: 4.5,
+    extraCoHumectant: 2.5,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.25,
+    extraBiocide: 0.1,
+  },
+  P755: {
+    pasteWt: 56.0,
+    extenderBaseWt: 25.0, // supplies 10.0% Talc, 0.40% WBS, 1.0% DS, 4.0% PEG, 1.5% PPG
+    extraPeg400: 6.0,
+    extraCoHumectant: 3.0,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.25,
+    extraBiocide: 0.1,
+  },
+  P783: {
+    pasteWt: 48.0,
+    extenderBaseWt: 27.5, // supplies 11.0% Talc, 0.44% WBS, 1.1% DS, 4.4% PEG, 1.65% PPG
+    extraPeg400: 6.1,
+    extraCoHumectant: 2.85,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.25,
+    extraBiocide: 0.1,
+  },
+  P705: {
+    pasteWt: 42.0,
+    extenderBaseWt: 25.0,
+    extraPeg400: 7.0,
+    extraCoHumectant: 3.5,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.25,
+    extraBiocide: 0.1,
+  },
+  // Hard / High-Tinting Organics & Black
+  P748: {
+    pasteWt: 36.0,
+    extenderBaseWt: 27.5,
+    extraPeg400: 6.1,
+    extraCoHumectant: 2.85,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.25,
+    extraBiocide: 0.1,
+  },
+  P751: {
+    pasteWt: 38.0,
+    extenderBaseWt: 27.5,
+    extraPeg400: 6.1,
+    extraCoHumectant: 2.85,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.25,
+    extraBiocide: 0.1,
+  },
+  P765: {
+    pasteWt: 29.0,
+    extenderBaseWt: 30.0, // supplies 12.0% Talc, 0.48% WBS, 1.2% DS, 4.8% PEG, 1.8% PPG
+    extraPeg400: 6.2,
+    extraCoHumectant: 3.0,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.3,
+    extraBiocide: 0.13,
+  },
+  P731: {
+    pasteWt: 22.0,
+    extenderBaseWt: 30.0,
+    extraPeg400: 6.2,
+    extraCoHumectant: 3.0,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.5,
+    extraBiocide: 0.13,
+  },
+  P768: {
+    pasteWt: 27.0,
+    extenderBaseWt: 32.5, // supplies 13.0% Talc, 0.52% WBS, 1.3% DS, 5.2% PEG, 1.95% PPG
+    extraPeg400: 5.8,
+    extraCoHumectant: 2.55,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.3,
+    extraBiocide: 0.12,
+  },
+  P791: {
+    pasteWt: 72.0,
+    extenderBaseWt: 20.0, // supplies 8.0% Talc, 0.32% WBS, 0.8% DS, 3.2% PEG, 1.2% PPG
+    extraPeg400: 4.3,
+    extraCoHumectant: 1.8,
+    extraWbs: 0.0,
+    extraHec: 0.0,
+    extraDeltaS: 0.0,
+    extraNaoh: 0.0,
+    extraDefoamer: 0.3,
+    extraBiocide: 0.12,
+  },
+};
+
+export function getExtenderBaseWaterPct(base: ExtenderBaseFormula): number {
+  const nonWater =
+    base.talc +
+    base.kaolin +
+    base.bentoneWbs +
+    base.deltaS5225 +
+    base.naoh25 +
+    base.peg400 +
+    base.coHumectant +
+    base.defoamer +
+    base.biocide;
+  return Number((100 - nonWater).toFixed(2));
+}
+
+export function expandExtenderBlendToWeights(
+  blend: PidifineExtenderBlend,
+  base: ExtenderBaseFormula
+): PidifineConversionWeights {
+  const f = blend.extenderBaseWt / 100;
+  return {
+    pasteWt: Number(blend.pasteWt.toFixed(2)),
+    talc: Number((base.talc * f).toFixed(2)),
+    kaolin: Number((base.kaolin * f).toFixed(2)),
+    bentoneWbs: Number((base.bentoneWbs * f + blend.extraWbs).toFixed(2)),
+    hec: Number(blend.extraHec.toFixed(2)),
+    deltaS5225: Number((base.deltaS5225 * f + blend.extraDeltaS).toFixed(2)),
+    naoh25: Number((base.naoh25 * f + blend.extraNaoh).toFixed(2)),
+    peg400: Number((base.peg400 * f + blend.extraPeg400).toFixed(2)),
+    coHumectant: Number((base.coHumectant * f + blend.extraCoHumectant).toFixed(2)),
+    defoamer: Number((base.defoamer * f + blend.extraDefoamer).toFixed(2)),
+    biocide: Number((base.biocide * f + blend.extraBiocide).toFixed(2)),
+  };
+}
+
+export function getRecommendedBlendForBase(
+  spec: PidifineSpec,
+  base: ExtenderBaseFormula
+): PidifineExtenderBlend {
+  const def = DEFAULT_EXTENDER_BLENDS[spec.id] ?? DEFAULT_EXTENDER_BLENDS.P765;
+  if (base.id === "universal-40" || spec.category === "EASY") {
+    return { ...def };
+  }
+  // Auto-scale Extender Base % to still hit the recommended Talc wt% in spec.recommended
+  const targetTalc = spec.recommended.talc;
+  const newExtWt =
+    base.talc > 0 ? Number(((targetTalc / base.talc) * 100).toFixed(1)) : def.extenderBaseWt;
+  const f = newExtWt / 100;
+  return {
+    pasteWt: spec.recommended.pasteWt,
+    extenderBaseWt: newExtWt,
+    extraPeg400: Number(Math.max(0, spec.recommended.peg400 - base.peg400 * f).toFixed(2)),
+    extraCoHumectant: Number(
+      Math.max(0, spec.recommended.coHumectant - base.coHumectant * f).toFixed(2)
+    ),
+    extraWbs: Number(Math.max(0, spec.recommended.bentoneWbs - base.bentoneWbs * f).toFixed(2)),
+    extraHec: 0,
+    extraDeltaS: Number(Math.max(0, spec.recommended.deltaS5225 - base.deltaS5225 * f).toFixed(2)),
+    extraNaoh: Number(Math.max(0, spec.recommended.naoh25 - base.naoh25 * f).toFixed(2)),
+    extraDefoamer: Number(Math.max(0, spec.recommended.defoamer - base.defoamer * f).toFixed(2)),
+    extraBiocide: Number(Math.max(0, spec.recommended.biocide - base.biocide * f).toFixed(2)),
+  };
+}
+
+export { PIDIFINE_PASTES };
