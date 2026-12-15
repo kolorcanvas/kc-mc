@@ -72,7 +72,8 @@ export interface PidifineExtenderBlend {
   extenderBaseWt: number; // wt% Single Universal Extender Base imported
   extraPeg400: number; // wt% extra PEG 400 trim
   extraCoHumectant: number; // wt% extra PPG 725 / Glycerol trim
-  extraWbs: number; // wt% extra Bentone WBS (for 0%-Talc iron oxides)
+  extraWbs: number; // wt% extra dry Bentone WBS (for 0%-Talc iron oxides)
+  extraWbsPreGel?: number; // wt% liquid Bentone WBS Pre-Gel added directly to formulation
   extraHec: number; // wt% optional HEC (max 0.5%)
   extraDeltaS: number; // wt% extra DELTA-S 5225 (if adding extra WBS for oxides)
   extraNaoh: number; // wt% extra 25% NaOH
@@ -247,14 +248,16 @@ export function getExtenderBaseWaterPct(base: ExtenderBaseFormula): number {
 
 export function expandExtenderBlendToWeights(
   blend: PidifineExtenderBlend,
-  base: ExtenderBaseFormula
+  base: ExtenderBaseFormula,
+  preGelConcPct = 8
 ): PidifineConversionWeights {
   const f = blend.extenderBaseWt / 100;
+  const preGelActiveWbs = ((blend.extraWbsPreGel ?? 0) * preGelConcPct) / 100;
   return {
     pasteWt: Number(blend.pasteWt.toFixed(2)),
     talc: Number((base.talc * f).toFixed(2)),
     kaolin: Number((base.kaolin * f).toFixed(2)),
-    bentoneWbs: Number((base.bentoneWbs * f + blend.extraWbs).toFixed(2)),
+    bentoneWbs: Number((base.bentoneWbs * f + blend.extraWbs + preGelActiveWbs).toFixed(2)),
     hec: Number(blend.extraHec.toFixed(2)),
     deltaS5225: Number((base.deltaS5225 * f + blend.extraDeltaS).toFixed(2)),
     naoh25: Number((base.naoh25 * f + blend.extraNaoh).toFixed(2)),
