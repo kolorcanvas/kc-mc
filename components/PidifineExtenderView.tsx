@@ -1410,6 +1410,87 @@ export default function PidifineExtenderView() {
               </div>
             </div>
 
+            {/* 5. Other Patent Surfactants & Alternative Extenders */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="border border-indigo-200 bg-indigo-50/35 rounded-xl p-4 space-y-2">
+                <div className="font-bold text-indigo-950 text-sm">
+                  5A. Do We Have to Use Only DELTA-S 5225? (Patent &amp; Commercial Surfactants)
+                </div>
+                <p className="text-slate-700 leading-relaxed">
+                  <strong>No — you can use simpler non-ionic or patent wetting packages!</strong> Across our patents &amp;
+                  commercial 60% Talc benchmarks, three proven surfactant routes exist:
+                </p>
+                <ul className="space-y-1.5 text-slate-700 list-disc pl-4">
+                  <li>
+                    <strong>Valspar 60.5% Talc Paste (US 8,822,580 B2, p. 12 — Zero NaOH):</strong> Uses{" "}
+                    <strong>1.9% Rhodasurf BC-630</strong> (VOC-free non-ionic tridecyl alcohol ethoxylate) +{" "}
+                    <strong>1.9% Soy Lecithin</strong> (co-surfactant) + 4.0% PEG 300 + 31.7% Water/Biocide (~6.3% total
+                    surfactant on Talc). Simple, neutral pH, no NaOH step! *(Valspar specifically replaced VOC Lutensol
+                    XP-50 with Rhodasurf BC-630.)*
+                  </li>
+                  <li>
+                    <strong>Akzo Nobel Extender Base (US20150291821A1, Ex. 1):</strong> Uses{" "}
+                    <strong>1.08% Bermodol 2532 + 1.53% Bermodol 2543</strong> (non-ionic surfactants) +{" "}
+                    <strong>0.79% Dispersogen LFH</strong> (anionic wetting agent) + 10.2% PPG 725 + 3.41% PEG 400.
+                  </li>
+                  <li>
+                    <strong>ColourFal 900-000 EXT &amp; Heubach MS 531 (60% Talc Benchmarks):</strong> ColourFal uses{" "}
+                    <strong>3.6% DELTA-S 5225 (6% on Talc) + 0.54% 25% NaOH</strong> + 0.3% WBS + 5% PEG 400 + 4% PPG
+                    725; Heubach MS 531 uses 60% Talc + 18% non-volatile humectant/dispersant (78% total solids, 22%
+                    water, SG 1.68).
+                  </li>
+                  <li>
+                    <strong>Lorama (WO2012034208A1):</strong> Skips a separate Talc paste and uses{" "}
+                    <strong>Intermediate 23A (Urea + Glycerol + PEG-400 + Water)</strong> + VOC/APEO-free surfactant +
+                    15% NaOH (useful hint: pairing Glycerol + PEG 400 gives -15 °C freeze/thaw stability).
+                  </li>
+                </ul>
+                <div className="text-[11px] bg-white border border-indigo-200 rounded px-2.5 py-1.5 text-indigo-950">
+                  <strong>Avoid in Pidifine Extender Base:</strong> VOC Lutensol XP-50, NPE/APEO surfactants, Cationics,
+                  and Ammonia/Amines (Pidifine SDS Sec. X). See{" "}
+                  <Link href="/non-ionic-agents" className="underline font-semibold">
+                    Non-Ionic Wetters Guide
+                  </Link>{" "}
+                  &amp;{" "}
+                  <Link href="/two-base" className="underline font-semibold">
+                    Own Two-Base
+                  </Link>
+                  .
+                </div>
+              </div>
+
+              <div className="border border-sky-200 bg-sky-50/35 rounded-xl p-4 space-y-2">
+                <div className="font-bold text-sky-950 text-sm">
+                  5B. Can We Use Another Extender Instead of Talc 2 µm?
+                </div>
+                <p className="text-slate-700 leading-relaxed">
+                  Yes — Talc is just an inert mineral extender, so other fine extenders (<strong>≤ 5 µm</strong> per
+                  Glidden US 5,340,394) can be used, with clear trade-offs:
+                </p>
+                <ul className="space-y-1.5 text-slate-700 list-disc pl-4">
+                  <li>
+                    <strong>Talc 2 µm (FDTALP30009, SG 2.76 — Best Overall):</strong> Platy slip protects POS pump seals,
+                    low water demand, pH 9.35 slurry matches DELTA-S, proven 24+ h Sand Trail &amp; Blocking ≥ 4 in
+                    Valspar. *(Avoid coarse 2050 N D97 22 µm if 2 µm is available.)*
+                  </li>
+                  <li>
+                    <strong>Kaolin Clay (ASP 602 / ASP 170, SG ~2.60 — Proven Patent Alternative):</strong> Used at{" "}
+                    <strong>20.1%</strong> in Akzo Nobel Ex. 1 (with 6.73% Attagel 50) and <strong>15%</strong> in Delta
+                    Form. 7. Slightly higher viscosity/oil absorption than Talc — you can test replacing part or all of
+                    Talc using the <strong>Kaolin %</strong> box in 1A!
+                  </li>
+                  <li>
+                    <strong>Barium Sulfate / Blanc Fixe (SG ~4.4 — Caution):</strong> Chemically inert, but very high SG
+                    causes fast hard-caking in POS canisters unless WBS is raised to 0.6–0.8%.
+                  </li>
+                  <li>
+                    <strong>Calcium Carbonate / Chalk (CaCO₃, SG ~2.7 — Avoid for Exterior/Acidic):</strong> Cheap, but
+                    reacts if pH drifts below 7 (Pidifine is pH 6–8!) and hurts exterior weatherfastness/efflorescence.
+                  </li>
+                </ul>
+              </div>
+            </div>
+
             <div className="bg-slate-900 text-slate-100 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <div>
                 <strong className="text-teal-300">Quick Shop-Floor Rule:</strong>{" "}
