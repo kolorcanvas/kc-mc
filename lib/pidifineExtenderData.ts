@@ -65,6 +65,21 @@ export const EXTENDER_BASE_PRESETS: ExtenderBaseFormula[] = [
     defoamer: 0.6,
     biocide: 0.3,
   },
+  {
+    id: "colanyl-ms531-60",
+    name: "Colanyl MS 531 Benchmark (60% Talc · 78% Solids · 22% H₂O)",
+    description:
+      "Matches Sudarshan Colanyl® Extender MS 531 composition (60% Talc extender + 18% polyglycols/dispersant/WBS = 78% solids + 22% Water; target 1.0–2.0 Pa·s viscosity, pH ~9.0–9.5). Dose at 15–22% for organics/black!",
+    talc: 60.0,
+    kaolin: 0.0,
+    bentoneWbs: 0.8,
+    deltaS5225: 4.2,
+    naoh25: 0.63,
+    peg400: 8.5,
+    coHumectant: 3.07,
+    defoamer: 0.5,
+    biocide: 0.3,
+  },
 ];
 
 export interface PidifineExtenderBlend {

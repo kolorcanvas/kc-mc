@@ -462,6 +462,16 @@ export default function PidifineExtenderView() {
                         </tbody>
                       </table>
                     </div>
+                    <div className="px-3.5 py-2 bg-teal-50/70 border-t border-emerald-200 text-[10px] text-teal-950 flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        <strong>Target Master Base QC (Colanyl® MS 531 Benchmark):</strong> Viscosity{" "}
+                        <strong>1.0–2.0 Pa·s (1,000–2,000 cPs)</strong> · <strong>pH 8.5–9.5</strong> (Talc 9.35 +
+                        NaOH-neutralized DELTA-S) · Hegman &lt; 10 µm.
+                      </span>
+                      <span className="font-mono font-semibold text-slate-700">
+                        Non-Water: {(100 - extWaterPct).toFixed(1)}% · Water: {extWaterPct.toFixed(1)}%
+                      </span>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1488,6 +1498,169 @@ export default function PidifineExtenderView() {
                     reacts if pH drifts below 7 (Pidifine is pH 6–8!) and hurts exterior weatherfastness/efflorescence.
                   </li>
                 </ul>
+              </div>
+            </div>
+
+            {/* 6. Colanyl Extender MS 531 + Pidilite & Harmony Ingredients Evaluation */}
+            <div className="space-y-4">
+              {/* 6A. Colanyl Extender MS 531 (Sudarshan) */}
+              <div className="border border-teal-200 bg-teal-50/35 rounded-xl p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="font-bold text-teal-950 text-sm">
+                    6A. Commercial Benchmark: Colanyl® Extender MS 531 (Sudarshan)
+                  </div>
+                  <a
+                    href={encodeURI("/PDFs/colonyl extender/Colanyl Extender MS 531 - Sudarshan Chemical Industries Limited_.pdf")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold bg-teal-700 hover:bg-teal-600 text-white px-2.5 py-1 rounded"
+                  >
+                    Open Colanyl MS 531 PDF <ExternalLink className="w-3 h-3" />
+                  </a>
+                </div>
+                <p className="text-slate-700 leading-relaxed">
+                  Aqueous binder-free colorless inorganic extender preparation, <strong>APEO-free</strong>, compatible
+                  with <strong>low-VOC &amp; VOC-free</strong> decorative paints and suitable for{" "}
+                  <strong>manual and automatic POS dispensing equipment</strong> (miscible in all proportions with
+                  pigment preparations).
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 font-mono text-[11px]">
+                  <div className="bg-white border border-teal-200 rounded px-2.5 py-1.5">
+                    <span className="block font-sans text-[9px] text-slate-500">Pigment / Extender</span>
+                    <strong>60%</strong>
+                  </div>
+                  <div className="bg-white border border-teal-200 rounded px-2.5 py-1.5">
+                    <span className="block font-sans text-[9px] text-slate-500">Total Solids</span>
+                    <strong>78%</strong>
+                  </div>
+                  <div className="bg-white border border-teal-200 rounded px-2.5 py-1.5">
+                    <span className="block font-sans text-[9px] text-slate-500">Glycols + Disp.</span>
+                    <strong>~18% (Polyglycol)</strong>
+                  </div>
+                  <div className="bg-white border border-teal-200 rounded px-2.5 py-1.5">
+                    <span className="block font-sans text-[9px] text-slate-500">Water</span>
+                    <strong>22%</strong>
+                  </div>
+                  <div className="bg-white border border-teal-200 rounded px-2.5 py-1.5">
+                    <span className="block font-sans text-[9px] text-slate-500">Viscosity</span>
+                    <strong>1.0–2.0 Pa·s</strong>
+                  </div>
+                  <div className="bg-white border border-teal-200 rounded px-2.5 py-1.5">
+                    <span className="block font-sans text-[9px] text-slate-500">Density / pH</span>
+                    <strong>1.68 · pH ~9.5</strong>
+                  </div>
+                </div>
+                <div className="text-[11px] text-teal-950 bg-white border border-teal-200 rounded px-3 py-1.5">
+                  <strong>Target Benchmark Clue:</strong> Notice that Sudarshan&apos;s commercial 60% Extender holds{" "}
+                  <strong>pH ~9.5</strong> (matching our Talc 2 µm slurry pH 9.35 + NaOH-neutralized DELTA-S) and{" "}
+                  <strong>1.0–2.0 Pa·s (1,000–2,000 cPs)</strong> smooth dispenser-ready viscosity with{" "}
+                  <strong>Polyglycol</strong> (~18% non-volatile polyglycol + dispersant).
+                </div>
+              </div>
+
+              {/* 6B. Pidilite & Harmony Dispersing & Wetting Agents */}
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-slate-900">
+                    6B. Can We Use Pidilite &amp; Harmony Dispersing / Wetting Agents in Our Talc Extender Base?
+                  </span>
+                  <span className="text-[10px] font-semibold text-slate-600">
+                    Evaluated from your uploaded TDS PDFs
+                  </span>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-left">
+                        <th className="py-2 px-3">Product (Supplier)</th>
+                        <th className="py-2 px-2">Chemistry &amp; Specs</th>
+                        <th className="py-2 px-2">APEO / VOC</th>
+                        <th className="py-2 px-2">Role &amp; Dose in Talc Extender Base</th>
+                        <th className="py-2 px-3">Verdict &amp; TDS</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      <tr className="bg-emerald-50/40">
+                        <td className="py-2 px-3 font-bold text-emerald-950">Pidicryl 6300 J (Pidilite)</td>
+                        <td className="py-2 px-2 text-slate-700">
+                          Sodium salt of acrylic co-polymer in water · 45 ± 1% solids · pH 6.3–7.7 · 0.1–5.0 Ps
+                        </td>
+                        <td className="py-2 px-2 font-semibold text-emerald-800">
+                          APEO, Formaldehyde, Phthalate &amp; Ammonia-Free
+                        </td>
+                        <td className="py-2 px-2 text-slate-700">
+                          <strong>Primary inorganic dispersant</strong> for clay/Talc/TiO₂ (effective pH 5–12, &gt;80 °C).
+                          Use ~1.5–3.0% on Talc + pair with an APEO-free non-ionic wetter (e.g. Rhodasurf BC-630 or
+                          DELTA-S 5225).
+                        </td>
+                        <td className="py-2 px-3">
+                          <span className="inline-block bg-emerald-700 text-white text-[10px] font-bold px-2 py-0.5 rounded mb-1">
+                            YES — BEST DISPERSANT
+                          </span>
+                          <a
+                            href={encodeURI("/PDFs/pidilite,harmony ingredients/Pidicryl 6300 J - TDS (1).pdf")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block text-[11px] font-semibold text-teal-700 hover:underline"
+                          >
+                            Open TDS ↗
+                          </a>
+                        </td>
+                      </tr>
+                      <tr className="bg-emerald-50/25">
+                        <td className="py-2 px-3 font-bold text-slate-900">Additive WD 5235 (Harmony)</td>
+                        <td className="py-2 px-2 text-slate-700">
+                          Carboxylate &amp; sulfonate co-polymer (Anionic) · SG 1.22 · pH 7.0 ± 1.0 · Water
+                        </td>
+                        <td className="py-2 px-2 font-semibold text-emerald-800">APEO-FREE · Water-based</td>
+                        <td className="py-2 px-2 text-slate-700">
+                          <strong>Inorganic &amp; filler dispersant</strong> (pigment slurries). Dose{" "}
+                          <strong>0.5–2.0%</strong> on pigments + fillers; pair with an APEO-free non-ionic wetter for
+                          hydrophobic Talc.
+                        </td>
+                        <td className="py-2 px-3">
+                          <span className="inline-block bg-emerald-600 text-white text-[10px] font-bold px-2 py-0.5 rounded mb-1">
+                            YES — GOOD DISPERSANT
+                          </span>
+                          <a
+                            href={encodeURI("/PDFs/pidilite,harmony ingredients/TDS_-_ADDITIVE_WD_5235.PDF")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block text-[11px] font-semibold text-teal-700 hover:underline"
+                          >
+                            Open TDS ↗
+                          </a>
+                        </td>
+                      </tr>
+                      <tr className="bg-red-50/40">
+                        <td className="py-2 px-3 font-bold text-red-950">Pidinon VOAA (Pidilite)</td>
+                        <td className="py-2 px-2 text-slate-700">
+                          Alkyl aryl polyglycol ether (Non-ionic) · 98% active · HLB 13.1 · SG 1.04
+                        </td>
+                        <td className="py-2 px-2 font-bold text-red-800">
+                          NOT APEO-Free (Alkyl aryl ether = APEO class!)
+                        </td>
+                        <td className="py-2 px-2 text-slate-700">
+                          Strong emulsifier/dispersant, <strong>but alkyl aryl polyglycol ether is APEO/NPE class</strong>{" "}
+                          (violates Zero-APEO rulebook!). Use DELTA-S 5225 or Rhodasurf BC-630 instead.
+                        </td>
+                        <td className="py-2 px-3">
+                          <span className="inline-block bg-red-600 text-white text-[10px] font-bold px-2 py-0.5 rounded mb-1">
+                            AVOID — APEO RISK
+                          </span>
+                          <a
+                            href={encodeURI("/PDFs/pidilite,harmony ingredients/pidinon-voaa-pdf.pdf")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block text-[11px] font-semibold text-red-700 hover:underline"
+                          >
+                            Open TDS ↗
+                          </a>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
