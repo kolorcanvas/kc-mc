@@ -22,6 +22,7 @@ import {
   XCircle,
 } from "lucide-react";
 import AppNavbar from "./AppNavbar";
+import FinalBatchViscosityPanel from "./FinalBatchViscosityPanel";
 import { DifficultyCategory } from "@/lib/colorantsData";
 import {
   evaluatePidifineRecipe,
@@ -56,7 +57,8 @@ export default function PidifineExtenderView() {
   const [extenderBase, setExtenderBase] = useState<ExtenderBaseFormula>(() => ({
     ...EXTENDER_BASE_PRESETS[0],
   }));
-  const [extBatchKg, setExtBatchKg] = useState<number>(10);
+  const [extBatchInputVal, setExtBatchInputVal] = useState<number>(1000);
+  const [extBatchUnit, setExtBatchUnit] = useState<"g" | "kg">("g");
   const [showBaseEditor, setShowBaseEditor] = useState<boolean>(true);
   const [showBaseBatchTable, setShowBaseBatchTable] = useState<boolean>(true);
   const [useBasePreGel, setUseBasePreGel] = useState<boolean>(true);
@@ -94,9 +96,10 @@ export default function PidifineExtenderView() {
         assumedSolidsPct,
         talcGrade,
         coHumectantType,
-        paintSystem
+        paintSystem,
+        { preDispersedBase: blend.extenderBaseWt >= 10 }
       ),
-    [spec, expandedWeights, assumedPigPct, assumedSolidsPct, talcGrade, coHumectantType, paintSystem]
+    [spec, expandedWeights, assumedPigPct, assumedSolidsPct, talcGrade, coHumectantType, paintSystem, blend.extenderBaseWt]
   );
 
   const selectPaste = (p: PidifineSpec) => {
@@ -132,8 +135,33 @@ export default function PidifineExtenderView() {
     return batchSizeG >= 1000 ? g.toFixed(1) : g.toFixed(2);
   };
 
-  const extKg = (pct: number) => ((pct / 100) * extBatchKg).toFixed(3);
-  const extG = (pct: number) => ((pct / 100) * extBatchKg * 1000).toFixed(0);
+  const extBatchTotalG = Math.max(
+    1,
+    extBatchUnit === "kg" ? extBatchInputVal * 1000 : extBatchInputVal
+  );
+
+  const formatExtWt = (totalGrams: number) => {
+    if (Math.abs(totalGrams) >= 1000) {
+      return `${(totalGrams / 1000).toFixed(3)} kg`;
+    }
+    return `${Math.abs(totalGrams) >= 100 ? totalGrams.toFixed(1) : totalGrams.toFixed(2)} g`;
+  };
+
+  const extAuto = (pct: number) => formatExtWt((pct / 100) * extBatchTotalG);
+  const extG = (pct: number) => {
+    const val = (pct / 100) * extBatchTotalG;
+    return val >= 1000 ? `${val.toFixed(0)} g` : val >= 10 ? `${val.toFixed(1)} g` : `${val.toFixed(2)} g`;
+  };
+
+  const handleExtUnitChange = (newUnit: "g" | "kg") => {
+    if (newUnit === extBatchUnit) return;
+    if (newUnit === "kg") {
+      setExtBatchInputVal(Number((extBatchTotalG / 1000).toFixed(3)));
+    } else {
+      setExtBatchInputVal(Number(extBatchTotalG.toFixed(1)));
+    }
+    setExtBatchUnit(newUnit);
+  };
 
   const basePreGelPct =
     useBasePreGel && preGelConcPct > 0
@@ -249,7 +277,7 @@ export default function PidifineExtenderView() {
                       </>
                     ) : (
                       <>
-                        Show Batch Weights ({extBatchKg} kg) <ChevronDown className="w-3.5 h-3.5" />
+                        Show Batch Weights ({formatExtWt(extBatchTotalG)}) <ChevronDown className="w-3.5 h-3.5" />
                       </>
                     )}
                   </button>
@@ -323,6 +351,45 @@ export default function PidifineExtenderView() {
                       </div>
                     </div>
                   </div>
+                  {/* Measured ViscoQC 300 Summary Inside 1A */}
+                  <div className="mx-3 mb-3 rounded-lg border border-teal-200 bg-white p-2.5 space-y-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-1">
+                      <span className="font-bold text-teal-950">
+                        Lab ViscoQC 300 Measured (40% Talc + 1.6% WBS · RH4 @ 30 °C)
+                      </span>
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200">
+                        {extenderBase.talc === 40 && extenderBase.bentoneWbs === 1.6 && extenderBase.kaolin === 0
+                          ? "Exact Tested 40% Formula"
+                          : "40% Talc Benchmark Reference"}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 font-mono text-[10px]">
+                      <div className="bg-emerald-50/70 border border-emerald-200 rounded px-2.5 py-1.5">
+                        <div className="font-sans font-bold text-emerald-950 mb-0.5">
+                          Talc 2 µm (83 MCB 7.0) · 4.25:1
+                        </div>
+                        <div className="text-emerald-900">
+                          10 rpm: <strong>4,560</strong> · 50 rpm: <strong>1,544</strong> · 100 rpm:{" "}
+                          <strong>1,074 mPa·s</strong>
+                        </div>
+                        <div className="font-sans text-[10px] text-emerald-800 mt-0.5">
+                          Inside Colanyl 1,000–2,000 mPa·s (best!)
+                        </div>
+                      </div>
+                      <div className="bg-slate-50 border border-slate-200 rounded px-2.5 py-1.5">
+                        <div className="font-sans font-bold text-slate-900 mb-0.5">
+                          Talc 5 µm / 2050 N (84 MCB 7.1) · 4.08:1
+                        </div>
+                        <div className="text-slate-800">
+                          10 rpm: <strong>3,640</strong> · 50 rpm: <strong>1,284</strong> · 100 rpm:{" "}
+                          <strong>891.6 mPa·s</strong>
+                        </div>
+                        <div className="font-sans text-[10px] text-slate-600 mt-0.5">
+                          ~20% thinner flow; dips below 1,000 @ 80–100 rpm
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                   <div className="px-3.5 py-2 border-t border-slate-200 bg-white text-[11px] text-slate-700">
                     <strong>Milling Order:</strong>{" "}
                     {useBasePreGel
@@ -336,23 +403,33 @@ export default function PidifineExtenderView() {
                   <div className="lg:col-span-6 border border-emerald-200 rounded-xl overflow-hidden bg-white">
                     <div className="px-3.5 py-2 bg-emerald-900 text-white flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-bold">
-                        1B. Batch Weight for Making Master Extender ({extBatchKg} kg)
+                        1B. Batch Weight for Making Master Extender ({formatExtWt(extBatchTotalG)})
                       </span>
-                      <div className="flex flex-wrap items-center gap-1">
-                        {[1, 10, 25, 100].map((kg) => (
-                          <button
-                            key={kg}
-                            type="button"
-                            onClick={() => setExtBatchKg(kg)}
-                            className={`px-2 py-0.5 rounded font-mono text-[11px] border cursor-pointer ${
-                              extBatchKg === kg
-                                ? "bg-teal-500 text-white border-teal-400"
-                                : "bg-emerald-950 text-emerald-200 border-emerald-700"
-                            }`}
-                          >
-                            {kg} kg
-                          </button>
-                        ))}
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="text-emerald-200 font-semibold">Batch:</span>
+                        <input
+                          type="number"
+                          min={1}
+                          step={extBatchUnit === "kg" ? 0.5 : 50}
+                          value={extBatchInputVal}
+                          onChange={(e) =>
+                            setExtBatchInputVal(Math.max(0.01, Number(e.target.value) || 0))
+                          }
+                          className="w-20 text-right font-mono font-bold text-slate-900 bg-white border border-emerald-400 rounded px-2 py-0.5"
+                        />
+                        <select
+                          value={extBatchUnit}
+                          onChange={(e) => handleExtUnitChange(e.target.value as "g" | "kg")}
+                          className="bg-emerald-950 text-white border border-emerald-600 rounded px-1.5 py-0.5 font-semibold cursor-pointer"
+                        >
+                          <option value="g">g</option>
+                          <option value="kg">kg</option>
+                        </select>
+                        {extBatchUnit === "g" && extBatchTotalG >= 1000 && (
+                          <span className="bg-teal-600 text-white font-mono font-bold px-2 py-0.5 rounded">
+                            = {(extBatchTotalG / 1000).toFixed(3)} kg
+                          </span>
+                        )}
                       </div>
                     </div>
 
@@ -398,8 +475,8 @@ export default function PidifineExtenderView() {
                       </div>
                       {useBasePreGel && (
                         <span className="font-mono text-[10px] text-emerald-950 font-semibold">
-                          Pre-Gel Prep: {extKg(extenderBase.bentoneWbs)} kg WBS +{" "}
-                          {extKg(basePreGelWaterPct)} kg H₂O = {extKg(basePreGelPct)} kg
+                          Pre-Gel Prep: {extAuto(extenderBase.bentoneWbs)} WBS +{" "}
+                          {extAuto(basePreGelWaterPct)} H₂O = {extAuto(basePreGelPct)}
                         </span>
                       )}
                     </div>
@@ -411,8 +488,8 @@ export default function PidifineExtenderView() {
                           <tr className="bg-slate-100 text-slate-600 border-b border-slate-200 text-left">
                             <th className="py-1.5 px-3">Ingredient</th>
                             <th className="py-1.5 px-2 text-right">wt %</th>
-                            <th className="py-1.5 px-2 text-right">Batch (kg)</th>
-                            <th className="py-1.5 px-3 text-right">Batch (g)</th>
+                            <th className="py-1.5 px-2 text-right">Auto (g → kg)</th>
+                            <th className="py-1.5 px-3 text-right">Grams (g)</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100 font-mono">
@@ -449,15 +526,15 @@ export default function PidifineExtenderView() {
                             <tr key={label} className={rowCls}>
                               <td className="py-1 px-3 font-sans text-slate-800">{label}</td>
                               <td className="py-1 px-2 text-right">{pct.toFixed(2)}%</td>
-                              <td className="py-1 px-2 text-right font-semibold">{extKg(pct)} kg</td>
-                              <td className="py-1 px-3 text-right text-slate-600">{extG(pct)} g</td>
+                              <td className="py-1 px-2 text-right font-semibold">{extAuto(pct)}</td>
+                              <td className="py-1 px-3 text-right text-slate-600">{extG(pct)}</td>
                             </tr>
                           ))}
                           <tr className="bg-slate-900 text-white font-bold">
                             <td className="py-1.5 px-3 font-sans">Total Master Base</td>
                             <td className="py-1.5 px-2 text-right">100.00%</td>
-                            <td className="py-1.5 px-2 text-right">{extBatchKg.toFixed(3)} kg</td>
-                            <td className="py-1.5 px-3 text-right">{(extBatchKg * 1000).toFixed(0)} g</td>
+                            <td className="py-1.5 px-2 text-right">{formatExtWt(extBatchTotalG)}</td>
+                            <td className="py-1.5 px-3 text-right">{extBatchTotalG.toFixed(extBatchTotalG >= 1000 ? 0 : 1)} g</td>
                           </tr>
                         </tbody>
                       </table>
@@ -1228,7 +1305,7 @@ export default function PidifineExtenderView() {
             </div>
             <ol className="space-y-2 text-slate-700">
               {[
-                `Stage A (Once in bulk): Make ${extBatchKg} kg of Master Extender Base (DM Water + PEG/PPG + Defoamer → hydrate Bentone WBS 5 min → neutralize DELTA-S 5225 + 25% NaOH until clear red-transparent pH 8.0–8.5 → disperse Talc 2 µm @ 1000 rpm, Hegman < 10 µm → Biocide).`,
+                `Stage A (Once in bulk): Make ${formatExtWt(extBatchTotalG)} of Master Extender Base (DM Water + PEG/PPG + Defoamer → hydrate Bentone WBS 5 min → neutralize DELTA-S 5225 + 25% NaOH until clear red-transparent pH 8.0–8.5 → disperse Talc 2 µm @ 1000 rpm, Hegman < 10 µm → Biocide).`,
                 `Stage B Step 1 (3 min): Pre-mix ${grams(evalResult.freeWaterAddedPct)} g Free DM Water + ${grams(blend.extraPeg400)} g extra PEG 400 + ${grams(blend.extraCoHumectant)} g extra ${coHumectantType}${blend.extraDefoamer > 0 ? ` + ${grams(blend.extraDefoamer)} g extra Defoamer` : ""}.`,
                 `Stage B Step 2 (5 min): Stir in ${grams(blend.extenderBaseWt)} g Master Extender Base${blend.extraWbs > 0 ? ` (or ${grams(blend.extraWbs)} g Bentone WBS + ${grams(blend.extraDeltaS)} g DS + ${grams(blend.extraNaoh)} g NaOH)` : ""} until smooth and uniform.`,
                 `Stage B Step 3 (15 min @ 500–800 rpm): Gently stir in ${grams(blend.pasteWt)} g Pidifine ${spec.pidifineCode}${blend.extraBiocide > 0 ? ` + ${grams(blend.extraBiocide)} g extra Biocide` : ""} (zero bead milling; avoid Ammonia/Amines!).`,
@@ -1245,269 +1322,266 @@ export default function PidifineExtenderView() {
           </section>
         </div>
 
-        {/* BOTTOM FULL GUIDE: Why 30% / 40% / 60% Talc Bases Were Made, What's Concentrated & Organics vs. Oxides */}
+        {/* BOTTOM FULL STORY GUIDE (Steps 1 to 6): First-Time Formulator Walkthrough — Zero Data Lost */}
         <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
-          <div className="px-5 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-bold">
-              <Beaker className="w-4 h-4 text-teal-300" />
-              Formulator&apos;s Guide — Why 30% / 40% / 60% Talc Bases Exist, What&apos;s Concentrated &amp; Organics vs. Oxides
+          <div className="px-5 py-4 bg-gradient-to-r from-slate-900 via-teal-950 to-slate-900 text-white space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm sm:text-base font-bold">
+                <Beaker className="w-5 h-5 text-teal-300" />
+                Beginner&apos;s Step-by-Step Story Guide — From Raw Pidifine Paste to Finished POS Colorant
+              </div>
+              <span className="text-[11px] bg-teal-900/80 border border-teal-700 text-teal-200 px-2.5 py-0.5 rounded-full font-mono">
+                6 Sequential Parts · Read Top to Bottom
+              </span>
             </div>
-            <span className="text-[11px] text-slate-300">
-              Shop-floor reference for choosing &amp; dosing your single Extender Base
-            </span>
+            <p className="text-xs text-slate-300 leading-relaxed max-w-4xl">
+              New to making waterborne POS colorants with Pidifine pastes? Follow these <strong>6 short chapters</strong>{" "}
+              in order — from <strong>why one Master Talc drum exists</strong>, to <strong>raw material swaps</strong>, to{" "}
+              <strong>testing your 40% drum on ViscoQC 300 &amp; Hegman</strong>, all the way to{" "}
+              <strong>verifying your finished blended batch against Asian Paints &amp; Delta</strong>.
+            </p>
+
+            {/* Interactive Chapter Story Map */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 pt-1 text-[11px]">
+              {[
+                { href: "#story-step-1", step: "Step 1", label: "Why One Drum & What's Inside" },
+                { href: "#story-step-2", step: "Step 2", label: "Pick 30/40/60% & Oxides" },
+                { href: "#story-step-3", step: "Step 3", label: "Surfactants, Talc & MS 531" },
+                { href: "#story-step-4", step: "Step 4", label: "40% Drum Viscosity (ViscoQC)" },
+                { href: "#story-step-5", step: "Step 5", label: "40% Drum Grind (Hegman/COA)" },
+                { href: "#story-step-6", step: "Step 6", label: "Final Blend: KU, AP & Delta" },
+              ].map((ch) => (
+                <a
+                  key={ch.href}
+                  href={ch.href}
+                  className="bg-slate-900/70 hover:bg-teal-900/80 border border-slate-700 hover:border-teal-400 rounded-lg px-2.5 py-2 transition block"
+                >
+                  <span className="block font-mono text-[10px] font-bold text-teal-300 uppercase">{ch.step}</span>
+                  <span className="block font-semibold text-white leading-snug mt-0.5">{ch.label}</span>
+                </a>
+              ))}
+            </div>
           </div>
 
-          <div className="p-4 sm:p-5 space-y-5 text-xs">
-            {/* 1. Why Make a Master Extender Base + What Is Concentrated Inside */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-5 bg-teal-50/60 border border-teal-200 rounded-xl p-4 space-y-2">
-                <div className="font-bold text-teal-950 text-sm">
-                  1. Why Make a Master Extender Base at All?
+          <div className="p-4 sm:p-5 space-y-6 text-xs">
+            {/* ==================== CHAPTER 1 ==================== */}
+            <div id="story-step-1" className="scroll-mt-20 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-teal-50 border border-teal-200 rounded-lg px-3.5 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-teal-700 text-white font-mono font-bold text-[10px]">
+                    CHAPTER 1 OF 6
+                  </span>
+                  <span className="font-bold text-teal-950 text-sm">
+                    The Starting Problem — Why We Make One Master Extender Drum First
+                  </span>
                 </div>
-                <p className="text-slate-700 leading-relaxed">
-                  Raw <strong>Pidifine</strong> pastes already have <strong>pigment + surfactant + water</strong>{" "}
-                  pre-milled, so you never need to bead-mill the pigment again. However, pouring raw Pidifine straight
-                  into a POS dispenser fails because:
-                </p>
-                <ul className="space-y-1.5 text-slate-700 list-disc pl-4">
-                  <li>
-                    <strong>Low-solid organics (10–20% pigment) are too watery</strong> → they drip/leak from open
-                    nozzles and plug tips overnight.
-                  </li>
-                  <li>
-                    <strong>Pidifine sits at pH 6–8 &amp; wide factory viscosity (1–50 poise)</strong> → without
-                    rheology control, thin lots settle or drip.
-                  </li>
-                  <li>
-                    <strong>Time saver:</strong> Disperse <strong>Talc 2 µm + Bentone WBS + DELTA-S 5225 + 25% NaOH</strong>{" "}
-                    once in one bulk drum (15 min @ 1000 rpm, Hegman &lt; 10 µm), then gently stir into any Pidifine
-                    paste in 15 minutes!
-                  </li>
-                </ul>
+                <span className="text-[11px] text-teal-800">
+                  Start here: understand what raw Pidifine paste already has and what is missing
+                </span>
               </div>
 
-              <div className="lg:col-span-7 border border-slate-200 rounded-xl overflow-hidden">
-                <div className="px-3.5 py-2 bg-slate-100 font-bold text-slate-900 border-b border-slate-200">
-                  2. What Is Concentrated Inside the Extender Base (and Why)
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-5 bg-teal-50/60 border border-teal-200 rounded-xl p-4 space-y-2">
+                  <div className="font-bold text-teal-950 text-sm">
+                    1A. Why Make a Master Extender Base at All?
+                  </div>
+                  <p className="text-slate-700 leading-relaxed">
+                    Raw <strong>Pidifine</strong> pastes already have <strong>pigment + surfactant + water</strong>{" "}
+                    pre-milled, so you never need to bead-mill the pigment again. However, pouring raw Pidifine straight
+                    into a POS dispenser fails because:
+                  </p>
+                  <ul className="space-y-1.5 text-slate-700 list-disc pl-4">
+                    <li>
+                      <strong>Low-solid organics (10–20% pigment) are too watery</strong> → they drip/leak from open
+                      nozzles and plug tips overnight.
+                    </li>
+                    <li>
+                      <strong>Pidifine sits at pH 6–8 &amp; wide factory viscosity (1–50 poise)</strong> → without
+                      rheology control, thin lots settle or drip.
+                    </li>
+                    <li>
+                      <strong>Time saver:</strong> Disperse <strong>Talc 2 µm + Bentone WBS + DELTA-S 5225 + 25% NaOH</strong>{" "}
+                      once in one bulk drum (15 min @ 1000 rpm, Hegman &lt; 10 µm), then gently stir into any Pidifine
+                      paste in 15 minutes!
+                    </li>
+                  </ul>
                 </div>
-                <div className="divide-y divide-slate-100">
-                  {[
-                    [
-                      "Talc 2 µm (30% / 40% / 60%)",
-                      "Neutral particulate body so organic colorants hit 20–35% total solids (Akzo 0.8–2.75:1 Solids:Liquids) without drying the tip or hurting tint strength.",
-                    ],
-                    [
-                      "Bentone WBS (1.2% / 1.6% / 1.8%)",
-                      "Anti-settling smectite clay — builds shear-thinning flow (60–90 KU) so colorants never drip when idle or cake in canisters, yet pump easily.",
-                    ],
-                    [
-                      "DELTA-S 5225 + 25% NaOH (10% on Talc+WBS; 1.5:10 NaOH)",
-                      "Pre-wets Talc & WBS at pH 8.0–8.5 (clear red-transparent). If Talc/WBS isn't pre-wetted, it steals surfactant from Pidifine and flocculates the pigment!",
-                    ],
-                    [
-                      "PEG 400 + PPG 725",
-                      "Open-nozzle humectant + anti-stalactite — keeps the Extender Base drum from skinning and supplies part of the colorant's anti-drying protection.",
-                    ],
-                    [
-                      "Defoamer + Biocide",
-                      "Prevents air trapping during 1000 rpm Talc dispersion and protects the stock drum from bacterial spoilage.",
-                    ],
-                    [
-                      "DM Water (25.9–43.2%)",
-                      "Hydrates Bentone WBS and sets drum pourability / pump viscosity.",
-                    ],
-                  ].map(([item, why]) => (
-                    <div key={item} className="px-3.5 py-2 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-3">
-                      <div className="sm:col-span-4 font-semibold text-slate-900">{item}</div>
-                      <div className="sm:col-span-8 text-slate-600">{why}</div>
-                    </div>
-                  ))}
+
+                <div className="lg:col-span-7 border border-slate-200 rounded-xl overflow-hidden">
+                  <div className="px-3.5 py-2 bg-slate-100 font-bold text-slate-900 border-b border-slate-200">
+                    1B. What Is Concentrated Inside the Extender Base (and Why Each Ingredient Is There)
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {[
+                      [
+                        "Talc 2 µm (30% / 40% / 60%)",
+                        "Neutral particulate body so organic colorants hit 20–35% total solids (Akzo 0.8–2.75:1 Solids:Liquids) without drying the tip or hurting tint strength.",
+                      ],
+                      [
+                        "Bentone WBS (1.2% / 1.6% / 1.8%)",
+                        "Anti-settling smectite clay — builds shear-thinning flow (60–90 KU) so colorants never drip when idle or cake in canisters, yet pump easily.",
+                      ],
+                      [
+                        "DELTA-S 5225 + 25% NaOH (10% on Talc+WBS; 1.5:10 NaOH)",
+                        "Pre-wets Talc & WBS at pH 8.0–8.5 (clear red-transparent). If Talc/WBS isn't pre-wetted, it steals surfactant from Pidifine and flocculates the pigment!",
+                      ],
+                      [
+                        "PEG 400 + PPG 725",
+                        "Open-nozzle humectant + anti-stalactite — keeps the Extender Base drum from skinning and supplies part of the colorant's anti-drying protection.",
+                      ],
+                      [
+                        "Defoamer + Biocide",
+                        "Prevents air trapping during 1000 rpm Talc dispersion and protects the stock drum from bacterial spoilage.",
+                      ],
+                      [
+                        "DM Water (25.9–43.2%)",
+                        "Hydrates Bentone WBS and sets drum pourability / pump viscosity.",
+                      ],
+                    ].map(([item, why]) => (
+                      <div key={item} className="px-3.5 py-2 grid grid-cols-1 sm:grid-cols-12 gap-1 sm:gap-3">
+                        <div className="sm:col-span-4 font-semibold text-slate-900">{item}</div>
+                        <div className="sm:col-span-8 text-slate-600">{why}</div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* 3. Why 30% vs 40% vs 60% Talc Table */}
-            <div className="border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-4 py-2.5 bg-slate-100 font-bold text-slate-900 border-b border-slate-200">
-                3. Why 30% Talc vs. 40% Talc vs. 60% Talc? (Pick the Right Strength for Your Shop)
+            {/* ==================== CHAPTER 2 ==================== */}
+            <div id="story-step-2" className="scroll-mt-20 space-y-3 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-indigo-50 border border-indigo-200 rounded-lg px-3.5 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-indigo-700 text-white font-mono font-bold text-[10px]">
+                    CHAPTER 2 OF 6
+                  </span>
+                  <span className="font-bold text-indigo-950 text-sm">
+                    Picking Your Drum Strength (30% vs. 40% vs. 60% Talc) &amp; Which Pigments Use It
+                  </span>
+                </div>
+                <span className="text-[11px] text-indigo-800">
+                  Next in the story: choose 40% Universal for all 10 organics/black, and skip Talc on heavy Iron Oxides
+                </span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[780px] text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-left">
-                      <th className="py-2 px-3">Extender Base Preset</th>
-                      <th className="py-2 px-3">Solids &amp; Water</th>
-                      <th className="py-2 px-3">Dose for 10–12% Talc</th>
-                      <th className="py-2 px-3">Why It Exists / Best Use</th>
-                      <th className="py-2 px-3">Limitation</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    <tr className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 font-bold text-slate-900">Easy-Pour 30% Talc Base</td>
-                      <td className="py-2.5 px-3 font-mono text-[11px]">31.2% solids · 43.2% H₂O</td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-indigo-800">33–40%</td>
-                      <td className="py-2.5 px-3 text-slate-700">
-                        <strong>Easiest to manufacture, pour &amp; pump!</strong> Low drum viscosity, fast WBS
-                        hydration, minimal heat, zero caking. Ideal for low/medium-dose organics (P 765 29%, P 731 22%,
-                        P 768 27%, P 748 36%, P 751 38%, P 705 42%).
-                      </td>
-                      <td className="py-2.5 px-3 text-amber-900">
-                        <strong>Too dilute for high-paste grades:</strong> P 709 (66%) &amp; P 791 (72%) only leave
-                        28–34% room — 33–40% base won&apos;t fit!
-                      </td>
-                    </tr>
-                    <tr className="bg-teal-50/50">
-                      <td className="py-2.5 px-3 font-bold text-teal-950">
-                        Universal 40% Talc Base
-                        <span className="block text-[10px] font-semibold text-teal-700">(Recommended)</span>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px]">41.6% solids · 30.4% H₂O</td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-teal-800">20–32.5%</td>
-                      <td className="py-2.5 px-3 text-slate-700">
-                        <strong>One single drum fits ALL 10 Organic &amp; Black grades</strong> (even P 709 @ 25% base
-                        and P 791 @ 20% base!), while still pouring smoothly in the lab/plant.
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600">
-                        Needs 4–7% extra PEG 400 + PPG 725 trim at let-down (intentionally kept out of base so P 709 /
-                        P 791 stay ≤ 28% plasticizers).
-                      </td>
-                    </tr>
-                    <tr className="hover:bg-slate-50">
-                      <td className="py-2.5 px-3 font-bold text-slate-900">ColourFal-Style 60% Talc Conc.</td>
-                      <td className="py-2.5 px-3 font-mono text-[11px]">61.8% solids · 25.9% H₂O</td>
-                      <td className="py-2.5 px-3 font-mono font-bold text-indigo-800">13–22%</td>
-                      <td className="py-2.5 px-3 text-slate-700">
-                        <strong>Maximum water/humectant room</strong> for very dilute pastes (matches ColourFal 900-000
-                        EXT &amp; Valspar 60.5% Talc paste). Only 17–20% delivers 10–12% Talc.
-                      </td>
-                      <td className="py-2.5 px-3 text-amber-900">
-                        <strong>Thick paste</strong> — needs strong high-speed disperser (HSD), and almost all PEG 400 +
-                        PPG 725 must be added separately.
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-2.5 bg-slate-100 font-bold text-slate-900 border-b border-slate-200">
+                  2A. Why 30% Talc vs. 40% Talc vs. 60% Talc? (Pick the Right Strength for Your Shop)
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[780px] text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-left">
+                        <th className="py-2 px-3">Extender Base Preset</th>
+                        <th className="py-2 px-3">Solids &amp; Water</th>
+                        <th className="py-2 px-3">Dose for 10–12% Talc</th>
+                        <th className="py-2 px-3">Why It Exists / Best Use</th>
+                        <th className="py-2 px-3">Limitation</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      <tr className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-bold text-slate-900">Easy-Pour 30% Talc Base</td>
+                        <td className="py-2.5 px-3 font-mono text-[11px]">31.2% solids · 43.2% H₂O</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-indigo-800">33–40%</td>
+                        <td className="py-2.5 px-3 text-slate-700">
+                          <strong>Easiest to manufacture, pour &amp; pump!</strong> Low drum viscosity, fast WBS
+                          hydration, minimal heat, zero caking. Ideal for low/medium-dose organics (P 765 29%, P 731
+                          22%, P 768 27%, P 748 36%, P 751 38%, P 705 42%).
+                        </td>
+                        <td className="py-2.5 px-3 text-amber-900">
+                          <strong>Too dilute for high-paste grades:</strong> P 709 (66%) &amp; P 791 (72%) only leave
+                          28–34% room — 33–40% base won&apos;t fit!
+                        </td>
+                      </tr>
+                      <tr className="bg-teal-50/50">
+                        <td className="py-2.5 px-3 font-bold text-teal-950">
+                          Universal 40% Talc Base
+                          <span className="block text-[10px] font-semibold text-teal-700">(Recommended Hero Drum)</span>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px]">41.6% solids · 30.4% H₂O</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-teal-800">20–32.5%</td>
+                        <td className="py-2.5 px-3 text-slate-700">
+                          <strong>One single drum fits ALL 10 Organic &amp; Black grades</strong> (even P 709 @ 25% base
+                          and P 791 @ 20% base!), while still pouring smoothly in the lab/plant.
+                        </td>
+                        <td className="py-2.5 px-3 text-slate-600">
+                          Needs 4–7% extra PEG 400 + PPG 725 trim at let-down (intentionally kept out of base so P 709 /
+                          P 791 stay ≤ 28% plasticizers).
+                        </td>
+                      </tr>
+                      <tr className="hover:bg-slate-50">
+                        <td className="py-2.5 px-3 font-bold text-slate-900">ColourFal-Style 60% Talc Conc.</td>
+                        <td className="py-2.5 px-3 font-mono text-[11px]">61.8% solids · 25.9% H₂O</td>
+                        <td className="py-2.5 px-3 font-mono font-bold text-indigo-800">13–22%</td>
+                        <td className="py-2.5 px-3 text-slate-700">
+                          <strong>Maximum water/humectant room</strong> for very dilute pastes (matches ColourFal 900-000
+                          EXT &amp; Valspar 60.5% Talc paste). Only 17–20% delivers 10–12% Talc.
+                        </td>
+                        <td className="py-2.5 px-3 text-amber-900">
+                          <strong>Thick paste</strong> — needs strong high-speed disperser (HSD), and almost all PEG 400
+                          + PPG 725 must be added separately.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="border border-emerald-200 bg-emerald-50/40 rounded-xl p-4 space-y-1.5">
+                  <div className="font-bold text-emerald-950 text-sm">
+                    2B. Organics &amp; Black (10 Grades) — ALWAYS Use Talc Extender Base
+                  </div>
+                  <p className="text-slate-700 leading-relaxed">
+                    <strong>P 709 (PY74), P 755 (PY154), P 783 (PY83), P 705 (PR254), P 748 (PR112), P 751 (PR8), P 765 (PB15:3), P 731 (PG7), P 768 (PBk7), P 791 (PV23):</strong>{" "}
+                    Organic pigments sit at only <strong>9–19%</strong> active pigment in POS colorants. Without{" "}
+                    <strong>8–13% Talc + 0.3–0.5% Bentone WBS</strong>, particulate solids drop below 20% → watery
+                    leaking, nozzle crusting, and soft/tacky paint films. Use <strong>20–32.5%</strong> of the 40% base
+                    (or 33–40% of the 30% base).
+                  </p>
+                </div>
+
+                <div className="border border-amber-200 bg-amber-50/50 rounded-xl p-4 space-y-1.5">
+                  <div className="font-bold text-amber-950 text-sm">
+                    2C. Inorganic Iron Oxides (P 721 &amp; P 701) — Skip Talc (0% Base)!
+                  </div>
+                  <p className="text-slate-700 leading-relaxed">
+                    <strong>P 721 (PR101 Red Oxide) &amp; P 701 (PY42 Yellow Oxide):</strong> Already sit at{" "}
+                    <strong>48–56% heavy mineral solids</strong>! Adding 10% Talc pushes solids above 58–62%, drying out
+                    POS tips and overloading pumps (&gt; 120 KU). That&apos;s why Valspar cuts Talc to <strong>0%</strong>{" "}
+                    on oxides — use <strong>0% Talc Base + 0.6% Bentone WBS pre-gel + PEG 400/PPG 725</strong> (or cap
+                    the Universal Base at ≤ 5%). For 1–5% low-tint pastes, see{" "}
+                    <Link href="/pidifine-1pct" className="underline font-semibold text-amber-950">
+                      Pidifine 1% Pigment Paste
+                    </Link>
+                    .
+                  </p>
+                </div>
               </div>
             </div>
 
-            {/* 4. Organics & Black vs. Inorganics + Quick Decision Rule */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="border border-emerald-200 bg-emerald-50/40 rounded-xl p-4 space-y-1.5">
-                <div className="font-bold text-emerald-950 text-sm">
-                  4A. Organics &amp; Black (10 Grades) — ALWAYS Use Talc Extender Base
+            {/* ==================== CHAPTER 3 ==================== */}
+            <div id="story-step-3" className="scroll-mt-20 space-y-4 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-sky-50 border border-sky-200 rounded-lg px-3.5 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-sky-700 text-white font-mono font-bold text-[10px]">
+                    CHAPTER 3 OF 6
+                  </span>
+                  <span className="font-bold text-sky-950 text-sm">
+                    Checking Commercial Benchmarks &amp; Raw-Material Options Before Milling
+                  </span>
                 </div>
-                <p className="text-slate-700 leading-relaxed">
-                  <strong>P 709 (PY74), P 755 (PY154), P 783 (PY83), P 705 (PR254), P 748 (PR112), P 751 (PR8), P 765 (PB15:3), P 731 (PG7), P 768 (PBk7), P 791 (PV23):</strong>{" "}
-                  Organic pigments sit at only <strong>9–19%</strong> active pigment in POS colorants. Without{" "}
-                  <strong>8–13% Talc + 0.3–0.5% Bentone WBS</strong>, particulate solids drop below 20% → watery
-                  leaking, nozzle crusting, and soft/tacky paint films. Use <strong>20–32.5%</strong> of the 40% base
-                  (or 33–40% of the 30% base).
-                </p>
+                <span className="text-[11px] text-sky-800">
+                  See Sudarshan&apos;s Colanyl® MS 531 factory spec, alternative surfactants, Kaolin/BaSO₄, and Pidilite/Harmony TDS
+                </span>
               </div>
 
-              <div className="border border-amber-200 bg-amber-50/50 rounded-xl p-4 space-y-1.5">
-                <div className="font-bold text-amber-950 text-sm">
-                  4B. Inorganic Iron Oxides (P 721 &amp; P 701) — Skip Talc (0% Base)!
-                </div>
-                <p className="text-slate-700 leading-relaxed">
-                  <strong>P 721 (PR101 Red Oxide) &amp; P 701 (PY42 Yellow Oxide):</strong> Already sit at{" "}
-                  <strong>48–56% heavy mineral solids</strong>! Adding 10% Talc pushes solids above 58–62%, drying out
-                  POS tips and overloading pumps (&gt; 120 KU). That&apos;s why Valspar cuts Talc to <strong>0%</strong>{" "}
-                  on oxides — use <strong>0% Talc Base + 0.6% Bentone WBS pre-gel + PEG 400/PPG 725</strong> (or cap
-                  the Universal Base at ≤ 5%).
-                </p>
-              </div>
-            </div>
-
-            {/* 5. Other Patent Surfactants & Alternative Extenders */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="border border-indigo-200 bg-indigo-50/35 rounded-xl p-4 space-y-2">
-                <div className="font-bold text-indigo-950 text-sm">
-                  5A. Do We Have to Use Only DELTA-S 5225? (Patent &amp; Commercial Surfactants)
-                </div>
-                <p className="text-slate-700 leading-relaxed">
-                  <strong>No — you can use simpler non-ionic or patent wetting packages!</strong> Across our patents &amp;
-                  commercial 60% Talc benchmarks, three proven surfactant routes exist:
-                </p>
-                <ul className="space-y-1.5 text-slate-700 list-disc pl-4">
-                  <li>
-                    <strong>Valspar 60.5% Talc Paste (US 8,822,580 B2, p. 12 — Zero NaOH):</strong> Uses{" "}
-                    <strong>1.9% Rhodasurf BC-630</strong> (VOC-free non-ionic tridecyl alcohol ethoxylate) +{" "}
-                    <strong>1.9% Soy Lecithin</strong> (co-surfactant) + 4.0% PEG 300 + 31.7% Water/Biocide (~6.3% total
-                    surfactant on Talc). Simple, neutral pH, no NaOH step! *(Valspar specifically replaced VOC Lutensol
-                    XP-50 with Rhodasurf BC-630.)*
-                  </li>
-                  <li>
-                    <strong>Akzo Nobel Extender Base (US20150291821A1, Ex. 1):</strong> Uses{" "}
-                    <strong>1.08% Bermodol 2532 + 1.53% Bermodol 2543</strong> (non-ionic surfactants) +{" "}
-                    <strong>0.79% Dispersogen LFH</strong> (anionic wetting agent) + 10.2% PPG 725 + 3.41% PEG 400.
-                  </li>
-                  <li>
-                    <strong>ColourFal 900-000 EXT &amp; Heubach MS 531 (60% Talc Benchmarks):</strong> ColourFal uses{" "}
-                    <strong>3.6% DELTA-S 5225 (6% on Talc) + 0.54% 25% NaOH</strong> + 0.3% WBS + 5% PEG 400 + 4% PPG
-                    725; Heubach MS 531 uses 60% Talc + 18% non-volatile humectant/dispersant (78% total solids, 22%
-                    water, SG 1.68).
-                  </li>
-                  <li>
-                    <strong>Lorama (WO2012034208A1):</strong> Skips a separate Talc paste and uses{" "}
-                    <strong>Intermediate 23A (Urea + Glycerol + PEG-400 + Water)</strong> + VOC/APEO-free surfactant +
-                    15% NaOH (useful hint: pairing Glycerol + PEG 400 gives -15 °C freeze/thaw stability).
-                  </li>
-                </ul>
-                <div className="text-[11px] bg-white border border-indigo-200 rounded px-2.5 py-1.5 text-indigo-950">
-                  <strong>Avoid in Pidifine Extender Base:</strong> VOC Lutensol XP-50, NPE/APEO surfactants, Cationics,
-                  and Ammonia/Amines (Pidifine SDS Sec. X). See{" "}
-                  <Link href="/non-ionic-agents" className="underline font-semibold">
-                    Non-Ionic Wetters Guide
-                  </Link>{" "}
-                  &amp;{" "}
-                  <Link href="/two-base" className="underline font-semibold">
-                    Own Two-Base
-                  </Link>
-                  .
-                </div>
-              </div>
-
-              <div className="border border-sky-200 bg-sky-50/35 rounded-xl p-4 space-y-2">
-                <div className="font-bold text-sky-950 text-sm">
-                  5B. Can We Use Another Extender Instead of Talc 2 µm?
-                </div>
-                <p className="text-slate-700 leading-relaxed">
-                  Yes — Talc is just an inert mineral extender, so other fine extenders (<strong>≤ 5 µm</strong> per
-                  Glidden US 5,340,394) can be used, with clear trade-offs:
-                </p>
-                <ul className="space-y-1.5 text-slate-700 list-disc pl-4">
-                  <li>
-                    <strong>Talc 2 µm (FDTALP30009, SG 2.76 — Best Overall):</strong> Platy slip protects POS pump seals,
-                    low water demand, pH 9.35 slurry matches DELTA-S, proven 24+ h Sand Trail &amp; Blocking ≥ 4 in
-                    Valspar. *(Avoid coarse 2050 N D97 22 µm if 2 µm is available.)*
-                  </li>
-                  <li>
-                    <strong>Kaolin Clay (ASP 602 / ASP 170, SG ~2.60 — Proven Patent Alternative):</strong> Used at{" "}
-                    <strong>20.1%</strong> in Akzo Nobel Ex. 1 (with 6.73% Attagel 50) and <strong>15%</strong> in Delta
-                    Form. 7. Slightly higher viscosity/oil absorption than Talc — you can test replacing part or all of
-                    Talc using the <strong>Kaolin %</strong> box in 1A!
-                  </li>
-                  <li>
-                    <strong>Barium Sulfate / Blanc Fixe (SG ~4.4 — Caution):</strong> Chemically inert, but very high SG
-                    causes fast hard-caking in POS canisters unless WBS is raised to 0.6–0.8%.
-                  </li>
-                  <li>
-                    <strong>Calcium Carbonate / Chalk (CaCO₃, SG ~2.7 — Avoid for Exterior/Acidic):</strong> Cheap, but
-                    reacts if pH drifts below 7 (Pidifine is pH 6–8!) and hurts exterior weatherfastness/efflorescence.
-                  </li>
-                </ul>
-              </div>
-            </div>
-
-            {/* 6. Colanyl Extender MS 531 + Pidilite & Harmony Ingredients Evaluation */}
-            <div className="space-y-4">
-              {/* 6A. Colanyl Extender MS 531 (Sudarshan) */}
+              {/* 3A. Colanyl Extender MS 531 (Sudarshan) */}
               <div className="border border-teal-200 bg-teal-50/35 rounded-xl p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="font-bold text-teal-950 text-sm">
-                    6A. Commercial Benchmark: Colanyl® Extender MS 531 (Sudarshan)
+                    3A. Commercial Factory Benchmark: Colanyl® Extender MS 531 (Sudarshan)
                   </div>
                   <a
                     href={encodeURI("/PDFs/colonyl extender/Colanyl Extender MS 531 - Sudarshan Chemical Industries Limited_.pdf")}
@@ -1552,17 +1626,98 @@ export default function PidifineExtenderView() {
                 </div>
                 <div className="text-[11px] text-teal-950 bg-white border border-teal-200 rounded px-3 py-1.5">
                   <strong>Target Benchmark Clue:</strong> Notice that Sudarshan&apos;s commercial 60% Extender holds{" "}
-                  <strong>pH ~9.5</strong> (matching our Talc 2 µm slurry pH 9.35 + NaOH-neutralized DELTA-S) and{" "}
-                  <strong>1.0–2.0 Pa·s (1,000–2,000 cPs)</strong> smooth dispenser-ready viscosity with{" "}
-                  <strong>Polyglycol</strong> (~18% non-volatile polyglycol + dispersant).
+                  <strong>pH ~9.5</strong> (matching our Talc 2 µm slurry pH 9.36 + NaOH-neutralized DELTA-S) and{" "}
+                  <strong>1.0–2.0 Pa·s (1,000–2,000 mPa·s)</strong> smooth dispenser-ready viscosity with{" "}
+                  <strong>Polyglycol</strong> (~18% non-volatile polyglycol + dispersant). Keep that{" "}
+                  <strong>1,000–2,000 mPa·s</strong> number in mind when we reach Chapter 4!
                 </div>
               </div>
 
-              {/* 6B. Pidilite & Harmony Dispersing & Wetting Agents */}
+              {/* 3B & 3C. Patent Surfactants & Alternative Extenders */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div className="border border-indigo-200 bg-indigo-50/35 rounded-xl p-4 space-y-2">
+                  <div className="font-bold text-indigo-950 text-sm">
+                    3B. Do We Have to Use Only DELTA-S 5225? (Patent &amp; Commercial Surfactants)
+                  </div>
+                  <p className="text-slate-700 leading-relaxed">
+                    <strong>No — you can use simpler non-ionic or patent wetting packages!</strong> Across our patents &amp;
+                    commercial 60% Talc benchmarks, three proven surfactant routes exist:
+                  </p>
+                  <ul className="space-y-1.5 text-slate-700 list-disc pl-4">
+                    <li>
+                      <strong>Valspar 60.5% Talc Paste (US 8,822,580 B2, p. 12 — Zero NaOH):</strong> Uses{" "}
+                      <strong>1.9% Rhodasurf BC-630</strong> (VOC-free non-ionic tridecyl alcohol ethoxylate) +{" "}
+                      <strong>1.9% Soy Lecithin</strong> (co-surfactant) + 4.0% PEG 300 + 31.7% Water/Biocide (~6.3% total
+                      surfactant on Talc). Simple, neutral pH, no NaOH step! <em>(Valspar specifically replaced VOC Lutensol XP-50 with Rhodasurf BC-630.)</em>
+                    </li>
+                    <li>
+                      <strong>Akzo Nobel Extender Base (US20150291821A1, Ex. 1):</strong> Uses{" "}
+                      <strong>1.08% Bermodol 2532 + 1.53% Bermodol 2543</strong> (non-ionic surfactants) +{" "}
+                      <strong>0.79% Dispersogen LFH</strong> (anionic wetting agent) + 10.2% PPG 725 + 3.41% PEG 400.
+                    </li>
+                    <li>
+                      <strong>ColourFal 900-000 EXT &amp; Heubach MS 531 (60% Talc Benchmarks):</strong> ColourFal uses{" "}
+                      <strong>3.6% DELTA-S 5225 (6% on Talc) + 0.54% 25% NaOH</strong> + 0.3% WBS + 5% PEG 400 + 4% PPG
+                      725; Heubach MS 531 uses 60% Talc + 18% non-volatile humectant/dispersant (78% total solids, 22%
+                      water, SG 1.68).
+                    </li>
+                    <li>
+                      <strong>Lorama (WO2012034208A1):</strong> Skips a separate Talc paste and uses{" "}
+                      <strong>Intermediate 23A (Urea + Glycerol + PEG-400 + Water)</strong> + VOC/APEO-free surfactant +
+                      15% NaOH (useful hint: pairing Glycerol + PEG 400 gives -15 °C freeze/thaw stability).
+                    </li>
+                  </ul>
+                  <div className="text-[11px] bg-white border border-indigo-200 rounded px-2.5 py-1.5 text-indigo-950">
+                    <strong>Avoid in Pidifine Extender Base:</strong> VOC Lutensol XP-50, NPE/APEO surfactants, Cationics,
+                    and Ammonia/Amines (Pidifine SDS Sec. X). See{" "}
+                    <Link href="/non-ionic-agents" className="underline font-semibold">
+                      Non-Ionic Wetters Guide
+                    </Link>{" "}
+                    &amp;{" "}
+                    <Link href="/two-base" className="underline font-semibold">
+                      Own Two-Base
+                    </Link>
+                    .
+                  </div>
+                </div>
+
+                <div className="border border-sky-200 bg-sky-50/35 rounded-xl p-4 space-y-2">
+                  <div className="font-bold text-sky-950 text-sm">
+                    3C. Can We Use Another Extender Instead of Talc 2 µm?
+                  </div>
+                  <p className="text-slate-700 leading-relaxed">
+                    Yes — Talc is just an inert mineral extender, so other fine extenders (<strong>≤ 5 µm</strong> per
+                    Glidden US 5,340,394) can be used, with clear trade-offs:
+                  </p>
+                  <ul className="space-y-1.5 text-slate-700 list-disc pl-4">
+                    <li>
+                      <strong>Talc 2 µm (FDTALP30009, SG 2.76 — Best Overall):</strong> Platy slip protects POS pump seals,
+                      low water demand, pH 9.36 slurry matches DELTA-S, proven 24+ h Sand Trail &amp; Blocking ≥ 4 in
+                      Valspar. <em>(Prefer 2 µm over coarse 2050 N D97 22.1 µm whenever available.)</em>
+                    </li>
+                    <li>
+                      <strong>Kaolin Clay (ASP 602 / ASP 170, SG ~2.60 — Proven Patent Alternative):</strong> Used at{" "}
+                      <strong>20.1%</strong> in Akzo Nobel Ex. 1 (with 6.73% Attagel 50) and <strong>15%</strong> in Delta
+                      Form. 7. Slightly higher viscosity/oil absorption than Talc — you can test replacing part or all of
+                      Talc using the <strong>Kaolin %</strong> box in 1A!
+                    </li>
+                    <li>
+                      <strong>Barium Sulfate / Blanc Fixe (SG ~4.4 — Caution):</strong> Chemically inert, but very high SG
+                      causes fast hard-caking in POS canisters unless WBS is raised to 0.6–0.8%.
+                    </li>
+                    <li>
+                      <strong>Calcium Carbonate / Chalk (CaCO₃, SG ~2.7 — Avoid for Exterior/Acidic):</strong> Cheap, but
+                      reacts if pH drifts below 7 (Pidifine is pH 6–8!) and hurts exterior weatherfastness/efflorescence.
+                    </li>
+                  </ul>
+                </div>
+              </div>
+
+              {/* 3D. Pidilite & Harmony Dispersing & Wetting Agents */}
               <div className="border border-slate-200 rounded-xl overflow-hidden">
                 <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-slate-900">
-                    6B. Can We Use Pidilite &amp; Harmony Dispersing / Wetting Agents in Our Talc Extender Base?
+                    3D. Can We Use Pidilite &amp; Harmony Dispersing / Wetting Agents in Our Talc Extender Base?
                   </span>
                   <span className="text-[10px] font-semibold text-slate-600">
                     Evaluated from your uploaded TDS PDFs
@@ -1664,13 +1819,508 @@ export default function PidifineExtenderView() {
               </div>
             </div>
 
+            {/* ==================== CHAPTER 4 ==================== */}
+            <div id="story-step-4" className="scroll-mt-20 space-y-3 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-lg px-3.5 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-emerald-700 text-white font-mono font-bold text-[10px]">
+                    CHAPTER 4 OF 6
+                  </span>
+                  <span className="font-bold text-emerald-950 text-sm">
+                    QC Test #1 on Your 40% Drum — Lab Viscosity on Anton Paar ViscoQC 300
+                  </span>
+                </div>
+                <span className="text-[11px] text-emerald-800">
+                  Now you mixed the 40% Talc drum! Here is how your 2 µm &amp; 5 µm scans proved we hit Colanyl® MS 531
+                </span>
+              </div>
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-sm">
+                    4A. Measured Lab Viscosity &amp; Rheology Curve — Universal 40% Talc Base (Anton Paar ViscoQC 300)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                    <span className="bg-slate-800 border border-slate-700 px-2 py-0.5 rounded">
+                      Spindle: RH4 (SMC 20.000 · SCF 1.000)
+                    </span>
+                    <span className="bg-teal-800 border border-teal-700 px-2 py-0.5 rounded">
+                      Speed Scan: 10 → 100 rpm @ 30 °C
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-4 space-y-4">
+                  {/* Summary KPI Strip */}
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-[11px]">
+                    <div className="bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
+                      <span className="block font-sans text-[10px] text-slate-500">2 µm @ 10 → 100 rpm (83 MCB 7.0)</span>
+                      <strong className="text-sm text-emerald-950">4,560 → 1,074 mPa·s</strong>
+                      <span className="block text-[10px] text-emerald-800">Torque: 22.8% → 53.7%</span>
+                    </div>
+                    <div className="bg-teal-50/70 border border-teal-200 rounded-lg px-3 py-2">
+                      <span className="block font-sans text-[10px] text-slate-500">5 µm @ 10 → 100 rpm (84 MCB 7.1)</span>
+                      <strong className="text-sm text-teal-950">3,640 → 891.6 mPa·s</strong>
+                      <span className="block text-[10px] text-slate-600">Torque: 18.2% → 44.6%</span>
+                    </div>
+                    <div className="bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">
+                      <span className="block font-sans text-[10px] text-slate-500">Shear-Thinning Ratio (10 / 100)</span>
+                      <strong className="text-sm text-indigo-950">4.25 : 1 (2µm) · 4.08 : 1 (5µm)</strong>
+                      <span className="block text-[10px] font-sans text-indigo-800">2 µm holds tips 25% better</span>
+                    </div>
+                    <div className="bg-sky-50 border border-sky-200 rounded-lg px-3 py-2">
+                      <span className="block font-sans text-[10px] text-slate-500">Particle Size Boost (2 µm / 5 µm)</span>
+                      <strong className="text-sm text-sky-950">+20% to +25% Higher</strong>
+                      <span className="block text-[10px] font-sans text-sky-800">Same 1.6% Bentone WBS</span>
+                    </div>
+                    <div className="bg-emerald-50 border border-emerald-300 rounded-lg px-3 py-2">
+                      <span className="block font-sans text-[10px] text-slate-500">Colanyl® MS 531 (1,000–2,000)</span>
+                      <strong className="text-sm text-emerald-900">1,074–1,765 mPa·s</strong>
+                      <span className="block text-[10px] font-sans text-emerald-800">2 µm stays inside 1,000–2,000!</span>
+                    </div>
+                  </div>
+
+                  {/* Measured Data Table + Method Photo Links */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <div className="lg:col-span-7 border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-slate-900">
+                          40% Talc + 1.6% WBS Side-by-Side: 2 µm (&quot;83 MCB 7.0&quot;) vs. 5 µm (&quot;84 MCB 7.1&quot;)
+                        </span>
+                        <div className="flex flex-wrap gap-2 text-[10px]">
+                          <a
+                            href={encodeURI("/PDFs/viscosity results/talc 2 microns 40% extender/WhatsApp Image 2026-12-18 at 19.44.57.jpeg")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-800 font-bold hover:underline inline-flex items-center gap-0.5"
+                          >
+                            2 µm Table <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                          <a
+                            href={encodeURI("/PDFs/viscosity results/talc 2 microns 40% extender/WhatsApp Image 2026-12-18 at 19.44.56.jpeg")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-emerald-800 font-semibold hover:underline inline-flex items-center gap-0.5"
+                          >
+                            2 µm Spindle <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                          <a
+                            href={encodeURI("/PDFs/viscosity results/talc5 microns 40% extender/WhatsApp Image 2026-12-18 at 19.44.17.jpeg")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-teal-700 font-bold hover:underline inline-flex items-center gap-0.5"
+                          >
+                            5 µm Table <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                          <a
+                            href={encodeURI("/PDFs/viscosity results/talc5 microns 40% extender/WhatsApp Image 2026-12-18 at 19.44.16.jpeg")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-teal-700 font-semibold hover:underline inline-flex items-center gap-0.5"
+                          >
+                            5 µm Spindle <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                          <a
+                            href={encodeURI("/PDFs/viscosity results/asian_paints_deep_blue_25.5C.jpg")}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-indigo-800 font-bold hover:underline inline-flex items-center gap-0.5"
+                          >
+                            Asian Paints Scan <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        </div>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs">
+                          <thead>
+                            <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 text-left">
+                              <th className="py-1.5 px-3">Speed (rpm)</th>
+                              <th className="py-1.5 px-2 text-right text-emerald-900">2 µm (mPa·s)</th>
+                              <th className="py-1.5 px-2 text-right">2 µm Tq%</th>
+                              <th className="py-1.5 px-2 text-right text-teal-900">5 µm (mPa·s)</th>
+                              <th className="py-1.5 px-2 text-right">5 µm Tq%</th>
+                              <th className="py-1.5 px-2 text-right">2µm vs 5µm</th>
+                              <th className="py-1.5 px-3">Flow Zone</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
+                            {[
+                              ["10.0", "4,560", "22.8%", "3,640", "18.2%", "+25.3%", "At-rest / Anti-settling & No Drip"],
+                              ["20.0", "2,780", "27.8%", "2,280", "22.8%", "+21.9%", "Slow recovery / Tip hold"],
+                              ["30.0", "2,106", "31.6%", "1,753", "26.3%", "+20.1%", "Transition into MS 531 band"],
+                              ["40.0", "1,765", "35.3%", "1,465", "29.3%", "+20.5%", "Both in MS 531 band (1–2 Pa·s)"],
+                              ["50.0", "1,544", "38.6%", "1,284", "32.1%", "+20.2%", "Mid-shear · Both in MS 531 band"],
+                              ["60", "1,397", "41.9%", "1,160", "34.8%", "+20.4%", "Mid-shear · Both in MS 531 band"],
+                              ["70", "1,283", "44.9%", "1,068", "37.4%", "+20.1%", "Pump fill · Both in MS 531 band"],
+                              ["80", "1,200", "48.0%", "997.1", "39.9%", "+20.3%", "Pump stroke (2µm in MS 531 band)"],
+                              ["90", "1,131", "50.9%", "933.5", "42.0%", "+21.2%", "Fast nozzle flow"],
+                              ["100", "1,074", "53.7%", "891.6", "44.6%", "+20.5%", "High-shear dispense (1–2× vs H₂O)"],
+                            ].map(([rpm, vis2, tq2, vis5, tq5, diff, zone]) => (
+                              <tr key={rpm} className="hover:bg-slate-50">
+                                <td className="py-1 px-3 font-semibold text-slate-900">{rpm}</td>
+                                <td className="py-1 px-2 text-right font-bold text-emerald-900">{vis2}</td>
+                                <td className="py-1 px-2 text-right text-slate-600">{tq2}</td>
+                                <td className="py-1 px-2 text-right font-bold text-teal-800">{vis5}</td>
+                                <td className="py-1 px-2 text-right text-slate-600">{tq5}</td>
+                                <td className="py-1 px-2 text-right font-semibold text-indigo-800">{diff}</td>
+                                <td className="py-1 px-3 font-sans text-[11px] text-slate-600">{zone}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* Formulation Clues Derived From ViscoQC 300 Data */}
+                    <div className="lg:col-span-5 bg-teal-50/50 border border-teal-200 rounded-xl p-4 space-y-2.5 text-xs">
+                      <div className="font-bold text-teal-950 text-sm">
+                        Why Both 2 µm &amp; 5 µm Curves Give Us Gold Formulation Clues
+                      </div>
+                      <ul className="space-y-2 text-[11px] text-slate-700 list-disc pl-4 leading-relaxed">
+                        <li>
+                          <strong>Uniform +20% Viscosity Shift (Even Better at Rest +25.3%):</strong> Switching from 5 µm
+                          to 2 µm Talc at the exact same 1.6% Bentone WBS adds only <strong>~20% viscosity at 30–100 rpm</strong>{" "}
+                          (<strong>1,074</strong> vs <strong>891.6 mPa·s</strong>), yet boosts idle suspension at 10 rpm by{" "}
+                          <strong>+25.3%</strong> (<strong>4,560</strong> vs <strong>3,640 mPa·s</strong>)!
+                        </li>
+                        <li>
+                          <strong>2 µm Hits Colanyl® MS 531 (1,000–2,000 mPa·s) Even Closer Than 5 µm:</strong> Sudarshan&apos;s
+                          ready-made factory extender runs at <strong>1,000–2,000 mPa·s</strong> (1.0–2.0 Pa·s). At 100
+                          rpm, your <strong>2 µm batch reads 1,074 mPa·s</strong> (staying cleanly inside 1,000–2,000 across
+                          40–100 rpm!), whereas <strong>5 µm (891.6 mPa·s)</strong> drops slightly below 1,000 at 80–100
+                          rpm.
+                        </li>
+                        <li>
+                          <strong>Thicker Pour ≠ &quot;Hard&quot; or &quot;Rough&quot;:</strong> 2 µm at 1,074 mPa·s is still a
+                          smooth, pourable syrup — <em>only ~20% thicker in flow</em> than 5 µm because finer particles
+                          have more surface area holding water — while the powder itself is <strong>much silkier</strong>{" "}
+                          (D97 9.6 µm vs. 22.1 µm for 2050 N), protecting tiny POS valves from wear and clogging!
+                        </li>
+                        <li>
+                          <strong>Optional Bentone WBS Trim (1.6% → ~1.4%):</strong> 1.6% WBS is already spot-on for 2 µm
+                          Talc in the 40% Universal Base. Only drop WBS to <strong>~1.35–1.40%</strong> if mixing with an
+                          extra-thick Pidifine paste and you want 2 µm to flow as runnily as 5 µm (891.6 mPa·s).
+                        </li>
+                        <li>
+                          <strong>Headroom for Finished Pidifine Blends:</strong> When 20–32.5% of this 2 µm Extender Base
+                          is blended into Pidifine paste + extra PEG 400 + Free DM Water, final batch viscosity drops into
+                          the 60–90 KU POS sweet spot while staying safely below 120 KU under 20 °C.
+                        </li>
+                        <li>
+                          <strong>Clean ViscoQC Torque Window:</strong> Both scans sit squarely inside RH4&apos;s 15–85%
+                          accuracy band (<strong>22.8–53.7%</strong> for 2 µm; <strong>18.2–44.6%</strong> for 5 µm).
+                          Note: Density was left at 1.0000 g/cm³ on the meter (mPa·s is exact; enter ~1.43 g/cm³ if
+                          tracking mm²/s).
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Plain-Language + Technical 1,000–2,000 Goldilocks Comparison */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+                    {/* Plain Simple Guide */}
+                    <div className="lg:col-span-6 border border-emerald-200 bg-emerald-50/40 rounded-xl p-4 space-y-2.5 text-xs">
+                      <div className="font-bold text-emerald-950 text-sm">
+                        Plain-Language Guide — How This 40% Extender Drum Works (No Jargon!)
+                      </div>
+                      <ul className="space-y-2 text-[11px] text-slate-700 list-disc pl-4 leading-relaxed">
+                        <li>
+                          <strong>1. First, the Units Match 1-for-1:</strong> Sudarshan&apos;s Colanyl® MS 531 PDF prints{" "}
+                          <strong>1.0–2.0 Pa·s</strong>. Since 1 Pa·s = 1,000 mPa·s, that commercial factory target on
+                          your Anton Paar meter is literally <strong>1,000 – 2,000 mPa·s</strong>!
+                        </li>
+                        <li>
+                          <strong>2. The &quot;Ketchup at Rest, Syrup When Pumped&quot; Behavior:</strong> Sitting still (10
+                          rpm), your 2 µm base stays thick (<strong>4,560</strong>) so heavy Talc never sinks and the nozzle
+                          never drips. When your machine pump pushes it (100 rpm), it instantly thins over 4× down to{" "}
+                          <strong>1,074</strong> — smooth as syrup!
+                        </li>
+                        <li>
+                          <strong>3. Why 1,000 – 2,000 Is the &quot;Goldilocks Zone&quot;:</strong> Below{" "}
+                          <strong>1,000</strong> when pumping, the extender gets too watery and risks settling in bulk
+                          drums or dripping after blending with thin Pidifine pastes; above <strong>2,000</strong>, it
+                          gets too heavy to pump or stir cleanly.
+                        </li>
+                        <li>
+                          <strong>4. Plain Winner — 2 µm (1,074) Over 5 µm (891.6):</strong> Your <strong>2 µm</strong>{" "}
+                          base stays inside <strong>1,000–2,000</strong> at every pumping speed (1,765 → 1,074) AND uses
+                          silky-fine powder (D97 9.6 µm vs 22.1 µm) so tinting valves never scratch or clog. Only trim WBS
+                          (1.6% → 1.4%) if mixing with an extra-thick Pidifine paste.
+                        </li>
+                      </ul>
+                    </div>
+
+                    {/* Technical 1,000–2,000 Comparison Matrix */}
+                    <div className="lg:col-span-6 border border-slate-200 rounded-xl overflow-hidden bg-white">
+                      <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 text-xs font-bold text-slate-900">
+                        Technical Benchmark Check vs. Colanyl® MS 531 (1,000–2,000 mPa·s)
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-[11px]">
+                          <thead>
+                            <tr className="bg-slate-50 text-slate-600 border-b border-slate-200 text-left">
+                              <th className="py-1.5 px-3">Pump Speed</th>
+                              <th className="py-1.5 px-2">Colanyl Target</th>
+                              <th className="py-1.5 px-2 text-emerald-950">2 µm (83 MCB 7.0)</th>
+                              <th className="py-1.5 px-3 text-teal-900">5 µm (84 MCB 7.1)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 font-mono">
+                            {[
+                              ["30 rpm", "1,000 – 2,000", "2,106 (just entering)", "1,753 · ✅ Inside", "text-emerald-900"],
+                              ["40 rpm", "1,000 – 2,000", "1,765 · ✅ Inside", "1,465 · ✅ Inside", "text-emerald-900"],
+                              ["50 rpm", "1,000 – 2,000", "1,544 · ✅ Inside", "1,284 · ✅ Inside", "text-emerald-900"],
+                              ["60 rpm", "1,000 – 2,000", "1,397 · ✅ Inside", "1,160 · ✅ Inside", "text-emerald-900"],
+                              ["70 rpm", "1,000 – 2,000", "1,283 · ✅ Inside", "1,068 · ✅ Inside", "text-emerald-900"],
+                              ["80 rpm", "1,000 – 2,000", "1,200 · ✅ Inside", "997.1 · ⚠️ < 1,000", "text-amber-800"],
+                              ["90 rpm", "1,000 – 2,000", "1,131 · ✅ Inside", "933.5 · ⚠️ < 1,000", "text-amber-800"],
+                              ["100 rpm", "1,000 – 2,000", "1,074 · ✅ Still Inside!", "891.6 · ⚠️ < 1,000", "text-amber-800"],
+                            ].map(([rpm, target, v2, v5, v5Cls]) => (
+                              <tr key={rpm} className="hover:bg-slate-50">
+                                <td className="py-1 px-3 font-semibold text-slate-900">{rpm}</td>
+                                <td className="py-1 px-2 text-slate-500">{target}</td>
+                                <td className="py-1 px-2 font-bold text-emerald-900">{v2}</td>
+                                <td className={`py-1 px-3 font-semibold ${v5Cls}`}>{v5}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="px-3.5 py-2 bg-emerald-50/70 border-t border-emerald-200 text-[11px] text-emerald-950">
+                        <strong>Bottom Line:</strong> Your 40% Talc 2 µm + 1.6% Bentone WBS base stays 100% inside
+                        1,000–2,000 mPa·s from 40–100 rpm — sitting right on top of Sudarshan&apos;s commercial factory
+                        target!
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ==================== CHAPTER 5 ==================== */}
+            <div id="story-step-5" className="scroll-mt-20 space-y-3 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-amber-700 text-white font-mono font-bold text-[10px]">
+                    CHAPTER 5 OF 6
+                  </span>
+                  <span className="font-bold text-amber-950 text-sm">
+                    QC Test #2 on Your 40% Drum — Hegman Grind &amp; Talc COA Check (Zero Bead Milling!)
+                  </span>
+                </div>
+                <span className="text-[11px] text-amber-900">
+                  Drum viscosity passed—next draw it on the 0–100 µm Hegman gauge to confirm 0 remaining clumps
+                </span>
+              </div>
+
+              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                <div className="px-4 py-2.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-sm">
+                    5A. Lab Hegman Grind Verification — 40% Talc 5 µm (2050 N) Proof &amp; 2 µm Judgment Rule
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <a
+                      href={encodeURI("/PDFs/hegman  of 40% talc extender/WhatsApp Image 2026-12-18 at 22.07.34.jpeg")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 bg-teal-700 hover:bg-teal-600 text-white font-semibold px-2.5 py-0.5 rounded"
+                    >
+                      5 µm Hegman Close-Up <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={encodeURI("/PDFs/hegman  of 40% talc extender/WhatsApp Image 2026-12-18 at 22.07.34 (1).jpeg")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-0.5 rounded"
+                    >
+                      Gauge View 2 <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={encodeURI("/PDFs/Raw Materials/QC_Certificate_MICRON TALC 2050 N.PDF")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-2.5 py-0.5 rounded"
+                    >
+                      2050 N COA <ExternalLink className="w-3 h-3" />
+                    </a>
+                    <a
+                      href={encodeURI("/PDFs/Raw Materials/QC_Certificate_MICRON TALC 2 MICRON.PDF")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 bg-emerald-800 hover:bg-emerald-700 border border-emerald-600 text-white px-2.5 py-0.5 rounded font-semibold"
+                    >
+                      2 Micron COA <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                </div>
+
+                <div className="p-4 space-y-4 text-xs">
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div className="lg:col-span-6 space-y-2.5">
+                      <div className="font-bold text-slate-900 text-sm">
+                        Duplicate-Lane Reading for 40% Talc 5 µm (2050 N · Sample 84 MCB 7.1)
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="border border-teal-200 bg-teal-50/50 rounded-lg p-3 space-y-1">
+                          <div className="font-bold text-teal-950">Measured: 5 µm (2050 N) — Both Lanes</div>
+                          <div className="font-mono font-bold text-teal-900 text-sm">
+                            ~6.0 – 6.4 Hegman (~20–25 µm)
+                          </div>
+                          <p className="text-[11px] text-slate-700 leading-relaxed">
+                            <strong>0 coarse grit</strong> from 100 µm down to ~30 µm (0–5.6 Hegman). First faint hairlines
+                            start at <strong>~25–30 µm</strong> (6.0–5.6 Hegman), clear continuous streaks begin at{" "}
+                            <strong>~20–22 µm</strong> (~6.2–6.4 Hegman, matching 2050 N COA{" "}
+                            <strong>D97 = 22.132 µm</strong>), and dense bare-metal streaks run below 15 µm.
+                          </p>
+                        </div>
+                        <div className="border border-amber-200 bg-amber-50/50 rounded-lg p-3 space-y-1">
+                          <div className="font-bold text-amber-950">Target Benchmark: 2 µm Talc (Predicted)</div>
+                          <div className="font-mono font-bold text-amber-900 text-sm">
+                            ≥ 7.0 – 7.2 Hegman (≤ 10–12.5 µm)
+                          </div>
+                          <p className="text-[11px] text-slate-700 leading-relaxed">
+                            Because 2050 N hits 1.0× D97 (~20–22 µm) in 15 min HSD, applying the same ~100%
+                            de-agglomeration efficiency to <strong>Micron Talc 2 µm (D97 = 9.631 µm)</strong> predicts
+                            100 → 15 µm completely clean, faint tail lines at <strong>11–13 µm (~7.0 Hegman)</strong>,
+                            and continuous streaks near <strong>~9.6–10 µm (~7.2 Hegman)</strong>.
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-6 bg-teal-50/45 border border-teal-200 rounded-xl p-4 space-y-2">
+                      <div className="font-bold text-teal-950 text-sm">
+                        Why This 5 µm Hegman Proof Is Even Better News Than Expected
+                      </div>
+                      <ul className="space-y-1.5 text-[11px] text-slate-700 list-disc pl-4 leading-relaxed">
+                        <li>
+                          <strong>Zero Bead Mill Needed — Even 5 µm Passes Hueck Coat (≥ 6 Hegman):</strong> Both duplicate
+                          lanes show zero agglomerates above 25 µm (0–6 Hegman), proving 15 min HSD + NaOH-neutralized
+                          DELTA-S 5225 wets and separates Talc completely without bead milling!
+                        </li>
+                        <li>
+                          <strong>Matches 2050 N COA Down to the Micron:</strong> You cannot grind solid Talc crystals
+                          smaller than their milled D97 (22.132 µm). First streaks at ~20–22 µm prove zero remaining
+                          agglomerates — you reached the true crystal limit of 2050 N!
+                        </li>
+                        <li>
+                          <strong>Why 2 µm Remains Preferred for POS Dispensers:</strong> Even though 5 µm disperses
+                          cleanly to ~6.0–6.4 Hegman, <strong>2 µm (D97 9.631 µm)</strong> cuts top-size crystal grit in
+                          half, giving smoother glossy white paint films and zero piston-seal wear over years of
+                          dispensing.
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Exact COA Bridge + 2 µm Pass/Fail Lab Judge Rule */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+                    <div className="lg:col-span-6 border border-slate-200 rounded-xl overflow-hidden">
+                      <div className="bg-slate-100 px-3 py-2 font-bold text-slate-800 border-b border-slate-200 text-[11px]">
+                        Exact COA Comparison (20 Microns Ltd Batch PDFs) — 2050 N vs. 2 Micron
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse text-[11px]">
+                          <thead>
+                            <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                              <th className="py-1.5 px-2.5 font-semibold">COA Parameter</th>
+                              <th className="py-1.5 px-2.5 font-semibold">2050 N (5 µm)</th>
+                              <th className="py-1.5 px-2.5 font-semibold text-teal-800">2 Micron</th>
+                              <th className="py-1.5 px-2.5 font-semibold">Impact on 40% Paste</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 text-slate-700">
+                            <tr>
+                              <td className="py-1.5 px-2.5 font-medium">PSD D(50)</td>
+                              <td className="py-1.5 px-2.5 font-mono">6.245 µm</td>
+                              <td className="py-1.5 px-2.5 font-mono font-bold text-teal-800">2.854 µm</td>
+                              <td className="py-1.5 px-2.5">2.19× finer median bed</td>
+                            </tr>
+                            <tr>
+                              <td className="py-1.5 px-2.5 font-medium">PSD D(97)</td>
+                              <td className="py-1.5 px-2.5 font-mono">22.132 µm</td>
+                              <td className="py-1.5 px-2.5 font-mono font-bold text-teal-800">9.631 µm</td>
+                              <td className="py-1.5 px-2.5">2.30× finer top-cut (sets streak point)</td>
+                            </tr>
+                            <tr className="bg-amber-50/40">
+                              <td className="py-1.5 px-2.5 font-medium">Oil Absorption</td>
+                              <td className="py-1.5 px-2.5 font-mono">42.20 g/100g</td>
+                              <td className="py-1.5 px-2.5 font-mono font-bold text-amber-800">47.20 g/100g</td>
+                              <td className="py-1.5 px-2.5 text-amber-900">+11.8% higher wetting demand</td>
+                            </tr>
+                            <tr>
+                              <td className="py-1.5 px-2.5 font-medium">Loose Bulk Density</td>
+                              <td className="py-1.5 px-2.5 font-mono">356 g/L</td>
+                              <td className="py-1.5 px-2.5 font-mono">338 g/L</td>
+                              <td className="py-1.5 px-2.5">More surface area to wet out</td>
+                            </tr>
+                            <tr>
+                              <td className="py-1.5 px-2.5 font-medium">Brightness / pH (10%)</td>
+                              <td className="py-1.5 px-2.5 font-mono">89.2% / 9.35</td>
+                              <td className="py-1.5 px-2.5 font-mono font-bold text-teal-800">90.2% / 9.36</td>
+                              <td className="py-1.5 px-2.5">Same alkaline pH; cleaner white</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    <div className="lg:col-span-6 border border-emerald-200 bg-emerald-50/35 rounded-xl p-3.5 space-y-2">
+                      <div className="font-bold text-emerald-950 text-xs">
+                        How to Judge Your 40% Talc 2 µm Hegman Reading (Pass / Hold / Fail Lab Rule)
+                      </div>
+                      <div className="space-y-1.5 text-[11px] leading-relaxed">
+                        <div className="bg-white/80 border border-emerald-200 rounded-lg px-2.5 py-1.5 text-slate-700">
+                          <strong className="text-emerald-800">PASS — ≥ 7.0 Hegman (≤ 12.5 µm · 100 → 15 µm clean):</strong>{" "}
+                          Full de-agglomeration down to true crystal <strong>D97 (9.631 µm)</strong>, matching 2050 N&apos;s
+                          1.0× dispersion efficiency. Ready for blending with Pidifine paste!
+                        </div>
+                        <div className="bg-white/80 border border-amber-200 rounded-lg px-2.5 py-1.5 text-slate-700">
+                          <strong className="text-amber-800">HOLD — 6.4 – 6.8 Hegman (15 – 20 µm):</strong> Do{" "}
+                          <strong>NOT</strong> pass 2 µm using 2050 N&apos;s 6.2 Hegman bar! On 2 µm, streaks above 15 µm
+                          are still ~2× D97 undispersed clumps → run <strong>5–10 min more HSD</strong> and confirm
+                          NaOH + DELTA-S 5225 turned clear red-transparent.
+                        </div>
+                        <div className="bg-white/80 border border-rose-200 rounded-lg px-2.5 py-1.5 text-slate-700">
+                          <strong className="text-rose-800">FAIL — ≤ 6.0 Hegman (≥ 25 µm):</strong> Poor wetting from
+                          2 µm&apos;s <strong>+11.8% higher Oil Absorption (47.20 vs 42.20 g/100g)</strong> → dose{" "}
+                          <strong>+0.5% NaOH-neutralized DELTA-S 5225</strong> and re-disperse.
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* ==================== CHAPTER 6 ==================== */}
+            <div id="story-step-6" className="scroll-mt-20 space-y-3 pt-2 border-t border-slate-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-emerald-900 text-white rounded-lg px-3.5 py-2">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-emerald-400 text-slate-950 font-mono font-bold text-[10px]">
+                    CHAPTER 6 OF 6 · FINAL STEP
+                  </span>
+                  <span className="font-bold text-sm">
+                    Blend With Pidifine Paste, Wait 24 h &amp; Verify Finished Colorant Readings
+                  </span>
+                </div>
+                <span className="text-[11px] text-emerald-200">
+                  Final sign-off on Stormer KU, ViscoQC 300 (RH3 vs RH4), Asian Paints Deep Blue &amp; Delta Data Bank
+                </span>
+              </div>
+
+              <FinalBatchViscosityPanel variant="extender40" sectionNumber="Step 6" />
+            </div>
+
+            {/* Final Laminated Shop-Floor Summary */}
             <div className="bg-slate-900 text-slate-100 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
               <div>
-                <strong className="text-teal-300">Quick Shop-Floor Rule:</strong>{" "}
+                <strong className="text-teal-300">Quick Shop-Floor Cheat Sheet (End of Story):</strong>{" "}
                 <strong>30% Talc Base</strong> = easiest pouring/pumping for PB15:3, PG7, PBk7, PR112, PR8, PR254 ·{" "}
-                <strong>40% Talc Base</strong> = ONE drum for all 10 organics + black (incl. PY74 &amp; PV23) ·{" "}
+                <strong>40% Talc Base</strong> = ONE drum for all 10 organics + black (incl. PY74 &amp; PV23; test ViscoQC RH4 4,560→1,074 mPa·s &amp; Hegman ≥ 7.0) ·{" "}
                 <strong>60% Talc Base</strong> = ColourFal-style concentrate ·{" "}
-                <strong>Oxides (P 721 / P 701)</strong> = 0% Talc (WBS pre-gel only).
+                <strong>Oxides (P 721 / P 701)</strong> = 0% Talc (WBS pre-gel only) ·{" "}
+                <strong>After Blending + 24 h Wait</strong> = Verify 70–85 KU (60–90 KU), Cold ≤ 120 KU, Hot ≥ 60 KU.
               </div>
             </div>
           </div>

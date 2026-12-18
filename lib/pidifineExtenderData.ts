@@ -82,6 +82,22 @@ export const EXTENDER_BASE_PRESETS: ExtenderBaseFormula[] = [
   },
 ];
 
+export const LOW_TINT_25_BASE: ExtenderBaseFormula = {
+  id: "low-tint-25",
+  name: "Low-Tint (1–5% Paste) 25% Talc Ready Base",
+  description:
+    "Ready-to-fill 25% Talc 2 µm + 0.65% Bentone WBS + pre-neutralized DELTA-S 5225 + 17.5% PEG 400/PPG 725 base. Drop just 1–5% of ANY Pidifine paste (even Red/Yellow Oxide!) directly into 95–99% of this base — ZERO extra water, PEG, or WBS needed!",
+  talc: 25.0,
+  kaolin: 0.0,
+  bentoneWbs: 0.65,
+  deltaS5225: 2.5,
+  naoh25: 0.38,
+  peg400: 13.0,
+  coHumectant: 4.5,
+  defoamer: 0.5,
+  biocide: 0.3,
+};
+
 export interface PidifineExtenderBlend {
   pasteWt: number; // wt% Pidifine paste
   extenderBaseWt: number; // wt% Single Universal Extender Base imported
@@ -285,8 +301,25 @@ export function expandExtenderBlendToWeights(
 
 export function getRecommendedBlendForBase(
   spec: PidifineSpec,
-  base: ExtenderBaseFormula
+  base: ExtenderBaseFormula,
+  lowTintPastePct = 1.0
 ): PidifineExtenderBlend {
+  if (base.id === "low-tint-25") {
+    const pasteWt = Number(Math.max(1, Math.min(5, lowTintPastePct)).toFixed(1));
+    return {
+      pasteWt,
+      extenderBaseWt: Number((100 - pasteWt).toFixed(1)),
+      extraPeg400: 0,
+      extraCoHumectant: 0,
+      extraWbs: 0,
+      extraWbsPreGel: 0,
+      extraHec: 0,
+      extraDeltaS: 0,
+      extraNaoh: 0,
+      extraDefoamer: 0,
+      extraBiocide: 0,
+    };
+  }
   const def = DEFAULT_EXTENDER_BLENDS[spec.id] ?? DEFAULT_EXTENDER_BLENDS.P765;
   if (base.id === "universal-40" || spec.category === "EASY") {
     return { ...def };

@@ -26,6 +26,7 @@ export type NavSection =
   | "studio"
   | "pidifine-studio"
   | "pidifine-extender"
+  | "pidifine-1pct"
   | "two-base"
   | "formulations"
   | "mixing"
@@ -203,6 +204,18 @@ export default function AppNavbar({
             >
               <Layers className="w-3.5 h-3.5" />
               Pidifine + Ext. Base
+            </Link>
+
+            <Link
+              href="/pidifine-1pct"
+              onClick={() => setOpenMenu(null)}
+              className={pillClass(
+                activeSection === "pidifine-1pct",
+                "text-emerald-200 hover:text-white hover:bg-emerald-700/60"
+              )}
+            >
+              <Droplets className="w-3.5 h-3.5" />
+              Pidifine 1% Pigment Paste
             </Link>
 
             <Link
@@ -505,6 +518,13 @@ export default function AppNavbar({
               className={mobileLinkClass(activeSection === "pidifine-extender")}
             >
               <Layers className="w-4 h-4 shrink-0 text-emerald-300" /> Pidifine + Extender Base
+            </Link>
+            <Link
+              href="/pidifine-1pct"
+              onClick={() => setMobileOpen(false)}
+              className={mobileLinkClass(activeSection === "pidifine-1pct")}
+            >
+              <Droplets className="w-4 h-4 shrink-0 text-emerald-300" /> Pidifine 1% Pigment Paste
             </Link>
             <Link
               href="/two-base"

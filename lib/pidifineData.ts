@@ -647,7 +647,8 @@ export function evaluatePidifineRecipe(
   assumedSolidsPct: number,
   talcGrade: "2um" | "2050n",
   coHumectantType: "PPG 725" | "Glycerol",
-  paintSystem: "water" | "universal"
+  paintSystem: "water" | "universal",
+  options?: { preDispersedBase?: boolean; lowTintMode?: boolean; lowTintPasteWt?: number }
 ): PidifineEvaluation {
   const safeSolidsPct = Math.max(assumedPigmentPct, assumedSolidsPct);
   const nonPigSolidFrac = (safeSolidsPct - assumedPigmentPct) / 100;
@@ -715,23 +716,30 @@ export function evaluatePidifineRecipe(
   const checks: CheckResult[] = [];
 
   // 1. Free Water Headroom & Batch Total
+  const preDispersedBase = options?.preDispersedBase ?? false;
   const waterStatus: CheckStatus =
-    freeWaterAddedPct < 0
+    freeWaterAddedPct < -0.05
       ? "FAIL"
-      : freeWaterAddedPct < 5 && addedExtenderPlusWbsPct > 0
+      : !preDispersedBase && freeWaterAddedPct < 5 && addedExtenderPlusWbsPct > 0
       ? "WARN"
       : "PASS";
   checks.push({
     id: "pidi-water",
     label: "Free DM Water Room & Total = 100%",
     status: waterStatus,
-    valueText: `Free Added: ${freeWaterAddedPct.toFixed(2)}% (Total H₂O: ${totalWaterPct.toFixed(1)}%)`,
-    targetText: addedExtenderPlusWbsPct > 0 ? "≥ 5% free water to pre-disperse Talc/WBS" : "≥ 0% free water",
+    valueText: `Free Added: ${Math.max(0, freeWaterAddedPct).toFixed(2)}% (Total H₂O: ${totalWaterPct.toFixed(1)}%)`,
+    targetText: preDispersedBase
+      ? "≥ 0% extra water (Talc/WBS pre-dispersed in Base)"
+      : addedExtenderPlusWbsPct > 0
+      ? "≥ 5% free water to pre-disperse Talc/WBS"
+      : "≥ 0% free water",
     message:
-      freeWaterAddedPct < 0
-        ? `Batch exceeds 100% by ${Math.abs(freeWaterAddedPct).toFixed(2)}% — reduce Pidifine Paste % or added PEG/Talc!`
-        : freeWaterAddedPct < 5 && addedExtenderPlusWbsPct > 0
+      freeWaterAddedPct < -0.05
+        ? `Batch exceeds 100% by ${Math.abs(freeWaterAddedPct).toFixed(2)}% — reduce Pidifine Paste % or Extender Base %!`
+        : !preDispersedBase && freeWaterAddedPct < 5 && addedExtenderPlusWbsPct > 0
         ? "Tight free water room (< 5%) to wet dry Talc + Bentone WBS — pre-wet WBS/Talc into your PEG 400 + water mix first, or drop Paste % slightly."
+        : preDispersedBase
+        ? "Talc + Bentone WBS are already pre-dispersed inside the Master Base's water — 100% batch balance is ready."
         : "Enough free water to disperse Bentone WBS + Talc + DELTA-S cleanly before mixing Pidifine Paste.",
     ifTooLow: "Cannot wet dry Bentone WBS or Talc properly before adding Pidifine Paste.",
     ifTooHigh: "Watery colorant (< 60 KU), pigment settling, and weak tint strength.",
@@ -739,32 +747,48 @@ export function evaluatePidifineRecipe(
 
   // 2. Resulting Actual Pigment Load Check
   const [pMin, pMax] = spec.targetPosPigmentRange;
-  const pigStatus: CheckStatus =
-    actualPigmentPct > pMax + 8
-      ? "FAIL"
-      : actualPigmentPct > pMax || actualPigmentPct < pMin * 0.85
+  const isLowTint = options?.lowTintMode ?? false;
+  const pasteWtIn = options?.lowTintPasteWt ?? weights.pasteWt;
+  const pigStatus: CheckStatus = isLowTint
+    ? pasteWtIn < 1 || pasteWtIn > 5
       ? "WARN"
-      : "PASS";
+      : "PASS"
+    : actualPigmentPct > pMax + 8
+    ? "FAIL"
+    : actualPigmentPct > pMax || actualPigmentPct < pMin * 0.85
+    ? "WARN"
+    : "PASS";
   checks.push({
     id: "pidi-pig",
-    label: `True Pigment Load (${spec.pigmentCode})`,
+    label: isLowTint
+      ? `Low-Tint Dose (${spec.pidifineCode} → ${spec.pigmentCode})`
+      : `True Pigment Load (${spec.pigmentCode})`,
     status: pigStatus,
-    valueText: `${actualPigmentPct.toFixed(2)} wt% active pigment`,
-    targetText: `${pMin}–${pMax} wt% POS target`,
-    message:
-      actualPigmentPct > pMax + 8
-        ? "Way too concentrated for POS metering — micro-dosing errors will ruin pastel paints!"
-        : actualPigmentPct > pMax
-        ? "Slightly stronger than typical POS target — verify viscosity & nozzle open time."
-        : actualPigmentPct < pMin * 0.85
-        ? "Weak tint strength — store dispensers must pump large doses, softening base paint."
-        : "Right in POS machine tint-strength target window!",
+    valueText: isLowTint
+      ? `${pasteWtIn.toFixed(1)}% paste = ${actualPigmentPct.toFixed(2)}% ${spec.pigmentCode}`
+      : `${actualPigmentPct.toFixed(2)} wt% active pigment`,
+    targetText: isLowTint ? "1.0 – 5.0 wt% paste in Low-Tint Ready Base" : `${pMin}–${pMax} wt% POS target`,
+    message: isLowTint
+      ? pasteWtIn < 1 || pasteWtIn > 5
+        ? "Outside intended 1–5% Low-Tint paste range — use 1–5% paste (95–99% Low-Tint Ready Base)."
+        : `Low-tint colorant calibrated at ${pasteWtIn.toFixed(1)}% ${spec.pidifineCode} (${actualPigmentPct.toFixed(2)}% active ${spec.pigmentCode}) inside 25% Talc Ready Base!`
+      : actualPigmentPct > pMax + 8
+      ? "Way too concentrated for POS metering — micro-dosing errors will ruin pastel paints!"
+      : actualPigmentPct > pMax
+      ? "Slightly stronger than typical POS target — verify viscosity & nozzle open time."
+      : actualPigmentPct < pMin * 0.85
+      ? "Weak tint strength — store dispensers must pump large doses, softening base paint."
+      : "Right in POS machine tint-strength target window!",
     howToFix:
-      pigStatus !== "PASS"
+      !isLowTint && pigStatus !== "PASS"
         ? `Set Pidifine ${spec.pidifineCode} Paste to ~${((((pMin + pMax) / 2) / assumedPigmentPct) * 100).toFixed(1)} wt% to hit ~${((pMin + pMax) / 2).toFixed(1)}% ${spec.pigmentCode}.`
         : undefined,
-    ifTooLow: "Weak colorant → high dose volume softens paint binder.",
-    ifTooHigh: "Over-concentrated for 1/384 oz POS pump steps & rapid nozzle plugging.",
+    ifTooLow: isLowTint
+      ? "Below 1% paste dose may show high lot-to-lot tint variation."
+      : "Weak colorant → high dose volume softens paint binder.",
+    ifTooHigh: isLowTint
+      ? "Above 5% paste? Switch to the 40% Universal Extender Base instead."
+      : "Over-concentrated for 1/384 oz POS pump steps & rapid nozzle plugging.",
   });
 
   // 3. Combined Humectant + Inherited Solids + DELTA-S <= 28%
