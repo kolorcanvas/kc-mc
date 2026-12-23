@@ -50,7 +50,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     exactFixes: [
       "Increase Bentone WBS by +0.2–0.4% using an 8% pre-gel in water (best shear-thinning fix without choking high-shear pumping).",
       "Do NOT dump extra talc randomly — talc raises drying risk at the tip.",
-      "Target Stormer MSV = 60–80 KU (LSV = 0.65–4.0 Pa·s).",
+      "Target Stormer MSV = 60–80 KU (LSV = 0.65–4.0 Pa·s) | ViscoQC 300 RH3/RH4: 650–4,000 (10 rpm) → ~350–950 mPa·s (100 rpm).",
     ],
   },
   {
@@ -89,7 +89,7 @@ export const TROUBLESHOOTING_ITEMS: TroubleshootingItem[] = [
     likelyCauses: [
       "Dense inorganic oxide (PR101 SG 5.10, PY42 SG 4.05) without enough Bentone WBS.",
       "Using coarse Talc 2050 N (D97 = 22.13 µm) instead of 2 MICRON (D97 = 9.63 µm).",
-      "Low-shear viscosity (LSV) < 0.3–0.65 Pa·s.",
+      "Low-shear viscosity (LSV) < 0.3–0.65 Pa·s (< 300–650 mPa·s on ViscoQC 300 @ 10 rpm).",
     ],
     exactFixes: [
       "Add/increase Bentone WBS to 0.5–1.0% (use an 8% pre-gel for full smectite activation).",
@@ -208,12 +208,12 @@ export const GLOSSARY_TERMS: GlossaryTerm[] = [
   {
     term: "LSV / MSV / HSV",
     plainMeaning: "Low-, Medium-, and High-Shear Viscosity (resting in canister / stirring & pouring / pumping fast through a nozzle).",
-    whyItMatters: "Good POS colorants are shear-thinning: thick at rest (LSV 0.65–4 Pa·s, MSV 60–80 KU) and thin when pumped (HSV 0.02–0.7 Pa·s).",
+    whyItMatters: "Good POS colorants are shear-thinning: thick at rest (LSV 0.65–4 Pa·s = 650–4,000 mPa·s on ViscoQC 10 rpm, MSV 60–80 KU) and thin when pumped (HSV 0.02–0.7 Pa·s = 20–700 mPa·s @ 10,000 s⁻¹; ViscoQC 100 rpm ~350–950 mPa·s).",
   },
   {
     term: "KU (Krebs Units)",
     plainMeaning: "Standard paint-industry viscosity unit measured on a Stormer viscometer at 25 °C.",
-    whyItMatters: "Akzo Nobel's sweet spot for POS machine colorants is 60–80 KU (too low = dripping; too high = pump strain).",
+    whyItMatters: "Akzo Nobel's sweet spot for POS machine colorants is 60–80 KU (~140–480 mPa·s @ 200 rpm; ViscoQC RH3/RH4 curve ~1,200–3,500 at 10 rpm → ~350–950 mPa·s at 100 rpm). Too low = dripping; too high = pump strain.",
   },
   {
     term: "Thixotropy (Shear-Thinning)",

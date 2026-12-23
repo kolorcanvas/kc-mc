@@ -195,7 +195,7 @@ export const PIGMENTS: PigmentSpec[] = [
         pigmentLoading: "48.0 wt%",
         extenderInfo: "0% extender + 1.0% Bentone WBS",
         dispersantInfo: "2.5% DELTA-S 5225 + 0.4% NaOH 25%",
-        notes: "Brookfield 1320 mPa·s (SP4, 60 rpm). Storage 1620 mPa·s. ΔE 0.14 (acrylic), 0.25 (alkyd).",
+        notes: "Brookfield 1320 mPa·s (SP4, 60 rpm) [ViscoQC RH4 @ 60 rpm: 1,320 mPa·s]. Storage 1620 mPa·s [ViscoQC: 1,620 mPa·s]. ΔE 0.14 (acrylic), 0.25 (alkyd).",
       },
       {
         source: "Valspar POS Patent",
@@ -697,7 +697,7 @@ export const PIGMENTS: PigmentSpec[] = [
         pigmentLoading: "32.0 wt% (strong base)",
         extenderInfo: "0% extender + 0.2% HEC",
         dispersantInfo: "10.0% DELTA-S 5225 + 1.5% NaOH",
-        notes: "Used 2.7% DELTA-FC 1590 defoamer! Brookfield 1864 mPa·s (SP3, 30 rpm).",
+        notes: "Used 2.7% DELTA-FC 1590 defoamer! Brookfield 1864 mPa·s (SP3, 30 rpm) [ViscoQC RH3 @ 30 rpm: 1,864 mPa·s].",
       },
       {
         source: "Valspar POS Patent",
@@ -778,7 +778,7 @@ export const PIGMENTS: PigmentSpec[] = [
         pigmentLoading: "30.0 wt% (Hostaperm Violet RL)",
         extenderInfo: "0% extender",
         dispersantInfo: "22.5% DELTA-SP 11223 (40% active)",
-        notes: "Very low viscosity (49 mPa·s); ΔE = 0.34.",
+        notes: "Very low viscosity (49 mPa·s) [ViscoQC RH2 @ 30 rpm: 49 mPa·s]; ΔE = 0.34.",
       },
       {
         source: "Akzo Nobel Patent",
@@ -842,7 +842,7 @@ export const PIGMENTS: PigmentSpec[] = [
         pigmentLoading: "20.0 wt%",
         extenderInfo: "0% extender + 0.2% Bentone WBS",
         dispersantInfo: "8.5% DELTA-S 5225 + 1.28% NaOH 25%",
-        notes: "Milled 90 min to 7 µm! Brookfield 1075 mPa·s. Note higher ΔE (3.37+) in alkyd — test your alkyd base carefully.",
+        notes: "Milled 90 min to 7 µm! Brookfield 1075 mPa·s [ViscoQC RH3 @ 30 rpm: 1,075 mPa·s]. Note higher ΔE (3.37+) in alkyd — test your alkyd base carefully.",
       },
       {
         source: "Akzo Nobel Patent",
@@ -1323,36 +1323,36 @@ export const AVOID_LIST = [
 
 export const VISCOSITY_TARGETS = [
   {
-    test: "Low Shear (LSV, 0.01 s⁻¹ return)",
-    range: "0.3–10.0 Pa·s (pref. 0.5–6.0 · ideal 0.65–4.0)",
+    test: "Low Shear (LSV, 0.01 s⁻¹ return) → ViscoQC 10 rpm",
+    range: "0.3–10.0 Pa·s (pref. 0.5–6.0 · ideal 0.65–4.0) | ViscoQC 300 @ 10 rpm (RH3/RH4): 300–10,000 (pref. 500–6,000 · ideal 650–4,000 mPa·s)",
     low: "Pigment settles in canister & slow leaking from nozzles",
     high: "High start-up pressure → inaccurate dispensing",
     source: "Akzo Nobel US20150291821A1 (¶0044)",
   },
   {
-    test: "Medium Shear (MSV, Stormer KU)",
-    range: "75 ± 15 KU (60–90 KU) · Machine Cold Cap: ≤ 120 KU (< 20 °C)",
+    test: "Medium Shear (MSV, Stormer KU) → ViscoQC Curve",
+    range: "75 ± 15 KU (60–90 KU) · Cold Cap: ≤ 120 KU (< 20 °C) | ViscoQC 300: ~140–750 mPa·s @ ~200 rpm (RH3/RH4 @ 10→100 rpm: ~1,200–3,500 → ~350–950 mPa·s; Cold ≤ ~2,000–2,600)",
     low: "Drops below 60 KU at 45–50 °C → dripping from open POS nozzles & settling",
     high: "Exceeds 120 KU below 20 °C → POS pump stalls, cavitates & mis-doses",
     source: "Soujanya Smartint 1200 TDS + POS Machine Limit + Akzo",
   },
   {
     test: "Temperature Stability Window (10–50 °C)",
-    range: "Cold (< 10–20 °C): stay ≤ 90 KU (hard cap 120 KU) · Hot (45–50 °C): stay ≥ 60 KU",
+    range: "Cold (< 10–20 °C): stay ≤ 90 KU (hard cap 120 KU) · Hot (45–50 °C): stay ≥ 60 KU | ViscoQC 300: Cold 100 rpm ≤ ~1,500–2,000 mPa·s · Hot 10 rpm ≥ 500 mPa·s",
     low: "At 45–50 °C, viscosity drops below 60 KU → leaks/drips & canister settling",
     high: "Below 10–20 °C, viscosity thickens above 120 KU → exceeds dispenser limit",
     source: "Soujanya Hint (75 ± 15 KU) + Dispenser Pump Spec",
   },
   {
-    test: "High Shear (HSV, 10,000 s⁻¹ Cone & Plate)",
-    range: "Overall 0.02–0.4 Pa·s · <40% pig: 0.02–0.1 | >40% pig: 0.5–0.7 Pa·s",
+    test: "High Shear (HSV, 10,000 s⁻¹ Cone & Plate) → ViscoQC 100 rpm",
+    range: "Overall 0.02–0.4 Pa·s (20–400 mPa·s) · <40% pig: 0.02–0.1 (20–100) | >40% pig: 0.5–0.7 Pa·s (500–700 mPa·s) | ViscoQC 100 rpm proxy: ~350–950 mPa·s",
     low: "Dripping / poor pump metering precision",
     high: "Excessive POS pump seal wear; impossible to pump",
     source: "Akzo Nobel US20150291821A1 (¶0046/0065)",
   },
   {
-    test: "Delta Lab Ref. (Brookfield SP3, 30 rpm)",
-    range: "~1075–1864 mPa·s (at ~31.8 °C)",
+    test: "Delta Lab Ref. (Brookfield SP3, 30 rpm) → ViscoQC RH3",
+    range: "~1075–1864 mPa·s (at ~31.8 °C) | Direct 1:1 on Anton Paar ViscoQC 300 RH3 @ 30 rpm: ~1,075–1,864 mPa·s",
     low: "Settling / dripping",
     high: "Slow flow / air entrapment during grind",
     source: "Delta Colorants Universal PPTX (p. 5–6)",
@@ -1364,9 +1364,9 @@ export const COMMERCIAL_BENCHMARKS = [
     company: "Soujanya Color (Smartint 1200)",
     docRef: "SOUJANYA- Smartint Machine Colorants.pdf",
     badge: "VISCOSITY",
-    specHighlight: "75 ± 15 KU (60–90 KU) across all 16 POS canisters",
+    specHighlight: "75 ± 15 KU (60–90 KU) | ViscoQC ~1,200–3,500 (10 rpm) → ~350–950 mPa·s (100 rpm)",
     details:
-      "All 16 universal colorants (PW6, PBk7, PY74, PY83, PY138, PG7, PG36, PB15:1, PB15:3, PV23, PR112, PR254, PR122, PY42, PR101, Raw Umber) lock to 75 ± 15 KU, Total Solids 60–82%, SG 1.23–1.86.",
+      "All 16 universal colorants (PW6, PBk7, PY74, PY83, PY138, PG7, PG36, PB15:1, PB15:3, PV23, PR112, PR254, PR122, PY42, PR101, Raw Umber) lock to 75 ± 15 KU (~140–750 mPa·s @ ~200 rpm on ViscoQC), Total Solids 60–82%, SG 1.23–1.86.",
   },
   {
     company: "Heubach (HEUCOTINT™ US)",

@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -23,6 +24,11 @@ import {
 } from "lucide-react";
 import AppNavbar from "./AppNavbar";
 import FinalBatchViscosityPanel from "./FinalBatchViscosityPanel";
+import {
+  LOAD_CALC_RECIPE_STORAGE_KEY,
+  PENDING_EXPERIMENT_STORAGE_KEY,
+} from "./ExperimentsPageView";
+import type { ExperimentRecord } from "@/lib/experimentTypes";
 import { DifficultyCategory } from "@/lib/colorantsData";
 import {
   evaluatePidifineRecipe,
@@ -47,6 +53,7 @@ const CATEGORY_LABEL: Record<DifficultyCategory, string> = {
 };
 
 export default function PidifineExtenderView() {
+  const router = useRouter();
   const [selectedId, setSelectedId] = useState<string>("P765");
   const spec = useMemo(
     () => PIDIFINE_PASTES.find((p) => p.id === selectedId) ?? PIDIFINE_PASTES[8],
@@ -130,6 +137,66 @@ export default function PidifineExtenderView() {
     setBlend(getRecommendedBlendForBase(spec, extenderBase));
   };
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = window.sessionStorage.getItem(LOAD_CALC_RECIPE_STORAGE_KEY);
+    if (!raw) return;
+    window.sessionStorage.removeItem(LOAD_CALC_RECIPE_STORAGE_KEY);
+    try {
+      const rec = JSON.parse(raw) as ExperimentRecord;
+      if (rec.pasteId && PIDIFINE_PASTES.some((p) => p.id === rec.pasteId)) {
+        setSelectedId(rec.pasteId);
+      }
+      if (rec.extenderBase) setExtenderBase({ ...rec.extenderBase });
+      if (rec.blend) setBlend({ ...rec.blend });
+      if (rec.batchSizeG) setBatchSizeG(rec.batchSizeG);
+      if (rec.talcGrade) setTalcGrade(rec.talcGrade);
+      if (rec.coHumectantType) setCoHumectantType(rec.coHumectantType);
+      if (rec.paintSystem) setPaintSystem(rec.paintSystem);
+      if (rec.preGelConcPct) setPreGelConcPct(rec.preGelConcPct);
+      if (typeof rec.usePreGel === "boolean") setUseBasePreGel(rec.usePreGel);
+    } catch {
+      // ignore invalid reload payload
+    }
+  }, []);
+
+  const handleSendToExperimentsDb = () => {
+    if (typeof window === "undefined") return;
+    const payload = {
+      title: `${spec.pidifineCode} (${spec.pigmentCode}) @ ${blend.pasteWt}% Paste + ${blend.extenderBaseWt}% ${extenderBase.name}`,
+      studioPage: "pidifine-extender",
+      targetScope: "finished-colorant",
+      pasteId: spec.id,
+      pasteCode: spec.pidifineCode,
+      pasteName: spec.name,
+      pigmentCode: spec.pigmentCode,
+      extenderBase,
+      blend,
+      batchSizeG,
+      talcGrade,
+      coHumectantType,
+      paintSystem,
+      preGelConcPct,
+      usePreGel: useBasePreGel,
+      expandedWeights: {
+        ...expandedWeights,
+        freeWaterAddedPct: evalResult.freeWaterAddedPct,
+        totalWaterPct: evalResult.totalWaterPct,
+        actualPigmentPct: evalResult.actualPigmentPct,
+        totalParticulateSolidsPct: evalResult.totalParticulateSolidsPct,
+        totalFilmPlasticizingLiquidsPct: evalResult.totalFilmPlasticizingLiquidsPct,
+        solidsToLiquidsWt: evalResult.solidsToLiquidsWt,
+        talcToPegWt: evalResult.talcToPegWt,
+        theoreticalSg: Number(evalResult.estDensity.toFixed(3)),
+        passCount: evalResult.passCount,
+        warnCount: evalResult.warnCount,
+        failCount: evalResult.failCount,
+      },
+    };
+    window.sessionStorage.setItem(PENDING_EXPERIMENT_STORAGE_KEY, JSON.stringify(payload));
+    router.push("/experiments");
+  };
+
   const grams = (pct: number) => {
     const g = (pct / 100) * batchSizeG;
     return batchSizeG >= 1000 ? g.toFixed(1) : g.toFixed(2);
@@ -201,6 +268,13 @@ export default function PidifineExtenderView() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={handleSendToExperimentsDb}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg shadow-sm cursor-pointer"
+            >
+              Send Recipe to Lab DB ↗
+            </button>
             <Link
               href="/pidifine-studio"
               className="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold px-3 py-1.5 rounded-lg"
@@ -542,7 +616,7 @@ export default function PidifineExtenderView() {
                     <div className="px-3.5 py-2 bg-teal-50/70 border-t border-emerald-200 text-[10px] text-teal-950 flex flex-wrap items-center justify-between gap-2">
                       <span>
                         <strong>Target Master Base QC (Colanyl® MS 531 Benchmark):</strong> Viscosity{" "}
-                        <strong>1.0–2.0 Pa·s (1,000–2,000 cPs)</strong> · <strong>pH 8.5–9.5</strong> (Talc 9.35 +
+                        <strong>1.0–2.0 Pa·s (1,000–2,000 cPs)</strong> [<strong>ViscoQC 300 RH4 (40–100 rpm): 1,000–2,000 mPa·s</strong>] · <strong>pH 8.5–9.5</strong> (Talc 9.35 +
                         NaOH-neutralized DELTA-S) · Hegman &lt; 10 µm.
                       </span>
                       <span className="font-mono font-semibold text-slate-700">
@@ -1396,7 +1470,7 @@ export default function PidifineExtenderView() {
                       nozzles and plug tips overnight.
                     </li>
                     <li>
-                      <strong>Pidifine sits at pH 6–8 &amp; wide factory viscosity (1–50 poise)</strong> → without
+                      <strong>Pidifine sits at pH 6–8 &amp; wide factory viscosity (1–50 poise = 100–5,000 mPa·s on ViscoQC 300)</strong> → without
                       rheology control, thin lots settle or drip.
                     </li>
                     <li>
@@ -1616,8 +1690,8 @@ export default function PidifineExtenderView() {
                     <strong>22%</strong>
                   </div>
                   <div className="bg-white border border-teal-200 rounded px-2.5 py-1.5">
-                    <span className="block font-sans text-[9px] text-slate-500">Viscosity</span>
-                    <strong>1.0–2.0 Pa·s</strong>
+                    <span className="block font-sans text-[9px] text-slate-500">Viscosity (ViscoQC 300)</span>
+                    <strong>1.0–2.0 Pa·s (= 1,000–2,000 mPa·s)</strong>
                   </div>
                   <div className="bg-white border border-teal-200 rounded px-2.5 py-1.5">
                     <span className="block font-sans text-[9px] text-slate-500">Density / pH</span>
@@ -2091,6 +2165,55 @@ export default function PidifineExtenderView() {
                         1,000–2,000 mPa·s from 40–100 rpm — sitting right on top of Sudarshan&apos;s commercial factory
                         target!
                       </div>
+                    </div>
+                  </div>
+
+                  {/* 4A-2: Raw Pidifine 12-Grade ViscoQC 300 Lookup vs. 40% Base */}
+                  <div className="border border-indigo-200 rounded-xl overflow-hidden bg-white">
+                    <div className="px-3.5 py-2 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-bold">
+                        4A-2. Raw Pidifine Pastes (All 12 Grades in ViscoQC 300 Units) vs. Your 40% Base — Quick Mix-and-Match Reference
+                      </span>
+                      <span className="font-mono text-[10px] text-indigo-200">
+                        Your 40% 2 µm Drum = 4,560 → 1,074 mPa·s (RH4) · Blend Target = ~1,200–3,500 → ~350–950 mPa·s
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[900px] text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-left">
+                            <th className="py-1.5 px-3">Pidifine Paste</th>
+                            <th className="py-1.5 px-2.5">SDS Original @ 30 °C</th>
+                            <th className="py-1.5 px-2.5 text-indigo-950">Raw Paste on ViscoQC 300</th>
+                            <th className="py-1.5 px-2.5 text-teal-900">Mix w/ 40% Base</th>
+                            <th className="py-1.5 px-3 text-emerald-950">Finished POS ViscoQC 300 Target (24 h)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {[
+                            ["P 721 (PR101)", "Est. 100–110 KU", "~900–1,450 @ ~200 rpm (~3.5k–4.8k → 1k–1.45k · RH4)", "76% P721 + 0% Base", "RH4: ~2,000–4,000 (10) → ~500–950 mPa·s (100)"],
+                            ["P 701 (PY42)", "100–110 KU (SDS)", "~900–1,450 @ ~200 rpm (~3.5k–4.8k → 1k–1.45k · RH4)", "84% P701 + 0% Base", "RH4: ~2,000–4,000 (10) → ~500–950 mPa·s (100)"],
+                            ["P 709 (PY74)", "Est. 1–30 poise", "100–3,000 mPa·s (RH3/RH4)", "66% P709 + 25% Base", "RH4: ~1,500–3,200 (10) → ~450–850 mPa·s (100)"],
+                            ["P 755 (PY154)", "Est. 1–30 poise", "100–3,000 mPa·s (RH3/RH4)", "56% P755 + 25% Base", "RH4: ~1,500–3,200 (10) → ~450–850 mPa·s (100)"],
+                            ["P 783 (PY83)", "Est. 1–30 poise", "100–3,000 mPa·s (RH3/RH4)", "48% P783 + 27.5% Base", "RH4: ~1,500–3,200 (10) → ~450–850 mPa·s (100)"],
+                            ["P 705 (PR254)", "Est. 1–30 poise", "100–3,000 mPa·s (RH3/RH4)", "42% P705 + 25% Base", "RH3: ~1,200–2,800 (10) → ~350–750 mPa·s (100)"],
+                            ["P 748 (PR112)", "Est. 1–30 poise", "100–3,000 mPa·s (RH3/RH4)", "36% P748 + 27.5% Base", "RH3: ~1,200–2,800 (10) → ~350–750 mPa·s (100)"],
+                            ["P 751 (PR8)", "1–30 poise (SDS)", "100–3,000 mPa·s (RH3/RH4)", "38% P751 + 27.5% Base", "RH3: ~1,200–2,800 (10) → ~350–750 mPa·s (100)"],
+                            ["P 765 (PB15:3)", "1–50 poise (SDS)", "100–5,000 mPa·s (RH3/RH4)", "29% P765 + 30% Base", "RH3: ~1,200–3,480 (10) → ~350–914 mPa·s (100)"],
+                            ["P 731 (PG7)", "1–30 poise (SDS)", "100–3,000 mPa·s (RH3/RH4)", "22% P731 + 30% Base", "RH3: ~1,200–2,800 (10) → ~350–750 mPa·s (100)"],
+                            ["P 768 (PBk7)", "1–50 poise (SDS)", "100–5,000 mPa·s (RH3/RH4)", "27% P768 + 32.5% Base", "RH3/4: ~1,400–3,200 (10) → ~400–850 mPa·s (100)"],
+                            ["P 791 (PV23)", "Est. 1–30 poise", "100–3,000 mPa·s (RH3/RH4)", "72% P791 + 20% Base", "RH3: ~1,200–2,800 (10) → ~350–750 mPa·s (100)"],
+                          ].map(([g, s, r, m, f]) => (
+                            <tr key={g} className="hover:bg-slate-50">
+                              <td className="py-1 px-3 font-bold text-slate-900">{g}</td>
+                              <td className="py-1 px-2.5 font-mono text-slate-600">{s}</td>
+                              <td className="py-1 px-2.5 font-mono font-semibold text-indigo-900">{r}</td>
+                              <td className="py-1 px-2.5 font-mono font-bold text-teal-900">{m}</td>
+                              <td className="py-1 px-3 font-mono font-semibold text-emerald-900">{f}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
                   </div>
                 </div>

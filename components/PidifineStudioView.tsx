@@ -1084,7 +1084,8 @@ export default function PidifineStudioView() {
                             <li>
                               <strong>Rheology &amp; Nozzle Gap Covered by Add-Ons:</strong> Because PDF gives no KU viscosity
                               and pH is 6–8, we add{" "}
-                              <span className="font-mono">{weights.bentoneWbs.toFixed(2)}%</span> WBS (to hit 60–90 KU),{" "}
+                              <span className="font-mono">{weights.bentoneWbs.toFixed(2)}%</span> WBS (to hit 60–90 KU |{" "}
+                              <span className="font-mono">ViscoQC ~1,200–3,500 @ 10 rpm → ~350–950 mPa·s @ 100 rpm</span>),{" "}
                               <span className="font-mono">{weights.talc.toFixed(1)}%</span> Talc +{" "}
                               <span className="font-mono">{(weights.peg400 + weights.coHumectant).toFixed(1)}%</span>{" "}
                               PEG 400/{coHumectantType}, and NaOH-neutralized DELTA-S 5225 (pH 8.0–8.5).

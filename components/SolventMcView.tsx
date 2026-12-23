@@ -90,8 +90,8 @@ export default function SolventMcView() {
               </div>
               <p className="text-slate-200 text-[11px] leading-relaxed">
                 For polar <strong>PEG 400</strong> or polar clear/epoxy systems, hydrophobic{" "}
-                <strong>AEROSIL® R 805</strong> (5% w/w) builds a crystal-clear ~60,000 mPa·s gel
-                (Table 1, p. 4) and outperforms 6–7% AEROSIL 200.
+                <strong>AEROSIL® R 805</strong> (5% w/w) builds a crystal-clear ~60,000 mPa·s gel (already in ViscoQC
+                300 mPa·s units — use high spindle <strong>RH6/RH7 @ 10 rpm</strong>; Table 1, p. 4) and outperforms 6–7% AEROSIL 200.
               </p>
             </div>
 

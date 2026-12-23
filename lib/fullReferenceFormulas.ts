@@ -134,7 +134,7 @@ export const FULL_REF_FORMULAS: Record<string, FullRefCard[]> = {
         ["NaOH 25%", "0.4"],
         ["Total (paper sum)", "99.5"],
       ].map(([item, qty]) => ({ item, qty })),
-      footerNote: "Brookfield 1320 mPa·s (SP4, 60 rpm) · ΔE 0.14 (acrylic), 0.25 (alkyd).",
+      footerNote: "Brookfield 1320 mPa·s (SP4, 60 rpm) [ViscoQC 300 RH4 @ 60 rpm: 1,320 mPa·s] · ΔE 0.14 (acrylic), 0.25 (alkyd).",
     },
     {
       source: "Valspar POS Patent (Ref.)",
@@ -457,7 +457,7 @@ export const FULL_REF_FORMULAS: Record<string, FullRefCard[]> = {
         ["Pigment Green PG 7", "32.0"],
         ["Total", "100.0"],
       ].map(([item, qty]) => ({ item, qty })),
-      footerNote: "Brookfield 1864 mPa·s (SP3, 30 rpm) · ΔE 1.05 (acrylic), 1.73 (alkyd).",
+      footerNote: "Brookfield 1864 mPa·s (SP3, 30 rpm) [ViscoQC 300 RH3 @ 30 rpm: 1,864 mPa·s] · ΔE 1.05 (acrylic), 1.73 (alkyd).",
     },
     {
       source: "Delta Formulation 6 / TDS",
@@ -557,7 +557,7 @@ export const FULL_REF_FORMULAS: Record<string, FullRefCard[]> = {
         ["Hostaperm Violet RL (PV 23)", "30.0"],
         ["Total", "100.0"],
       ].map(([item, qty]) => ({ item, qty })),
-      footerNote: "Brookfield 49 mPa·s (SP2, 30 rpm) · ΔE 0.34.",
+      footerNote: "Brookfield 49 mPa·s (SP2, 30 rpm) [ViscoQC 300 RH2 @ 30 rpm: 49 mPa·s] · ΔE 0.34.",
     },
   ],
 
@@ -592,7 +592,7 @@ export const FULL_REF_FORMULAS: Record<string, FullRefCard[]> = {
         ["Printex 300 (PBk 7)", "20.0"],
         ["Total", "100.0"],
       ].map(([item, qty]) => ({ item, qty })),
-      footerNote: "Grind 90 min to 7 µm! Brookfield 1075 mPa·s.",
+      footerNote: "Grind 90 min to 7 µm! Brookfield 1075 mPa·s [ViscoQC 300 RH3 @ 30 rpm: 1,075 mPa·s].",
     },
     {
       source: "Akzo Nobel Patent (Ex. 7)",
@@ -677,7 +677,7 @@ export const FULL_REF_FORMULAS: Record<string, FullRefCard[]> = {
         ["TiO₂ Rutile 822 (PW 6)", "70.0"],
         ["Total", "100.0"],
       ].map(([item, qty]) => ({ item, qty })),
-      footerNote: "Brookfield 1620 mPa·s (SP2, 30 rpm).",
+      footerNote: "Brookfield 1620 mPa·s (SP2, 30 rpm) [ViscoQC 300 RH2 @ 30 rpm: 1,620 mPa·s].",
     },
     {
       source: "Valspar POS Patent (Ref.)",

@@ -4,6 +4,7 @@ import Link from "next/link";
 import AppNavbar from "./AppNavbar";
 import { DifficultyCategory, PIGMENTS } from "@/lib/colorantsData";
 import {
+  Activity,
   ArrowRight,
   Beaker,
   BookOpen,
@@ -129,7 +130,7 @@ export default function HomeDashboardView() {
                   <div className="text-[10px] text-slate-400 font-semibold">POS Machine Viscosity</div>
                   <div className="text-base font-mono font-bold text-teal-300 mt-0.5">60–90 KU</div>
                   <div className="text-[10px] text-slate-400 mt-0.5">
-                    Cold &lt;20 °C: ≤120 KU · Hot 50 °C: ≥60 KU
+                    ViscoQC 10→100 rpm: ~1,200–3,500 → ~350–950 mPa·s · Cold &lt;20 °C: ≤120 KU · Hot 50 °C: ≥60 KU
                   </div>
                 </div>
                 <div className="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
@@ -309,6 +310,14 @@ export default function HomeDashboardView() {
                 icon: FlaskConical,
                 tone: "border-teal-200 hover:border-teal-500",
                 iconBg: "bg-teal-600 text-white",
+              },
+              {
+                href: "/viscosity-guide",
+                title: "Viscosity & Pumpability Master Guide",
+                desc: "Complete AkzoNobel LSV/MSV/HSV sweet spots, Glidden 300 s⁻¹ nozzle physics, Colanyl MS 531, COROB pump limits, 10–50 °C KU/mPa·s tables, Asian Paints & Delta data + QC Judge.",
+                icon: Activity,
+                tone: "border-indigo-200 hover:border-indigo-500",
+                iconBg: "bg-indigo-600 text-white",
               },
               {
                 href: "/two-base",

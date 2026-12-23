@@ -50,7 +50,7 @@ export const PIDIFINE_OVERALL_HINTS = {
   densityClue:
     "Calculated density from Pigment % + Non-Pigment Solids + Water matches the PDF Density (g/cm³) almost identically for P 755, P 783, P 748, P 751, P 705, P 731, P 765, P 768, and P 721—proving they contain little to no heavy mineral extender (like Akzo Strong Bases). Only P 709 (PY74) and P 701 (PY42) sit slightly denser, pointing to extra dispersant salts or minor clay.",
   noViscosityInPdf:
-    "While TDS PDFs omit viscosity, Pidilite's 5 SDS/MSDS sheets reveal Viscosity @ 30 °C: P 701 (PY42) is 100–110 KU (already near the 120 KU cold pump limit!), P 765/P 768 are 1–50 poise (100–5,000 cPs), and P 731/P 751 are 1–30 poise (100–3,000 cPs). Always bring your final POS batch into 60–90 KU using Bentone WBS pre-gel (≤ 120 KU below 20 °C; ≥ 60 KU at 45–50 °C).",
+    "While TDS PDFs omit viscosity, Pidilite's 5 SDS/MSDS sheets reveal Viscosity @ 30 °C: P 701 (PY42) is 100–110 KU (ViscoQC 300: ~900–1,450 mPa·s @ ~200 rpm / ~3,500–4,800 → ~1,000–1,450 at 10→100 rpm RH4 — already near 120 KU cold cap!), P 765/P 768 are 1–50 poise (ViscoQC 300: 100–5,000 mPa·s RH3/RH4), and P 731/P 751 are 1–30 poise (ViscoQC 300: 100–3,000 mPa·s RH3/RH4). Always lock your final POS batch into 60–90 KU (ViscoQC ~1,200–3,500 @ 10 rpm → ~350–950 mPa·s @ 100 rpm) using Bentone WBS pre-gel.",
   waterBaseAndVoc:
     "Pidilite explicitly designates these grades for 'Water base Paints' (Waterborne), and all 5 SDSs confirm 'Not Hazardous / Non-flammable' (no hazardous Ethylene Glycol disclosure) with 'Protect from frost'. Do NOT assume solventborne alkyd compatibility without a rub-up test, and keep inherited non-pigment solids (~5–20%) inside your ≤ 28 wt% Combined Humectant+Surfactant ceiling.",
   phAndMixing:
@@ -1060,7 +1060,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~68.5% PR101 + ~6.5% non-pigment additives + ~25.0% water (Calculated SG 2.25 vs PDF 2.10–2.16 → zero heavy extender).",
     assumptionFormulationHint:
       "Because P 721 has only a ~6.5% Solids−Pigment gap, we assume it carries light dispersant/humectant and ~25% water with zero mineral clay. At 76% paste dose (~52.1% PR101), inherited additives are only ~4.9% — leaving generous room for 13.5% PEG 400/PPG 725 + 0.6% Bentone WBS (0% Talc) to stop dense SG 5.1 settling.",
-    sdsViscosity30C: "Est. ~100–110 KU (inferred from P 701 oxide SDS)",
+    sdsViscosity30C: "Est. ~100–110 KU (inferred from P 701 oxide SDS) · ViscoQC 300: ~900–1,450 mPa·s @ ~200 rpm (RH4)",
     sdsCompatibilityNote:
       "No individual SDS in folder; based on P 701/Pidifine SDS family: Not Hazardous, Protect from frost, avoid Ammonia/Amines/Direct Strong Base.",
   },
@@ -1074,7 +1074,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~57.5% PY42 + ~15.5% non-pigment solids + ~27.0% water (Calculated SG 1.80 vs PDF 1.87–1.93 → higher solids/salts or minor clay).",
     assumptionFormulationHint:
       "Notice P 701's big ~15.5% Solids−Pigment gap AND higher-than-predicted SG (1.87–1.93 vs. 1.80): we assume Pidilite packed heavy dispersant salts, non-volatile glycol, or minor clay to keep needle-shaped PY42 flowable. At 84% paste (~48.3% PY42), ~13.0% assumed additives/glycol already ride in — so we cap added PEG/PPG to ~11% total to stay under Akzo's 28% film-softening ceiling!",
-    sdsViscosity30C: "100 – 110 KU @ 30 °C (Direct SDS)",
+    sdsViscosity30C: "100 – 110 KU @ 30 °C (Direct SDS) · ViscoQC 300: ~900–1,450 mPa·s @ ~200 rpm (RH4 ~3,500–4,800 → ~1,000–1,450 at 10→100 rpm)",
     sdsCode: "SDS92514 (2020)",
     sdsPath: "/PDFs/Pidilite Pigment Pastes/sds msds/SDS PIDIFINE YELLOW FINE PASTE  701.pdf",
     sdsCompatibilityNote:
@@ -1090,7 +1090,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~25.0% PY74 + ~20.0% non-pigment solids + ~55.0% water (PDF SG 1.13–1.19 > organic calc 1.09 → highest non-pigment solid ratio in line).",
     assumptionFormulationHint:
       "CRITICAL ASSUMPTION FOR PY74: Brochure says 23–27% pigment while PDF says 42–48% % Solid Content — the ~20% gap is the largest in Pidifine! We assume most of that ~20% is polymeric surfactant + non-volatile glycol/humectant (raising SG to 1.16). At 66% paste (~16.5% PY74), you inherit ~13.2% assumed additives + ~36.3% paste water — so we deliberately limit added PEG+PPG (~11–12%) and keep Talc at 10% to avoid breaching 28% combined plasticizers! Check % Solid Content in a lab drying oven (110 °C, 1 h) first.",
-    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 azo SDS)",
+    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 azo SDS) · ViscoQC 300: 100–3,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCompatibilityNote:
       "No individual SDS in folder; based on Pidifine organic SDS family (P 751/P 731): Not Hazardous, Protect from frost, avoid Ammonia/Amines/Direct Strong Base.",
   },
@@ -1104,7 +1104,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~32.5% PY154 + ~10.5% non-pigment additives + ~57.0% water (Calculated SG 1.13 matches PDF 1.13–1.19 → zero heavy extender).",
     assumptionFormulationHint:
       "P 755 has a moderate ~10.5% Solids−Pigment gap and exact density match (1.13 vs 1.13–1.19), so we assume zero mineral extender and ~10.5% surfactant/glycol additives + ~57% water. At 56% paste (~18.2% PY154), only ~5.9% inherited additives enter the batch — leaving clean room for 10% Talc 2 µm + 14.5% PEG/PPG.",
-    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 organic SDS)",
+    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 organic SDS) · ViscoQC 300: 100–3,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCompatibilityNote:
       "No individual SDS in folder; based on Pidifine organic SDS family: Not Hazardous, Protect from frost, avoid Ammonia/Amines/Direct Strong Base.",
   },
@@ -1118,7 +1118,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~37.5% PY83 + ~6.5% non-pigment additives + ~56.0% water (Calculated SG 1.14 matches PDF 1.13–1.19 → zero extender).",
     assumptionFormulationHint:
       "P 783 shows a lean ~6.5% gap and pure organic density (1.14 vs 1.13–1.19): we assume Pidilite used high-efficiency surfactant with minimal non-volatile humectant + ~56% water. At 48% paste (~18.0% PY83), only ~3.1% assumed additives ride in, so we add full 11% Talc + 15% PEG/PPG for strong open-nozzle protection.",
-    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 organic SDS)",
+    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 organic SDS) · ViscoQC 300: 100–3,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCompatibilityNote:
       "No individual SDS in folder; based on Pidifine organic SDS family: Not Hazardous, Protect from frost, avoid Ammonia/Amines/Direct Strong Base.",
   },
@@ -1132,7 +1132,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~45.5% PR254 + ~4.5% non-pigment additives + ~50.0% water (Calculated SG 1.18 aligns with PDF 1.20–1.26 → ultra-pure strong paste).",
     assumptionFormulationHint:
       "P 705 has the tightest gap (~4.5%) in the organic line — we assume an ultra-clean ~45.5% DPP paste with ~4.5% surfactant/glycol and ~50% water. At 42% paste (~19.1% PR254), inherited additives are just ~1.9%, so we formulate freely with 10% Talc + 16% PEG 400/PPG 725 + 1.1% DELTA-S 5225.",
-    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 organic SDS)",
+    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 organic SDS) · ViscoQC 300: 100–3,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCompatibilityNote:
       "No individual SDS in folder; based on Pidifine organic SDS family: Not Hazardous, Protect from frost, avoid Ammonia/Amines/Direct Strong Base.",
   },
@@ -1146,7 +1146,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~39.5% PR112 + ~11.5% non-pigment additives + ~49.0% water (Calculated SG 1.14 matches PDF 1.12–1.18 → pure pre-dispersed paste).",
     assumptionFormulationHint:
       "P 748 shows a mid-sized ~11.5% gap (assumed ~60% surfactant / ~40% glycol) + ~49% water, confirmed extender-free by SG 1.14 vs 1.12–1.18. Because only 36% paste hits our ~14.2% POS PR112 target, assumed additives total ~4.1% — letting 11% Talc + 15% PEG/PPG pass all Akzo & Valspar limits.",
-    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 azo SDS)",
+    sdsViscosity30C: "Est. 1 – 30 poise (inferred from P 751 azo SDS) · ViscoQC 300: 100–3,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCompatibilityNote:
       "No individual SDS in folder; based on P 751 azo SDS: Not Hazardous, Protect from frost, avoid Ammonia/Amines/Direct Strong Base.",
   },
@@ -1160,7 +1160,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~37.5% PR8 + ~6.5% non-pigment additives + ~56.0% water (Calculated SG 1.14 matches PDF 1.13–1.19).",
     assumptionFormulationHint:
       "P 751 has a lean ~6.5% additive gap + ~56% assumed water (SG 1.14 matches 1.13–1.19). At 38% paste (~14.3% PR8), only ~2.5% inherited additives enter the batch, giving full headroom to build 11% Talc 2 µm + 0.5% Bentone WBS + 15% PEG/PPG anti-drying protection.",
-    sdsViscosity30C: "1 – 30 poise @ 30 °C (Direct SDS)",
+    sdsViscosity30C: "1 – 30 poise @ 30 °C (Direct SDS) · ViscoQC 300: 100 – 3,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCode: "SDS92514 (2017)",
     sdsPath: "/PDFs/Pidilite Pigment Pastes/sds msds/PIDIFINE RED FINE PASTE P 751.pdf",
     sdsCompatibilityNote:
@@ -1176,7 +1176,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~37.5% PB15:3 + ~5.5% non-pigment additives + ~57.0% water (Calculated SG 1.17 matches PDF 1.13–1.19 → zero heavy Talc/filler!).",
     assumptionFormulationHint:
       "P 765's narrow ~5.5% gap and 1.13–1.19 density prove Pidilite put ZERO heavy Talc inside — we assume ~5.5% dispersant/humectant + ~57% water. Because we dilute 29% P 765 to ~10.9% PB15:3, inherited additives are only ~1.6%, so we add 12% Talc 2 µm + 15.8% PEG 400/PPG 725 to beat Phthalo Blue's #1 nozzle-plugging tendency.",
-    sdsViscosity30C: "1 – 50 poise @ 30 °C (Direct SDS)",
+    sdsViscosity30C: "1 – 50 poise @ 30 °C (Direct SDS) · ViscoQC 300: 100 – 5,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCode: "SDS92513 (2020)",
     sdsPath: "/PDFs/Pidilite Pigment Pastes/sds msds/PIDIFINE BLUE FINE PASTE P 765.pdf",
     sdsCompatibilityNote:
@@ -1192,7 +1192,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~52.5% PG7 + ~9.5% non-pigment additives + ~38.0% water (Calculated SG 1.39 sits centered inside PDF 1.36–1.42!).",
     assumptionFormulationHint:
       "P 731 is ultra-concentrated (assumed 52.5% PG7 + 9.5% additives/glycol + 38% water; SG 1.39 matches 1.36–1.42). Using only 22% paste gives ~11.6% PG7 with just ~2.1% assumed additives and ~8.4% paste water — leaving ~47% free water headroom for Talc 2 µm, WBS, PEG/PPG, and extra defoamer.",
-    sdsViscosity30C: "1 – 30 poise @ 30 °C (Direct SDS)",
+    sdsViscosity30C: "1 – 30 poise @ 30 °C (Direct SDS) · ViscoQC 300: 100 – 3,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCode: "SDS92525 (2020)",
     sdsPath: "/PDFs/Pidilite Pigment Pastes/sds msds/PIDIFINE GREEN FINE PASTE  731.pdf",
     sdsCompatibilityNote:
@@ -1208,7 +1208,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "~37.5% PBk7 + ~6.5% non-pigment additives + ~56.0% water (Calculated SG 1.22 fits PDF 1.17–1.23!).",
     assumptionFormulationHint:
       "P 768 has a ~6.5% additive gap + ~56% water (calc SG 1.22 fits 1.17–1.23, confirming pure carbon black with no mineral clay). Using 27% paste (~10.1% PBk7) introduces only ~1.8% assumed additives, so we add 13% Talc 2 µm + 0.5% WBS + 15.5% PEG/PPG and skip 90-minute black milling.",
-    sdsViscosity30C: "1 – 50 poise @ 30 °C (Direct SDS)",
+    sdsViscosity30C: "1 – 50 poise @ 30 °C (Direct SDS) · ViscoQC 300: 100 – 5,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCode: "SDS92516 (2020)",
     sdsPath: "/PDFs/Pidilite Pigment Pastes/sds msds/MSDS PIDIFINE BLACK FINE PASTE 768.pdf",
     sdsCompatibilityNote:
@@ -1224,7 +1224,7 @@ export const PIDIFINE_RAW_EVIDENCE: Record<string, PidifineRawEvidence> = {
       "Low 10–15% PV23 concentration matches POS strength closely — verify oven solids (110 °C) and pH on physical sample.",
     assumptionFormulationHint:
       "HIGHEST ASSUMPTION GRADE: Because there is NO PDF in your folder for P 791, we ONLY know Brochure Pigment = 10–15% and L:7/7, W:4/4. We ASSUME ~24% total solids (~11.5% dispersant/glycol gap + ~76% water) and SG ~1.11! At 72% paste (~9.0% PV23), inherited water (~54.7%) leaves only ~7.6% free water room — run a 110 °C oven solids check on P 791 before scaling.",
-    sdsViscosity30C: "Est. 1 – 30 poise (inferred from organic SDSs)",
+    sdsViscosity30C: "Est. 1 – 30 poise (inferred from organic SDSs) · ViscoQC 300: 100–3,000 mPa·s (RH3/RH4 @ 30 °C)",
     sdsCompatibilityNote:
       "No individual PDF/SDS in folder; follow Pidifine organic SDS rules: Protect from frost, avoid Ammonia/Amines/Direct Strong Base.",
   },

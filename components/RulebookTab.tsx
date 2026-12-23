@@ -83,7 +83,7 @@ export default function RulebookTab() {
             </h2>
           </div>
           <span className="text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30 px-2.5 py-0.5 rounded-full">
-            POS Dispenser Limit: ≤ 120 KU (&lt; 20 °C) · Target 60–90 KU
+            POS Dispenser Limit: ≤ 120 KU (&lt; 20 °C) · Target 60–90 KU · ViscoQC 100 rpm ~350–950 mPa·s
           </span>
         </div>
 
@@ -92,6 +92,9 @@ export default function RulebookTab() {
           <div className="bg-white border border-sky-200 rounded-lg p-3">
             <div className="font-bold text-slate-900">1. POS Machine Pump Capability</div>
             <div className="font-mono text-sm font-bold text-red-700 mt-0.5">Hard Cap: ≤ 120 KU</div>
+            <div className="text-[10.5px] font-mono font-semibold text-indigo-800">
+              ViscoQC 300 Cold Cap: ≤ ~2,000–2,600 mPa·s (@ 200 rpm) · ≤ ~1,500–2,000 (100 rpm)
+            </div>
             <p className="text-[11px] text-slate-600 mt-1">
               Standard POS dispenser pumps cannot reliably pump above <strong>120 KU</strong>. Even in winter (&lt; 10–20 °C), viscosity must stay below <strong>120 KU</strong>.
             </p>
@@ -99,6 +102,9 @@ export default function RulebookTab() {
           <div className="bg-white border border-sky-200 rounded-lg p-3">
             <div className="font-bold text-slate-900">2. Cold Weather (&lt; 10–20 °C) Rule</div>
             <div className="font-mono text-sm font-bold text-teal-800 mt-0.5">Target ≤ 90 KU (Soujanya: 75 ± 15)</div>
+            <div className="text-[10.5px] font-mono font-semibold text-indigo-800">
+              ViscoQC @ 25–30 °C (RH3/RH4): ~1,200–3,500 (10 rpm) → ~350–950 mPa·s (100 rpm)
+            </div>
             <p className="text-[11px] text-slate-600 mt-1">
               Viscosity rises as temperature drops. Keeping your batch at <strong>75 ± 15 KU (≤ 90 KU)</strong> ensures it stays <strong>≤ 90–120 KU</strong> even below <strong>10–20 °C</strong>.
             </p>
@@ -106,6 +112,9 @@ export default function RulebookTab() {
           <div className="bg-white border border-sky-200 rounded-lg p-3">
             <div className="font-bold text-slate-900">3. Hot Weather (45–50 °C) Rule</div>
             <div className="font-mono text-sm font-bold text-amber-800 mt-0.5">Floor ≥ 60 KU (Never &lt; 60 KU)</div>
+            <div className="text-[10.5px] font-mono font-semibold text-indigo-800">
+              ViscoQC 300 Floor: ≥ ~140–190 mPa·s (@ 200 rpm) · 10 rpm Rest ≥ 500–650 mPa·s
+            </div>
             <p className="text-[11px] text-slate-600 mt-1">
               Viscosity thins in hot weather. Even at <strong>45–50 °C</strong>, viscosity must stay <strong>≥ 60 KU</strong> so colorant doesn&apos;t drip from open nozzles or settle.
             </p>

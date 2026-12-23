@@ -446,6 +446,7 @@ export default function FormulatorApp() {
           <div className="grid grid-cols-4 gap-3 text-xs border border-slate-400 p-3">
             <div>Final pH: _________</div>
             <div>Stormer KU: _______</div>
+            <div>ViscoQC (10/100 rpm): ____ / ____ mPa·s</div>
             <div>ΔE Acrylic: _______</div>
             <div>{paintSystem === "water" ? "ΔE Distemper/PVA: ____" : "ΔE Alkyd: _________"}</div>
             <div>Syringe 18h: ______</div>
@@ -585,7 +586,9 @@ export default function FormulatorApp() {
                           <Thermometer className="w-3 h-3" /> &lt; {pigment.maxMillTempC} °C
                         </span>
                         <span>·</span>
-                        <span className="font-medium text-teal-800">60–90 KU (ideal 60–80)</span>
+                        <span className="font-medium text-teal-800">
+                          60–90 KU (ideal 60–80) · ViscoQC 300: ~1,200–3,500 (10 rpm) → ~350–950 mPa·s (100 rpm)
+                        </span>
                         <span>·</span>
                         <span className="font-medium text-teal-800">pH 8.4–8.9</span>
                       </div>

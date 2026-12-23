@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -25,6 +26,11 @@ import {
 } from "lucide-react";
 import AppNavbar from "./AppNavbar";
 import FinalBatchViscosityPanel from "./FinalBatchViscosityPanel";
+import {
+  LOAD_CALC_RECIPE_STORAGE_KEY,
+  PENDING_EXPERIMENT_STORAGE_KEY,
+} from "./ExperimentsPageView";
+import type { ExperimentRecord } from "@/lib/experimentTypes";
 import { DifficultyCategory } from "@/lib/colorantsData";
 import {
   evaluatePidifineRecipe,
@@ -83,6 +89,7 @@ const CATEGORY_LABEL: Record<DifficultyCategory, string> = {
 };
 
 export default function PidifineLowTintView() {
+  const router = useRouter();
   // Default to P721 Red Oxide (user's example: 1–5% Red Oxide into Talc Ready Base)
   const [selectedId, setSelectedId] = useState<string>("P721");
   const spec = useMemo(
@@ -199,6 +206,66 @@ export default function PidifineLowTintView() {
     setBlend(getRecommendedBlendForBase(spec, extenderBase, pastePct));
   };
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const raw = window.sessionStorage.getItem(LOAD_CALC_RECIPE_STORAGE_KEY);
+    if (!raw) return;
+    window.sessionStorage.removeItem(LOAD_CALC_RECIPE_STORAGE_KEY);
+    try {
+      const rec = JSON.parse(raw) as ExperimentRecord;
+      if (rec.pasteId && PIDIFINE_PASTES.some((p) => p.id === rec.pasteId)) {
+        setSelectedId(rec.pasteId);
+      }
+      if (rec.extenderBase) setExtenderBase({ ...rec.extenderBase });
+      if (rec.blend) setBlend({ ...rec.blend });
+      if (rec.batchSizeG) setBatchSizeG(rec.batchSizeG);
+      if (rec.talcGrade) setTalcGrade(rec.talcGrade);
+      if (rec.coHumectantType) setCoHumectantType(rec.coHumectantType);
+      if (rec.paintSystem) setPaintSystem(rec.paintSystem);
+      if (rec.preGelConcPct) setPreGelConcPct(rec.preGelConcPct);
+      if (typeof rec.usePreGel === "boolean") setUseBasePreGel(rec.usePreGel);
+    } catch {
+      // ignore invalid reload payload
+    }
+  }, []);
+
+  const handleSendToExperimentsDb = () => {
+    if (typeof window === "undefined") return;
+    const payload = {
+      title: `${spec.pidifineCode} (${spec.pigmentCode}) @ ${blend.pasteWt}% Paste + ${blend.extenderBaseWt}% ${extenderBase.name}`,
+      studioPage: "pidifine-1pct",
+      targetScope: "finished-colorant",
+      pasteId: spec.id,
+      pasteCode: spec.pidifineCode,
+      pasteName: spec.name,
+      pigmentCode: spec.pigmentCode,
+      extenderBase,
+      blend,
+      batchSizeG,
+      talcGrade,
+      coHumectantType,
+      paintSystem,
+      preGelConcPct,
+      usePreGel: useBasePreGel,
+      expandedWeights: {
+        ...expandedWeights,
+        freeWaterAddedPct: evalResult.freeWaterAddedPct,
+        totalWaterPct: evalResult.totalWaterPct,
+        actualPigmentPct: evalResult.actualPigmentPct,
+        totalParticulateSolidsPct: evalResult.totalParticulateSolidsPct,
+        totalFilmPlasticizingLiquidsPct: evalResult.totalFilmPlasticizingLiquidsPct,
+        solidsToLiquidsWt: evalResult.solidsToLiquidsWt,
+        talcToPegWt: evalResult.talcToPegWt,
+        theoreticalSg: Number(evalResult.estDensity.toFixed(3)),
+        passCount: evalResult.passCount,
+        warnCount: evalResult.warnCount,
+        failCount: evalResult.failCount,
+      },
+    };
+    window.sessionStorage.setItem(PENDING_EXPERIMENT_STORAGE_KEY, JSON.stringify(payload));
+    router.push("/experiments");
+  };
+
   const grams = (pct: number) => {
     const g = (pct / 100) * batchSizeG;
     return batchSizeG >= 1000 ? g.toFixed(1) : g.toFixed(2);
@@ -292,6 +359,13 @@ export default function PidifineLowTintView() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              onClick={handleSendToExperimentsDb}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1.5 rounded-lg shadow-sm cursor-pointer"
+            >
+              Send Recipe to Lab DB ↗
+            </button>
             <Link
               href="/pidifine-extender"
               className="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold px-3 py-1.5 rounded-lg"
