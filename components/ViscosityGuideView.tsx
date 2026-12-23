@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -22,10 +22,10 @@ import {
 } from "lucide-react";
 import AppNavbar from "./AppNavbar";
 import HumectantGuidePanel from "./HumectantGuidePanel";
+import LiveViscosityGuardrailsPanel from "./LiveViscosityGuardrailsPanel";
 import SettlementGuidePanel from "./SettlementGuidePanel";
 import SurfactantTitrationPanel from "./SurfactantTitrationPanel";
 
-type CheckMode = "extender40" | "finishedOrganic" | "finishedOxide";
 type PartId = "part0" | "part1" | "part2" | "part3" | "part4" | "part5" | "part6";
 
 const ALL_PART_IDS: PartId[] = [
@@ -272,15 +272,9 @@ const VISCOSITY_FAQS: ViscosityFaqItem[] = [
 ];
 
 export default function ViscosityGuideView() {
-  // Interactive Lab Bench Judge state
-  const [checkMode, setCheckMode] = useState<CheckMode>("finishedOrganic");
-  const [roomKu, setRoomKu] = useState<number>(78);
-  const [coldKu, setColdKu] = useState<number>(102);
-  const [hotKu, setHotKu] = useState<number>(64);
-  const [vis10, setVis10] = useState<number>(2400);
-  const [vis100, setVis100] = useState<number>(620);
   const [openFaqIds, setOpenFaqIds] = useState<string[]>([]);
   const [openParts, setOpenParts] = useState<PartId[]>([]);
+  const [showMasterRefTable, setShowMasterRefTable] = useState<boolean>(false);
 
   const togglePart = (id: PartId) => {
     setOpenParts((prev) =>
@@ -319,162 +313,6 @@ export default function ViscosityGuideView() {
     );
   };
 
-  const labVerdict = useMemo(() => {
-    const ratio = vis100 > 0 ? Number((vis10 / vis100).toFixed(2)) : 0;
-    const issues: { level: "ok" | "warn" | "fail"; title: string; fix: string }[] = [];
-
-    if (checkMode === "extender40") {
-      // Judging neat 40% Extender Drum against Colanyl MS 531 (1,000-2,000 mPa.s)
-      if (vis100 >= 1000 && vis100 <= 2000) {
-        issues.push({
-          level: "ok",
-          title: `100 rpm Pump Flow (${vis100} mPa·s) is inside Colanyl® MS 531 (1,000–2,000 mPa·s)`,
-          fix: "Matches your proven 40% Talc 2 µm scan (1,074 mPa·s). Holds Talc in drum storage without sludging.",
-        });
-      } else if (vis100 < 1000) {
-        issues.push({
-          level: "warn",
-          title: `100 rpm (${vis100} mPa·s) dropped below Colanyl® MS 531 1,000 mPa·s floor`,
-          fix: "Risk of slow Talc settling in bulk storage drums (like 5 µm 891.6 mPa·s). Switch to 2 µm Talc or boost WBS by +0.15–0.20%.",
-        });
-      } else {
-        issues.push({
-          level: "warn",
-          title: `100 rpm (${vis100} mPa·s) is above 2,000 mPa·s`,
-          fix: "Heavy to pump out of bulk drums cleanly; reduce Bentone WBS (1.6% → 1.35%) or let down with extra DM water/PEG.",
-        });
-      }
-
-      if (vis10 >= 2500 && vis10 <= 6000) {
-        issues.push({
-          level: "ok",
-          title: `10 rpm Storage Hold (${vis10} mPa·s) is ideal for a 40% Talc drum`,
-          fix: "Your 40% 2 µm base measured 4,560 mPa·s at 10 rpm — prevents hard mineral settling overnight.",
-        });
-      } else if (vis10 < 2500) {
-        issues.push({
-          level: "warn",
-          title: `10 rpm Rest (${vis10} mPa·s) may allow 40% Talc settling over weeks`,
-          fix: "Verify 8% Bentone WBS pre-gel was sheared properly or boost WBS +0.15%.",
-        });
-      } else {
-        issues.push({
-          level: "warn",
-          title: `10 rpm Rest (${vis10} mPa·s) is very thick (> 6,000 mPa·s)`,
-          fix: "Dilute carefully when blending with Pidifine paste so finished batch doesn't exceed 120 KU.",
-        });
-      }
-    } else {
-      // Judging Finished POS Colorant (either 40% Base + Pidifine Paste OR 25% Ready Base + 1-5% Paste)
-      if (roomKu >= 60 && roomKu <= 90) {
-        issues.push({
-          level: "ok",
-          title: `Room Stormer (${roomKu} KU) passes Soujanya (75 ± 15 KU) & Akzo MSV`,
-          fix:
-            roomKu >= 70 && roomKu <= 85
-              ? "Dead-center in the 70–85 KU commercial sweet spot!"
-              : "Inside 60–90 KU — wait 24 h after milling before final lock (WBS builds ~5–10% overnight).",
-        });
-      } else if (roomKu < 60) {
-        issues.push({
-          level: "fail",
-          title: `Room Stormer (${roomKu} KU) is TOO LOW (< 60 KU)`,
-          fix: "Will drip from open nozzles and settle pigment! Stir in +0.10–0.15% Bentone WBS Pre-Gel and re-check after 24 h.",
-        });
-      } else {
-        issues.push({
-          level: "warn",
-          title: `Room Stormer (${roomKu} KU) is ABOVE 90 KU`,
-          fix: "Risk of air trapping and crossing 120 KU in winter. Cut Bentone WBS by 0.10–0.20% or dilute within water/PEG rules.",
-        });
-      }
-
-      if (coldKu <= 90) {
-        issues.push({
-          level: "ok",
-          title: `Cold < 20 °C (${coldKu} KU) passes strict ≤ 90 KU winter target`,
-          fix: "Zero risk of pump starvation on cold mornings.",
-        });
-      } else if (coldKu <= 120) {
-        issues.push({
-          level: "ok",
-          title: `Cold < 20 °C (${coldKu} KU) stays inside ≤ 120 KU dispenser hard cap`,
-          fix: "Pumpable, though keep room KU ≤ 80 so deep winter (< 10 °C) stays comfortable.",
-        });
-      } else {
-        issues.push({
-          level: "fail",
-          title: `Cold < 20 °C (${coldKu} KU) EXCEEDS 120 KU Dispenser Limit!`,
-          fix: "COROB piston/bellows pumps will starve, cavitate, and mis-dose! Reduce Bentone WBS and verify PPG 725/PEG co-humectant ratio.",
-        });
-      }
-
-      if (hotKu >= 60) {
-        issues.push({
-          level: "ok",
-          title: `Hot 45–50 °C (${hotKu} KU) stays above 60 KU anti-drip floor`,
-          fix: "Open nozzles will not leak onto tint plates in summer heat.",
-        });
-      } else {
-        issues.push({
-          level: "fail",
-          title: `Hot 45–50 °C (${hotKu} KU) drops BELOW 60 KU!`,
-          fix: "Nozzle dripping & settling in hot warehouse! Raise Bentone WBS slightly (+0.10–0.15%) or Talc carrier.",
-        });
-      }
-
-      const max10 = checkMode === "finishedOxide" ? 4500 : 3500;
-      if (vis10 >= 650 && vis10 <= max10) {
-        issues.push({
-          level: "ok",
-          title: `ViscoQC 10 rpm (${vis10} mPa·s) is inside Akzo Ideal LSV (650–4,000 mPa·s)`,
-          fix: "Strong anti-settling web when machine sits idle overnight.",
-        });
-      } else if (vis10 < 500) {
-        issues.push({
-          level: "fail",
-          title: `ViscoQC 10 rpm (${vis10} mPa·s) is below Akzo 500 mPa·s LSV floor`,
-          fix: "Dense Talc/Oxides will sink in unstirred canisters. Add 8% Bentone WBS pre-gel.",
-        });
-      } else if (vis10 > 6000) {
-        issues.push({
-          level: "fail",
-          title: `ViscoQC 10 rpm (${vis10} mPa·s) exceeds Akzo 6,000 mPa·s preferred ceiling`,
-          fix: "High pump start-up pressure! Reduce Bentone WBS or check for partial flocculation.",
-        });
-      } else {
-        issues.push({
-          level: "ok",
-          title: `ViscoQC 10 rpm (${vis10} mPa·s) is inside Akzo acceptable band (500–6,000 mPa·s)`,
-          fix: "Monitor overnight canister hold & first-drop repeatability.",
-        });
-      }
-
-      const max100 = checkMode === "finishedOxide" ? 1100 : 950;
-      if (vis100 >= 300 && vis100 <= max100) {
-        issues.push({
-          level: "ok",
-          title: `ViscoQC 100 rpm (${vis100} mPa·s) matches commercial pumpability (Asian Paints Deep Blue = 913.6 mPa·s)`,
-          fix: "Thins cleanly under dispenser valve shear with low seal wear.",
-        });
-      } else if (vis100 < 200) {
-        issues.push({
-          level: "fail",
-          title: `ViscoQC 100 rpm (${vis100} mPa·s) is dangerously runny`,
-          fix: "Piston pump seal slippage & nozzle spit/drip risk. Raise base solids or WBS.",
-        });
-      } else {
-        issues.push({
-          level: "warn",
-          title: `ViscoQC 100 rpm (${vis100} mPa·s) is stiffer than ~950–1,100 mPa·s target`,
-          fix: "Check cold < 20 °C KU carefully; trim WBS or HEC slightly (never exceed 0.2% HEC).",
-        });
-      }
-    }
-
-    return { ratio, issues };
-  }, [checkMode, roomKu, coldKu, hotKu, vis10, vis100]);
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <AppNavbar activeSection="viscosity-guide" />
@@ -501,6 +339,18 @@ export default function ViscosityGuideView() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowMasterRefTable(true);
+                  setTimeout(() => {
+                    document.getElementById("vis-master-table")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  }, 40);
+                }}
+                className="bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5" /> Master Quick Table
+              </button>
               <a
                 href="#vis-faq"
                 className="bg-amber-600 hover:bg-amber-500 px-3 py-1.5 rounded-lg font-semibold inline-flex items-center gap-1"
@@ -626,6 +476,260 @@ export default function ViscosityGuideView() {
               </div>
             ))}
           </div>
+        </section>
+
+        {/* ==================== TOP MASTER QUICK-REFERENCE TABLE DROPDOWN ==================== */}
+        <section id="vis-master-table" className="scroll-mt-20 bg-white border-2 border-emerald-400 rounded-xl shadow-sm overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowMasterRefTable((v) => !v)}
+            className="w-full px-5 py-3.5 bg-gradient-to-r from-emerald-950 via-teal-950 to-slate-900 text-white flex flex-wrap items-center justify-between gap-2 text-left cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <Layers className="w-4 h-4 text-emerald-300 shrink-0" />
+              <div>
+                <div className="font-bold text-sm">
+                  Master Quick-Reference Table — LSV, MSV, HSV, Ratio &amp; Stability (Pidifine + 40% Talc 2 µm)
+                </div>
+                <div className="text-[11px] text-emerald-200">
+                  All patent rules + ViscoQC 300 (RH3/RH4) + Stormer KU + Stability limits in 1 single table — click to expand
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-[11px] font-bold">
+              <span className="bg-emerald-800/80 border border-emerald-600 px-2.5 py-0.5 rounded-full">
+                {showMasterRefTable ? "Hide Table ▲" : "Open Master Table ▼"}
+              </span>
+            </div>
+          </button>
+
+          {showMasterRefTable && (
+            <div className="p-4 sm:p-5 space-y-4 text-xs">
+              <div className="rounded-lg border border-teal-200 bg-teal-50/60 px-3.5 py-2.5 text-[11px] text-teal-950 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong>Reminder:</strong> Your neat <strong>40% Talc 2 µm Base Drum</strong> alone runs thicker (
+                  <strong className="font-mono">4,560 → 1,074 mPa·s @ 30 °C</strong>, RH4, Ratio{" "}
+                  <strong className="font-mono">4.25:1</strong>) because it dilutes when mixed with Pidifine paste + water + PEG/PPG.
+                  Targets below apply to your <strong>final blended colorant</strong> for <strong>SANTINT A3-Max</strong>.
+                </span>
+                <div className="flex flex-wrap gap-1.5 shrink-0">
+                  <a
+                    href="#accelerated-oven-guide"
+                    onClick={() => openPartForHash("#accelerated-oven-guide")}
+                    className="rounded bg-indigo-700 hover:bg-indigo-600 px-2.5 py-1 text-[10px] font-bold text-white"
+                  >
+                    Read 7-Day Stability &amp; PDF Refs ↓
+                  </a>
+                  <Link
+                    href="/viscosity-docs?tab=akzo"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded bg-teal-800 hover:bg-teal-700 px-2.5 py-1 text-[10px] font-bold text-white"
+                  >
+                    Full Patent Study Page ↗
+                  </Link>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                <table className="w-full min-w-[1060px] text-[11px] text-left">
+                  <thead className="bg-slate-900 text-white text-[10px] uppercase">
+                    <tr>
+                      <th className="py-2.5 px-3 w-[12%]">Zone / Check</th>
+                      <th className="py-2.5 px-2.5 w-[15%]">Patent / Original Unit</th>
+                      <th className="py-2.5 px-2.5 w-[16%] bg-emerald-950">ViscoQC 300 Target (25–30 °C)</th>
+                      <th className="py-2.5 px-2.5 w-[14%]">Stormer KU / Physics</th>
+                      <th className="py-2.5 px-2.5 w-[11%]">Spindle &amp; Torque</th>
+                      <th className="py-2.5 px-2.5 w-[11%]">If Too Low</th>
+                      <th className="py-2.5 px-2.5 w-[11%]">If Too High</th>
+                      <th className="py-2.5 px-3 w-[10%]">Shop Fix</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 align-top">
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">
+                        1. LSV — Low Shear
+                        <span className="block font-normal text-[10px] text-slate-500">Sitting still / storage</span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        <strong>AkzoNobel EP2716721A1</strong> (<span className="font-mono">0.01 s⁻¹</span>): Sweet spot{" "}
+                        <strong>650–4,000</strong> · Pref Max <strong>≤ 6,000 mPa·s</strong>
+                      </td>
+                      <td className="py-2.5 px-2.5 font-mono text-emerald-950 bg-emerald-50/40">
+                        <strong>@ 10 rpm:</strong>
+                        <span className="block">• Full POS (40% Talc): <strong>1,800–3,500</strong> (AP 3,480)</span>
+                        <span className="block">• Oxides (P 721/701): <strong>2,000–4,500</strong></span>
+                        <span className="block">• 1–5% Base: <strong>1,200–2,500</strong></span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        Holds Talc &amp; SG 5.1 oxides suspended (Stokes&apos; Law) &amp; locks open tips.
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        <strong>RH3</strong> (25% / light) · <strong>RH4</strong> (40% organics, oxides) · Torque{" "}
+                        <strong>15–85%</strong>
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-amber-50/30 text-amber-950">
+                        &lt; 500–650: settling, hard cake &amp; nozzle drip.
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-rose-50/30 text-rose-950">
+                        &gt; 6,000: piston intake lag &amp; first-drop pressure spike.
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        Low → +0.15–0.25% <strong>8% WBS Pre-Gel</strong>. High → free DM water / trim WBS.
+                      </td>
+                    </tr>
+
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">
+                        2. MSV — Medium Shear
+                        <span className="block font-normal text-[10px] text-slate-500">Stirring &amp; shelf body</span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        <strong>Akzo:</strong> 60–80 KU (max 120)<br />
+                        <strong>Soujanya:</strong> 75 ± 15 KU (60–90)<br />
+                        <strong>Delta Ref:</strong> 1,075–1,864 mPa·s (30–60 rpm)
+                      </td>
+                      <td className="py-2.5 px-2.5 font-mono text-emerald-950 bg-emerald-50/40">
+                        <strong>@ 30–50 rpm:</strong>
+                        <span className="block">• Full POS / Oxides: <strong>1,000–1,850</strong> (AP 1,726)</span>
+                        <span className="block">• 1–5% Base: <strong>500–1,000</strong></span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        <strong>Stormer 200 rpm:</strong>
+                        <span className="block">• Room: <strong>70–85 KU</strong> (60–90)</span>
+                        <span className="block">• Cold &lt;20 °C: <strong>≤ 90</strong> (Cap <strong>≤ 120 KU</strong>)</span>
+                        <span className="block">• Hot 50 °C: <strong>≥ 60 KU</strong></span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        RH3 / RH4 (same spindle). Always <strong>wait 24 h</strong> after mixing!
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-amber-50/30 text-amber-950">
+                        &lt; 60 KU: watery top syneresis &amp; hot summer tip drip.
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-rose-50/30 text-rose-950">
+                        &gt; 90 KU room / &gt; 120 KU cold: traps air foam &amp; A3-Max starves.
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        Chill Oxides (P 701) to 15–18 °C for 2 h to verify ≤ 120 KU.
+                      </td>
+                    </tr>
+
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">
+                        3. HSV — High Shear
+                        <span className="block font-normal text-[10px] text-slate-500">Fast valve pumping</span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        <strong>Akzo (10,000 s⁻¹):</strong> 20–400 overall (Organics 20–100 · Oxides 500–700)<br />
+                        <strong>Glidden:</strong> 300 s⁻¹ @ 3 mm nozzle
+                      </td>
+                      <td className="py-2.5 px-2.5 font-mono text-emerald-950 bg-emerald-50/40">
+                        <strong>@ 100 rpm (proxy):</strong>
+                        <span className="block">• Full POS / Oxides: <strong>500–950</strong> (AP 913.6)</span>
+                        <span className="block">• 1–5% Base: <strong>350–750</strong></span>
+                        <span className="block">• Hard Ceiling: <strong>≤ 1,100</strong></span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        100 rpm (~21–40 s⁻¹) is ~300× slower than 10,000 s⁻¹ — AP 913.6 projects to ~26–37 mPa·s @ 10k s⁻¹!
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        RH3 max 850 (1,000 = 100% EEEE); RH4 safe up to 1,700 mPa·s.
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-amber-50/30 text-amber-950">
+                        &lt; 200: slips past P1.1 piston seals &amp; spits on shut-off.
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-rose-50/30 text-rose-950">
+                        &gt; 1,100: wears valve seals &amp; ruins 0.015 ml shots.
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        Keep <strong>HEC = 0%</strong>! Use DELTA-S + Bentone WBS + 2 µm Talc only.
+                      </td>
+                    </tr>
+
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">
+                        4. Shear Ratio &amp; Rebuild
+                        <span className="block font-normal text-[10px] text-slate-500">Thixotropy curve</span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        <strong>Glidden:</strong> Recovers in <strong>15 min</strong>.<br />
+                        <strong>Delta:</strong> +11.6–22.7% build over <strong>24 h</strong>.
+                      </td>
+                      <td className="py-2.5 px-2.5 font-mono text-emerald-950 bg-emerald-50/40">
+                        <strong>10 ÷ 100 rpm:</strong>
+                        <span className="block"><strong>3.0 : 1 to 5.0 : 1</strong></span>
+                        <span className="block">(AP 3.81:1 · 40% 2µm 4.25:1)</span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        Proves Bentone clay thins 3–5× during A3-Max pumping and rebuilds cleanly at rest.
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        200 mL cup @ 70 mm fill line · pin groove submerged.
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-amber-50/30 text-amber-950">
+                        &lt; 2.0:1: too watery (settles) OR high HEC (stays stiff).
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-rose-50/30 text-rose-950">
+                        &gt; 6.5:1: heavy jelly snap — check 1st small shot accuracy.
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        Wait 24 h before final trim; never trim at 0 h off HSD.
+                      </td>
+                    </tr>
+
+                    <tr>
+                      <td className="py-2.5 px-3 font-bold text-slate-900">
+                        5. 7-Day Stability &amp; Settling
+                        <span className="block font-normal text-[10px] text-slate-500">50–55 °C glass jar</span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        <strong>Valspar:</strong> 50 °C × 14 d<br />
+                        <strong>Sherwin / Evonik:</strong> 60 °C drift &lt; 5 KU · Paint drop &lt; 10 KU
+                      </td>
+                      <td className="py-2.5 px-2.5 font-mono text-emerald-950 bg-emerald-50/40">
+                        <strong>Cool to 25 °C (No stir first!):</strong>
+                        <span className="block">• Top 10 rpm drift: <strong>≤ ±15–20%</strong></span>
+                        <span className="block">• Bottom 30%: <strong>≤ 2–4×</strong> Top</span>
+                        <span className="block">• 30 s Stir Recovery: <strong>≥ 85–90%</strong></span>
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        Eye check first: Water puddle = Syneresis; Amber oil = PPG/Surfactant bleed; 75 µm film dries hard.
+                      </td>
+                      <td className="py-2.5 px-2.5 text-slate-700">
+                        Glass jar (&lt; 0.5 g wt loss) · Spatula probe before decanting!
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-amber-50/30 text-amber-950">
+                        Top -20 to -40% + recovers in 30 s = soft settling (+WBS Pre-Gel).
+                      </td>
+                      <td className="py-2.5 px-2.5 bg-rose-50/30 text-rose-950">
+                        Top -30 to -60% amber oil = cut PPG; Rock cake (EEEE) = boost DELTA-S + 2 µm Talc.
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-700">
+                        Keep Plastics ≤ 23.5% (28% max), Surf ≤ 13%, Hegman ≥ 7.0.
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rounded-xl bg-slate-900 text-slate-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div>
+                  <strong className="text-emerald-300">Daily 4-Number Checklist:</strong>{" "}
+                  <strong>10 rpm:</strong> `1,800–3,500` Organics (`2,000–4,500` Oxides) ·{" "}
+                  <strong>100 rpm:</strong> `500–950 mPa·s` (`≤ 1,100`) ·{" "}
+                  <strong>Ratio:</strong> `3.0–5.0 : 1` (`0% HEC`) ·{" "}
+                  <strong>Stormer (24 h):</strong> `70–85 KU` Room / `≤ 120 KU` Cold / `≥ 60 KU` Hot.
+                </div>
+                <a
+                  href="#accelerated-oven-guide"
+                  onClick={() => openPartForHash("#accelerated-oven-guide")}
+                  className="text-amber-300 hover:underline font-bold shrink-0"
+                >
+                  Open Complete Stability Protocol &amp; PDF Links →
+                </a>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* ==================== TOP INTERACTIVE DIAGNOSTIC FAQ ACCORDION ==================== */}
@@ -1176,7 +1280,7 @@ export default function ViscosityGuideView() {
                         <td className="py-2 px-3 font-bold text-slate-900">9. Pump Cavitation (Starved Suction)</td>
                         <td className="py-2 px-3 text-slate-700">When paste is too thick at pump intake (<span className="font-mono">&gt; 120 KU</span> cold or trapped gel), the piston pulls vacuum air bubbles instead of liquid.</td>
                         <td className="py-2 px-3 text-slate-700">Tiny air bubbles spit out of nozzle &rarr; weight of a <span className="font-mono">10 ml</span> dispense drops low by 5–20%!</td>
-                        <td className="py-2 px-3 text-slate-700">Keep cold viscosity &le; 120 KU and <span className="font-mono">100 rpm</span> below <span className="font-mono">1,500–2,000 mPa·s</span> (max <span className="font-mono">2,000–6,000 cPs</span> hardware cap).</td>
+                        <td className="py-2 px-3 text-slate-700">Keep cold viscosity &le; 120 KU (Akzo MSV Pref) and <span className="font-mono">100 rpm</span> below <span className="font-mono">950–1,100 mPa·s</span> (Akzo EP2716721A1 rest LSV Pref &le; <span className="font-mono">6,000 mPa·s</span>).</td>
                       </tr>
                       <tr className="bg-slate-50/50">
                         <td className="py-2 px-3 font-bold text-slate-900">10. Post-Tint KU Drop (In-Paint Effect)</td>
@@ -1273,7 +1377,7 @@ export default function ViscosityGuideView() {
                   straight onto your ViscoQC 300.
                 </p>
                 <div className="text-[10px] font-mono bg-white border border-sky-200 rounded p-2 text-slate-700">
-                  COROB N15J 2,000 cPs = <strong>2,000 mPa·s</strong> · Valspar &lt;1,000 cPs ={" "}
+                  Akzo EP2716721A1 6,000 cPs = <strong>6,000 mPa·s</strong> · Valspar &lt;1,000 cPs diluent ={" "}
                   <strong>&lt;1,000 mPa·s</strong>
                 </div>
               </div>
@@ -2326,24 +2430,8 @@ export default function ViscosityGuideView() {
                   <tbody className="divide-y divide-slate-100">
                     <tr>
                       <td className="py-2 px-3 font-bold text-slate-900">
-                        COROB Dispenser Pump Limits (N15J / N15B / T300 / T500 / MODULA)
+                        COROB POS Turntable &amp; Modular Dispensers (T300 / T500 / MODULA)
                         <div className="flex flex-wrap gap-1.5 mt-1 font-normal text-[10px]">
-                          <a
-                            href={encodeURI("/PDFs/Must Read patents/Brochure-NOVAFLOW_N15J_v02.pdf")}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-emerald-800 hover:underline font-bold"
-                          >
-                            ☑ N15J PDF ↗
-                          </a>
-                          <a
-                            href={encodeURI("/PDFs/Must Read patents/Brochure-NOVAFLOW_N15B_v02.pdf")}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-emerald-800 hover:underline font-bold"
-                          >
-                            ☑ N15B PDF ↗
-                          </a>
                           <a
                             href={encodeURI("/PDFs/Must Read patents/T300_TDS_n.05_April_2026.pdf")}
                             target="_blank"
@@ -2371,21 +2459,21 @@ export default function ViscosityGuideView() {
                         </div>
                       </td>
                       <td className="py-2 px-2.5 font-mono font-bold text-indigo-900">
-                        N15J [LV] 2,000 CPS max · N15J [HV] &amp; N15B 6,000 CPS max
+                        T300: 0.5 l/min (40 ml NPP) · T500: 1.0 l/min (70 ml NPP) · MODULA: BPG 0.4 / Gear 0.16–1.0 l/min
                         <span className="block text-[10px] font-semibold text-teal-800">
-                          ViscoQC 300: ≤ 2,000 mPa·s [LV] · ≤ 6,000 mPa·s [HV] (10–100 rpm RH4)
+                          POS Rheology Anchor (Akzo EP2716721A1): LSV ≤ 6,000 mPa·s (Sweet Spot 650–4,000) · MSV ≤ 120 KU
                         </span>
-                        <span className="block text-[10px] font-normal text-slate-600">
-                          T300: 0.5 l/min (40 ml NPP) · T500: 1.0 l/min (70 ml NPP) · MODULA: BPG 0.4 / Gear 0.16–1.0 l/min
+                        <span className="block text-[10px] font-normal text-slate-500">
+                          Note: N15J/N15B PDFs kept in folder as in-plant factory dispenser reference only (not countertop POS).
                         </span>
                       </td>
                       <td className="py-2 px-2.5">
                         NoPurge Piston (NPP) w/ Dynamic Speed Control (DSC), Integrated Nozzle Valves (INV) + recirculation
                       </td>
                       <td className="py-2 px-3 text-slate-700">
-                        N15J/N15B brochures confirm <strong>2,000–6,000 cPs</strong> fluid caps; T300/T500 use DSC to
-                        adapt piston speed when cold viscosity rises (staying safely <strong>≤ 120 KU</strong> &amp;
-                        matching Asian Paints <strong>913.6 mPa·s</strong> @ 100 rpm!).
+                        T300/T500 TDS leave rheological limits to the colorant patents (AkzoNobel{" "}
+                        <strong>650–4,000 LSV / ≤ 6,000 max / 60–120 KU</strong>), using DSC to adapt piston speed when
+                        cold viscosity rises—matching Asian Paints <strong>913.6 mPa·s @ 100 rpm</strong>!
                       </td>
                     </tr>
                     <tr className="bg-teal-50/35">
@@ -2419,18 +2507,19 @@ export default function ViscosityGuideView() {
                         </div>
                       </td>
                       <td className="py-2 px-2.5 font-mono font-bold text-teal-900">
-                        Low-Visc. Colorant/Diluent: &lt; 1,000 cPs (mPa·s)
+                        Reactive Liquid Diluent / Carrier: &lt; 1,000 cPs (Col. 6 &amp; Table 16)
                         <span className="block text-[10px] font-semibold text-indigo-900">
-                          ViscoQC 300 equiv.: &lt; 1,000 mPa·s (RH2/RH3 @ 20 rpm, 25 °C)
+                          Brookfield #2 @ 20 rpm (Newtonian oil/monomer carrier, 25 °C)
                         </span>
                         <span className="block text-[10px] font-normal text-slate-600">
-                          Base paints: 60–140 KU (~140–3,500+ mPa·s @ 200 rpm) · Letdowns ~60–129 KU
+                          Finished POS Colorants (Tables 12–14): 63–140+ KU (Stormer KU+) · Base paints 60–140 KU
                         </span>
                       </td>
-                      <td className="py-2 px-2.5">Brookfield No. 2 Spindle @ 20 rpm, 25 °C &amp; Brookfield KU+</td>
+                      <td className="py-2 px-2.5">Diluent: Brookfield #2 @ 20 rpm, 25 °C · Finished POS Array: Brookfield KU+</td>
                       <td className="py-2 px-3 text-slate-700">
-                        Shows how Valspar defines easily pumpable low-viscosity liquid vehicles/concentrates (&lt; 1,000
-                        cPs at 20 rpm) alongside KU+ paint consistency checks.
+                        Why 20 rpm? Valspar&apos;s &lt; 1,000 cPs limit is ONLY for the unthickened Newtonian liquid carrier
+                        (crosslinking diluent); finished thixotropic POS colorants are tested in Stormer KU (Tables 12–14),
+                        matching Akzo&apos;s 3-zone shear test!
                       </td>
                     </tr>
                     <tr>
@@ -3265,168 +3354,12 @@ export default function ViscosityGuideView() {
 
           {openParts.includes("part5") && (
           <div className="p-4 sm:p-5 space-y-5 bg-slate-50/40">
-          {/* Interactive Lab QC Judge */}
-          <div className="bg-white border-2 border-emerald-300 rounded-xl shadow-sm overflow-hidden">
-            <div className="px-5 py-3 bg-emerald-900 text-white flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-bold text-sm">
-                <FlaskConical className="w-4 h-4 text-emerald-300" />
-                Part 5A — Interactive Lab Viscosity Judge (Plug In Your Stormer &amp; ViscoQC Readings)
-              </div>
-              <span className="text-[11px] font-mono text-emerald-200">
-                Instant Patent &amp; Dispenser Pass / Fix Check
-              </span>
-            </div>
-
-            <div className="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 text-xs">
-              <div className="lg:col-span-5 space-y-3">
-                <div>
-                  <label className="block font-bold text-slate-800 mb-1">What Are You Testing?</label>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                    {[
-                      { id: "finishedOrganic" as CheckMode, label: "Finished Organic / 25% Base" },
-                      { id: "finishedOxide" as CheckMode, label: "Finished Heavy Oxide (>40%)" },
-                      { id: "extender40" as CheckMode, label: "40% Extender Drum (Neat)" },
-                    ].map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setCheckMode(opt.id)}
-                        className={`px-2.5 py-2 rounded-lg text-[11px] font-semibold border text-left cursor-pointer transition ${
-                          checkMode === opt.id
-                            ? "bg-emerald-700 border-emerald-700 text-white"
-                            : "bg-slate-50 border-slate-300 text-slate-700 hover:bg-slate-100"
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                  {checkMode !== "extender40" && (
-                    <>
-                      <div>
-                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                          Room Stormer (KU)
-                        </label>
-                        <input
-                          type="number"
-                          value={roomKu}
-                          onChange={(e) => setRoomKu(Number(e.target.value) || 0)}
-                          className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-900"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                          Cold &lt;20 °C (KU)
-                        </label>
-                        <input
-                          type="number"
-                          value={coldKu}
-                          onChange={(e) => setColdKu(Number(e.target.value) || 0)}
-                          className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-900"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                          Hot 45–50 °C (KU)
-                        </label>
-                        <input
-                          type="number"
-                          value={hotKu}
-                          onChange={(e) => setHotKu(Number(e.target.value) || 0)}
-                          className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-900"
-                        />
-                      </div>
-                    </>
-                  )}
-                  <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                      ViscoQC 10 rpm (mPa·s)
-                    </label>
-                    <input
-                      type="number"
-                      value={vis10}
-                      onChange={(e) => setVis10(Number(e.target.value) || 0)}
-                      className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-900"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">
-                      ViscoQC 100 rpm (mPa·s)
-                    </label>
-                    <input
-                      type="number"
-                      value={vis100}
-                      onChange={(e) => setVis100(Number(e.target.value) || 0)}
-                      className="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 font-mono font-bold text-slate-900"
-                    />
-                  </div>
-                  <div className="bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1.5">
-                    <span className="block text-[10px] font-semibold text-slate-600">Shear Ratio (10÷100)</span>
-                    <span className="font-mono font-bold text-indigo-900 text-sm">{labVerdict.ratio} : 1</span>
-                  </div>
-                </div>
-
-                {/* Preset Fill Buttons */}
-                <div className="flex flex-wrap gap-1.5 text-[10px]">
-                  <span className="text-slate-500 font-semibold self-center">Load Real Scan:</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCheckMode("extender40");
-                      setVis10(4560);
-                      setVis100(1074);
-                    }}
-                    className="px-2 py-1 rounded bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-semibold cursor-pointer"
-                  >
-                    40% 2 µm (4560→1074)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCheckMode("finishedOrganic");
-                      setRoomKu(82);
-                      setColdKu(108);
-                      setHotKu(65);
-                      setVis10(3480);
-                      setVis100(913.6);
-                    }}
-                    className="px-2 py-1 rounded bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-900 font-semibold cursor-pointer"
-                  >
-                    Asian Paints Blue (3480→913.6)
-                  </button>
-                </div>
-              </div>
-
-              <div className="lg:col-span-7 space-y-2">
-                {labVerdict.issues.map((it) => (
-                  <div
-                    key={it.title}
-                    className={`rounded-lg border px-3 py-2 text-[11px] ${
-                      it.level === "ok"
-                        ? "bg-emerald-50/60 border-emerald-200 text-emerald-950"
-                        : it.level === "warn"
-                        ? "bg-amber-50/60 border-amber-200 text-amber-950"
-                        : "bg-rose-50/70 border-rose-300 text-rose-950"
-                    }`}
-                  >
-                    <div className="font-bold flex items-center gap-1.5">
-                      {it.level === "ok" ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                      ) : it.level === "warn" ? (
-                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                      ) : (
-                        <ShieldAlert className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-                      )}
-                      {it.title}
-                    </div>
-                    <div className="text-slate-700 mt-0.5 pl-5">{it.fix}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
+          {/* Interactive Live Viscosity Guardrails & Trim Calculator */}
+          <div id="vis-part-5a" className="scroll-mt-20">
+            <LiveViscosityGuardrailsPanel
+              modeType="standalone"
+              title="Part 5A — Live Viscosity Guardrails, Power-Law n & Trim Calculator"
+            />
           </div>
 
           {/* 5B: Full Asian Paints vs Lab + Delta Data Bank */}
@@ -3943,8 +3876,8 @@ export default function ViscosityGuideView() {
                 <div className="border border-slate-200 bg-slate-50/70 rounded-xl p-3.5 space-y-1">
                   <div className="font-bold text-rose-950">6. Hardware Limits Lock `60 KU` Floor &amp; `120 KU` Ceiling</div>
                   <p className="text-slate-700 leading-relaxed">
-                    Below <strong>20 °C</strong>, piston pumps (<strong>SANTINT P1.1</strong> / <strong>COROB</strong>)
-                    cavitate above <strong>120 KU</strong> (`COROB [LV] ≤ 2,000`, `[HV] ≤ 6,000 mPa·s`). Keeping room
+                    Below <strong>20 °C</strong>, piston pumps (<strong>SANTINT P1.1 A3-Max</strong> / <strong>COROB T-Series</strong>)
+                    cavitate above <strong>120 KU</strong> (`AkzoNobel EP2716721A1` MSV Preferred cap `≤ 120 KU`; LSV rest cap `≤ 6,000 mPa·s`). Keeping room
                     batches at <strong>70–85 KU</strong> preserves both your winter margin and your <strong>50 °C ≥ 60 KU</strong> anti-drip floor.
                   </p>
                 </div>
@@ -4048,11 +3981,11 @@ export default function ViscosityGuideView() {
                         3. Medium Yellows &amp; Black POS (`P 709/755/783/768`)
                       </td>
                       <td className="py-2 px-2.5 font-mono font-bold text-emerald-800">70–85 KU (Spec 60–90)</td>
-                      <td className="py-2 px-2.5 font-mono font-bold text-emerald-900">1,400–3,500 mPa·s (RH3/4)</td>
-                      <td className="py-2 px-2.5 font-mono">700–1,500 mPa·s</td>
-                      <td className="py-2 px-2.5 font-mono font-bold text-teal-900">400–900 mPa·s</td>
+                      <td className="py-2 px-2.5 font-mono font-bold text-emerald-900">1,800–3,500 mPa·s (Full POS) · 1,200–2,500 (25% Base)</td>
+                      <td className="py-2 px-2.5 font-mono">1,000–1,850 (AP 1,726 · Delta cup ref 1,075–1,864)</td>
+                      <td className="py-2 px-2.5 font-mono font-bold text-teal-900">500–950 mPa·s (AP 913.6 · Light 350–750)</td>
                       <td className="py-2 px-2.5 font-mono">3.0–5.0:1 · Cold ≤120 KU · Hot ≥60 KU</td>
-                      <td className="py-2 px-3 text-slate-700">Akzo LSV/MSV, Delta Slides 5–6, AP Deep Blue</td>
+                      <td className="py-2 px-3 text-slate-700">Akzo EP2716721A1 LSV/MSV/HSV, AP Blue, Delta Mid-Range Ref</td>
                     </tr>
                     <tr className="bg-amber-50/35">
                       <td className="py-2 px-3 font-bold text-amber-950">
@@ -4060,14 +3993,14 @@ export default function ViscosityGuideView() {
                       </td>
                       <td className="py-2 px-2.5 font-mono font-bold text-amber-900">75–88 KU (Max 90 @ 25°C)</td>
                       <td className="py-2 px-2.5 font-mono font-bold text-amber-900">
-                        2,000–4,000 mPa·s <span className="block text-[10px] font-normal">(Hard ceiling 6,000 · RH4)</span>
+                        2,000–4,500 mPa·s <span className="block text-[10px] font-normal">(Akzo LSV Pref ≤ 6,000 · RH4)</span>
                       </td>
                       <td className="py-2 px-2.5 font-mono">1,000–1,850 mPa·s (RH4)</td>
                       <td className="py-2 px-2.5 font-mono font-bold text-teal-900">
                         500–950 mPa·s <span className="block text-[10px] font-normal">(HSV 500–700 @ 10k s⁻¹)</span>
                       </td>
                       <td className="py-2 px-2.5 font-mono">3.0–5.0:1 · Strict &lt;20°C ≤120 KU</td>
-                      <td className="py-2 px-3 text-slate-700">Akzo HSV Branch B, Delta Slide 4, P 701 SDS</td>
+                      <td className="py-2 px-3 text-slate-700">Akzo HSV Branch B, Delta Slide 4 (Mid Ref), P 701 SDS</td>
                     </tr>
                     <tr>
                       <td className="py-2 px-3 font-bold text-slate-900">
@@ -4075,12 +4008,12 @@ export default function ViscosityGuideView() {
                       </td>
                       <td className="py-2 px-2.5 font-mono">Millbase / gel dependent</td>
                       <td className="py-2 px-2.5 font-mono">
-                        ~2,000–6,000+ <span className="block text-[10px]">(5% R805 in PEG = ~60,000 · RH6/7)</span>
+                        ~2,000–6,000 <span className="block text-[10px]">(5% R805 in PEG = ~60,000 · RH6/7)</span>
                       </td>
                       <td className="py-2 px-2.5 font-mono">RH5–RH7 spindle range</td>
-                      <td className="py-2 px-2.5 font-mono">&lt; 2,000–6,000 mPa·s max dispenser flow</td>
+                      <td className="py-2 px-2.5 font-mono">&lt; 2,000–6,000 mPa·s (Akzo EP2716721A1 cap)</td>
                       <td className="py-2 px-2.5 font-mono">Check 3.8L SS canisters for solvents</td>
-                      <td className="py-2 px-3 text-slate-700">AEROSIL R 805 / Sipernat p. 4, COROB HV cap</td>
+                      <td className="py-2 px-3 text-slate-700">AEROSIL R 805 / Sipernat p. 4, Akzo EP2716721A1</td>
                     </tr>
                   </tbody>
                 </table>

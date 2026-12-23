@@ -374,10 +374,37 @@ export default function SettlementGuidePanel() {
           </div>
 
           <div className="lg:col-span-6 space-y-2.5 text-[11px] leading-relaxed">
+            {/* Exact Explanation of the 4 Stability Pass/Fail Numbers */}
+            <div className="rounded-xl border border-emerald-200 bg-white p-3.5 space-y-2">
+              <div className="font-bold text-emerald-950 text-xs">
+                Why These Exact 4 Stability Thresholds Are Used (And What Comes Directly From PDFs vs. ViscoQC Conversion)
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px] leading-relaxed text-slate-700">
+                <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                  <strong className="text-slate-900 block">1. Unstirred 7-Day @ 50–55 °C Sealed Glass Jar:</strong>
+                  Combines <strong>Valspar US 9,040,624 (p. 18: 50 °C × 14 d)</strong>,{" "}
+                  <strong>Sherwin WO 2016/040641 (¶068–071: 60 °C)</strong>, and <strong>Delta Slide 8 (200 h @ 60 °C)</strong>.
+                  Heating accelerates settling/reaction ~4×–8× (simulating 2–6 months shelf life). Tightly weighed glass stops water loss (&lt; 0.5 g).
+                </div>
+                <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                  <strong className="text-slate-900 block">2. Undisturbed Top 10 rpm Drift ≤ ±15–20%:</strong>
+                  Converts the patent rule <strong>&lt; 5 KU heat-aging drift</strong> (Sherwin / Evonik / BASF) into ViscoQC mPa·s (at 75–80 KU, ±5 KU equals ~±12–18% mPa·s). Never stir before measuring Top 10 rpm—otherwise syneresis water (-30% to -80%) and soft top thinning (-20% to -40%) vanish!
+                </div>
+                <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                  <strong className="text-slate-900 block">3. Bottom 30% Decant 10 rpm ≤ 2×–4× Top:</strong>
+                  Patents (Akzo EP p. 11, Valspar p. 18, Sherwin ¶068) probe the jar floor with a rod/spatula for <em>&quot;no hard cake / easy redispersion&quot;</em>. Our <strong>2×–4×</strong> ViscoQC cap separates a harmless soft pillow from flocculated caking (which hits <strong>&gt; 4×–10×</strong> or <strong>90–100% EEEE!</strong>).
+                </div>
+                <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5">
+                  <strong className="text-slate-900 block">4. 30 s Hand-Stir Recovery ≥ 85–90% of Day-1 (24 h):</strong>
+                  Translates <strong>Glidden US 5,340,394 (Col. 7–8: 15-min thixotropic recovery)</strong> and Akzo/Sherwin&apos;s easy redispersion rule: if 30 s gentle hand stirring restores 85–90%+ of Day-1 viscosity with steady Torque (±0.1%), any shift was only reversible soft settling; below 80% or lumpy torque = permanent failure.
+                </div>
+              </div>
+            </div>
+
             <div className="rounded-xl border border-indigo-200 bg-white p-3 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-bold text-indigo-950 text-xs">
-                  Exact Patent Benchmarks for 50–60 °C Oven Testing (Direct Links)
+                  Read the Stability &amp; Settling Rules Directly in Your Saved PDFs (Opens New Tab)
                 </span>
                 <a
                   href="#vis-part-3e"
@@ -412,7 +439,7 @@ export default function SettlementGuidePanel() {
                 </li>
                 <li className="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 space-y-1">
                   <div>
-                    <strong>Sherwin-Williams WO 2016/040641 (¶068–071):</strong> Store at <strong>60 °C (140 °F) up to 6 weeks</strong> — Stormer drift must stay <strong>&lt; 5 KU</strong> (<span className="font-mono">±10–15% mPa·s</span>) with smooth recovery.
+                    <strong>Sherwin-Williams WO 2016/040641 (¶068–071):</strong> Store at <strong>60 °C (140 °F) up to 6 weeks</strong> — Stormer drift must stay <strong>&lt; 5 KU</strong> (<span className="font-mono">±10–15% mPa·s</span>) with smooth recovery &amp; freeze-thaw &lt; 10 KU.
                   </div>
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
                     <Link
@@ -435,24 +462,55 @@ export default function SettlementGuidePanel() {
                 </li>
                 <li className="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 space-y-1">
                   <div>
-                    <strong>Evonik / BASF / Clariant &amp; Delta Standard:</strong> 2-month heat aging must hold within <strong>&le; &plusmn;5 KU</strong>.
+                    <strong>AkzoNobel EP 2 716 721 A1 (P. 5 &amp; P. 11) + Glidden US 5,340,394 (P. 6 / Col. 7–8):</strong> Akzo covers settling, syneresis &amp; ≥ 2% clay+extender when pigment &lt; 51%; Glidden details <strong>15-min thixotropic recovery</strong> &amp; 200+ h stability without settling/syneresis.
                   </div>
                   <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    <a
+                      href={encodeURI("/PDFs/Must Read patents/EP2716721A1-Extender for colorants.pdf#page=11")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded bg-sky-800 hover:bg-sky-700 px-2 py-0.5 text-white"
+                    >
+                      Akzo EP2716721A1 PDF (P. 11) <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                    <a
+                      href={encodeURI("/PDFs/pos pigment -2-patent (1).pdf#page=6")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded bg-slate-800 hover:bg-slate-700 px-2 py-0.5 text-white"
+                    >
+                      Glidden US 5,340,394 PDF (P. 6) <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  </div>
+                </li>
+                <li className="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 space-y-1">
+                  <div>
+                    <strong>Delta Lab PPTX (Slides 4, 6 &amp; 8) + Bentone WBS TDS:</strong> Proves 24 h clay rebuild (+11.6% to +22.7%), 200 h @ 60 °C stability, &amp; 8% Bentone WBS platelet hydration.
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                    <a
+                      href={encodeURI("/PDFs/delta/Colorants Universal.pptx.pdf")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded bg-amber-700 hover:bg-amber-600 px-2 py-0.5 text-white"
+                    >
+                      Delta Universal PPTX PDF <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                    <a
+                      href={encodeURI("/PDFs/Raw Materials/BENTONE_WBS.pdf")}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded bg-teal-800 hover:bg-teal-700 px-2 py-0.5 text-white"
+                    >
+                      BENTONE WBS TDS PDF <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
                     <Link
                       href="/patent-book?tab=industry"
                       target="_blank"
                       rel="noopener noreferrer"
                       className="rounded bg-emerald-700 hover:bg-emerald-600 px-2 py-0.5 text-white"
                     >
-                      Suppliers Patent Book (Delta / Evonik) →
-                    </Link>
-                    <Link
-                      href="/pdfs"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded bg-sky-700 hover:bg-sky-600 px-2 py-0.5 text-white"
-                    >
-                      Full PDF Library →
+                      Suppliers Patent Book →
                     </Link>
                   </div>
                 </li>

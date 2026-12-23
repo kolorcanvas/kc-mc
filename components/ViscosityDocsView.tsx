@@ -18,6 +18,7 @@ import {
 } from "@/lib/viscosityDocsData";
 import AppNavbar from "./AppNavbar";
 import HumectantGuidePanel from "./HumectantGuidePanel";
+import SettlementGuidePanel from "./SettlementGuidePanel";
 import SurfactantTitrationPanel from "./SurfactantTitrationPanel";
 
 const TAB_ORDER: ViscosityDocTabId[] = [
@@ -622,6 +623,27 @@ export default function ViscosityDocsView() {
             </table>
           </div>
         </div>
+      </div>
+
+      {/* Stability, Settling & 50-60 C Heat-Aging Study Guide + PDF References */}
+      <div className="rounded-2xl border-2 border-rose-200 bg-rose-50/20 p-5 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-rose-800">
+              CROSS-PATENT STABILITY &amp; SETTLING PROTOCOL · VALSPAR · SHERWIN-WILLIAMS · AKZONOBEL · GLIDDEN · DELTA
+            </p>
+            <h2 className="text-base font-bold text-slate-900 sm:text-lg">
+              7-Day 50–55 °C Oven Jar Test, Top/Bottom Decant &amp; 30 s Stir Recovery — Full Explanation &amp; PDF References
+            </h2>
+          </div>
+          <Link
+            href="/viscosity-guide#vis-master-table"
+            className="rounded-lg bg-teal-800 hover:bg-teal-700 px-3 py-1.5 text-xs font-bold text-white"
+          >
+            Open Master Viscosity Table ↑
+          </Link>
+        </div>
+        <SettlementGuidePanel />
       </div>
       </main>
     </div>

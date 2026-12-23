@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 
 const BRIDGE_CONTEXT_LABEL = "kolorcanvas-mc-spectro-bridge-v1";
 const DEFAULT_KC_SPECTRO_URL = "https://kc-spectro.vercel.app";
@@ -8,8 +10,32 @@ export function getKcSpectroBaseUrl(): string {
   return raw.replace(/\/+$/, "");
 }
 
+function readUnexpandedEnvVar(varName: string): string {
+  try {
+    const cwd = process.cwd();
+    for (const file of [".env.local", ".env.prod", ".env"]) {
+      const fullPath = path.join(/*turbopackIgnore: true*/ cwd, file);
+      if (!fs.existsSync(/*turbopackIgnore: true*/ fullPath)) continue;
+      const raw = fs.readFileSync(/*turbopackIgnore: true*/ fullPath, "utf8");
+      const m = raw.match(new RegExp(`^${varName}=(.*)$`, "m"));
+      if (m && m[1]) {
+        return m[1].trim().replace(/^["']|["']$/g, "");
+      }
+    }
+  } catch {
+    // ignore file read errors in serverless/read-only runtimes
+  }
+  return "";
+}
+
 function getRootBridgeSecret(): string {
-  const secret = process.env.MC_BRIDGE_SECRET || process.env.ACCESS_TOKEN_SECRET || "";
+  const explicitBridge = process.env.MC_BRIDGE_SECRET;
+  if (explicitBridge) return explicitBridge;
+
+  // Next.js @next/env runs dotenv-expand on local .env* files, which silently
+  // expands "$xx" substrings inside ACCESS_TOKEN_SECRET whereas Vercel passes the literal string.
+  const literalAccess = readUnexpandedEnvVar("ACCESS_TOKEN_SECRET");
+  const secret = literalAccess || process.env.ACCESS_TOKEN_SECRET || "";
   if (!secret) {
     throw new Error(
       "Missing ACCESS_TOKEN_SECRET / MC_BRIDGE_SECRET for signing Kc-spectro bridge requests."

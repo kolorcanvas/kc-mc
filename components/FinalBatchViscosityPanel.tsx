@@ -40,19 +40,19 @@ const STORMER_SPECS = [
 const VISCOQC_SPECS = [
   {
     speed: "10 rpm (Low Speed — Rest)",
-    spindle: "RH3 (for 25% / light pastes) or RH4 (for dense oxides/pastes)",
-    reading: "~1,200 – 2,500 mPa·s (Dense oxides: ~2,000 – 4,000 · Hard ceiling 6,000)",
-    meaning: "(Thickness sitting still in canister — holds powder up & locks valve tip from dripping)",
+    spindle: "RH3 (for 25% / light pastes) or RH4 (for 40% organics, oxides & drums)",
+    reading: "~1,200 – 2,500 (25% / light) · ~1,800 – 3,500 (Full POS like AP Blue) · ~2,000 – 4,500 (Oxides) · Akzo LSV Cap 6,000",
+    meaning: "(AkzoNobel EP2716721A1 LSV Pref ≤ 6,000 / Sweet Spot 650–4,000 mPa·s: holds powder up & locks nozzle tip)",
     tooLow:
-      "< 500 mPa·s: No rest gel — heavy Talc/pigment sinks in storage & colorant drips out of tips.",
+      "< 500–650 mPa·s: No rest gel — heavy Talc/pigment sinks in storage & colorant drips out of tips.",
     tooHigh:
-      "> 6,000 mPa·s: Too jelly-thick at rest — causes pressure spikes & inaccurate first drop.",
+      "> 6,000 mPa·s (Akzo EP2716721A1 LSV ceiling): Too jelly-thick at rest — causes pressure spikes & inaccurate first drop.",
   },
   {
     speed: "30 – 50 rpm (Mid Speed — Stirring)",
     spindle: "RH3 or RH4 (keep screen Torque 15% – 85%)",
-    reading: "~500 – 1,000 mPa·s (25% / organics) · ~1,000 – 1,850 mPa·s (dense pastes)",
-    meaning: "(How easily canister blades stir it & how cleanly air bubbles escape after mixing)",
+    reading: "~500 – 1,000 (25% / light) · ~1,000 – 1,850 (Full POS / Oxides · AP Blue 1,726 · Delta Mid Ref 1,075–1,864)",
+    meaning: "(How easily canister blades stir it & air escapes — Delta & AP Deep Blue verify this mid-shear zone)",
     tooLow:
       "< 400 mPa·s: Thin watery swirl — risk of clear water layer separating at top.",
     tooHigh:
@@ -61,12 +61,12 @@ const VISCOQC_SPECS = [
   {
     speed: "100 rpm (Fast Speed — Pumping)",
     spindle: "RH3 or RH4 (same spindle used above)",
-    reading: "~350 – 750 mPa·s (25% / organics) · ~500 – 950 mPa·s (dense pastes)",
-    meaning: "(Thickness while moving through tiny POS valves — should drop ~3–4× from 10 rpm)",
+    reading: "~350 – 750 (25% / light · RH3) · ~500 – 950 (Full POS like AP Blue 913.6 & Oxides · RH4)",
+    meaning: "(Scaled down from AkzoNobel EP2716721A1 10,000 s⁻¹ HSV + Glidden US 5,340,394 valve shear — drops 3–4× from 10 rpm)",
     tooLow:
       "< 200 mPa·s: Too runny when pushed — slips past piston seals (wrong ml dose) & spits on shutoff.",
     tooHigh:
-      "> 1,100 mPa·s: Stiff even when pumped — wears out valve seals, overloads motor, fails < 20 °C KU.",
+      "> 1,100 mPa·s: Stiff even when pumped — wears out valve seals, overloads A3-Max motor, fails < 20 °C 120 KU cap.",
   },
   {
     speed: "Shear Ratio (10 rpm ÷ 100 rpm)",

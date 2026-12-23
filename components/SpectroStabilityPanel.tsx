@@ -5,6 +5,8 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Database,
   Info,
   Loader2,
@@ -1332,6 +1334,11 @@ export function SpectroBridgeRunner({
   const [catalog, setCatalog] = useState<CatalogData | null>(null);
   const [catalogSearch, setCatalogSearch] = useState("");
   const [loadingCatalog, setLoadingCatalog] = useState(false);
+  const [openCatalogSections, setOpenCatalogSections] = useState<{
+    gradients: boolean;
+    jobs: boolean;
+    bases: boolean;
+  }>({ gradients: false, jobs: false, bases: false });
 
   const [uploadedItems, setUploadedItems] = useState<ParsedFileScanItem[]>([]);
   const [uploadingFile, setUploadingFile] = useState(false);
@@ -1461,15 +1468,16 @@ export function SpectroBridgeRunner({
     target: "day0" | "stage",
     sourceType: "gradient" | "job" | "basepaint",
     sourceId: string,
-    defaultLabel: string
+    defaultLabel: string,
+    curveRole?: "target" | "matched"
   ) => {
     const src: CurveInputSource = {
-      id: `${target}-${sourceType}-${sourceId}-${Date.now()}`,
+      id: `${target}-${sourceType}-${sourceId}-${curveRole || "default"}-${Date.now()}`,
       label: defaultLabel,
       stageRole: target === "day0" ? "day0" : "aged",
       sourceType,
       sourceId,
-      curveRole: sourceType === "job" ? "target" : undefined,
+      curveRole: sourceType === "job" ? (curveRole || "target") : undefined,
       sourceName: defaultLabel,
     };
     if (target === "day0") {
@@ -1748,91 +1756,247 @@ export function SpectroBridgeRunner({
         </div>
       </div>
 
-      {/* Saved Kc-spectro Catalog Browser (when loaded) */}
-      {catalog && (
-        <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-bold text-slate-900">
-              Saved Scans from Kc-spectro ({catalog.gradients.length} Gradients · {catalog.jobs.length} Match Jobs · {catalog.basePaints.length} Bases)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={catalogSearch}
-                onChange={(e) => setCatalogSearch(e.target.value)}
-                placeholder="Filter pigment / job..."
-                className="border border-slate-300 rounded px-2 py-1 text-[11px]"
-              />
+      {/* Saved Kc-spectro Catalog Browser (3 Separate Collapsible Dropdowns: Gradients, Match Jobs, Bases) */}
+      {catalog && (() => {
+        const q = catalogSearch.trim().toLowerCase();
+        const filteredGradients = q
+          ? catalog.gradients.filter((g) =>
+              `${g.pigmentId?.name || ""} ${g.pigmentId?.code || ""} ${g.basePaintId?.name || ""} ${g.batchNumber || ""}`
+                .toLowerCase()
+                .includes(q)
+            )
+          : catalog.gradients;
+        const filteredJobs = q
+          ? catalog.jobs.filter((j) =>
+              `${j.targetMetadata?.name || ""} ${j.selectedCandidateLabel || ""} ${j.basePaintId?.name || ""}`
+                .toLowerCase()
+                .includes(q)
+            )
+          : catalog.jobs;
+        const filteredBases = q
+          ? catalog.basePaints.filter((b) =>
+              `${b.name || ""} ${b.code || ""} ${b.glossLevel || ""}`.toLowerCase().includes(q)
+            )
+          : catalog.basePaints;
+
+        return (
+          <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-900">
+                Saved Scans from Kc-spectro ({filteredGradients.length} Gradients · {filteredJobs.length} Match Jobs · {filteredBases.length} Bases)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={catalogSearch}
+                  onChange={(e) => setCatalogSearch(e.target.value)}
+                  placeholder="Instant filter pigment / job / base..."
+                  className="border border-slate-300 rounded px-2 py-1 text-[11px]"
+                />
+                <button
+                  type="button"
+                  onClick={loadCatalog}
+                  className="px-2.5 py-1 rounded bg-slate-800 text-white text-[11px] font-semibold cursor-pointer"
+                >
+                  Sync
+                </button>
+              </div>
+            </div>
+
+            {/* Dropdown 1: Gradients */}
+            <div className="border border-amber-200 rounded-lg overflow-hidden">
               <button
                 type="button"
-                onClick={loadCatalog}
-                className="px-2.5 py-1 rounded bg-slate-800 text-white text-[11px] font-semibold cursor-pointer"
+                onClick={() =>
+                  setOpenCatalogSections((s) => ({ ...s, gradients: !s.gradients }))
+                }
+                className="w-full px-3 py-2 bg-amber-50/70 hover:bg-amber-50 flex items-center justify-between text-xs font-bold text-amber-950 cursor-pointer"
               >
-                Filter
+                <span className="inline-flex items-center gap-1.5">
+                  {openCatalogSections.gradients ? (
+                    <ChevronDown className="w-4 h-4 text-amber-700" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-amber-700" />
+                  )}
+                  1. Pigment Gradients ({filteredGradients.length})
+                </span>
+                <span className="text-[10px] font-semibold text-amber-800">
+                  {openCatalogSections.gradients ? "Hide ▲" : "Open to pick ▼"}
+                </span>
               </button>
+              {openCatalogSections.gradients && (
+                <div className={`p-2.5 grid grid-cols-1 ${compact ? "md:grid-cols-2" : "md:grid-cols-3"} gap-2 max-h-60 overflow-y-auto bg-white`}>
+                  {filteredGradients.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 col-span-full">No gradients match this filter.</p>
+                  ) : (
+                    filteredGradients.map((g) => {
+                      const title = `${g.pigmentId?.code || "Pigment"} ${g.pigmentWeightGrams}g (${g.basePaintId?.name || "Base"})`;
+                      return (
+                        <div key={g._id} className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-1.5">
+                          <div className="truncate">
+                            <div className="font-semibold text-slate-900 truncate">{title}</div>
+                            <div className="text-[10px] text-slate-500">
+                              Gradient {g.batchNumber ? `#${g.batchNumber}` : ""}
+                            </div>
+                          </div>
+                          <div className="flex gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => addCatalogSource("day0", "gradient", g._id, title)}
+                              className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              Day 0
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => addCatalogSource("stage", "gradient", g._id, title)}
+                              className="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-bold cursor-pointer"
+                              title="Add to Comparison Stages"
+                            >
+                              <Plus className="w-3 h-3 inline" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Dropdown 2: Match Jobs */}
+            <div className="border border-indigo-200 rounded-lg overflow-hidden">
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenCatalogSections((s) => ({ ...s, jobs: !s.jobs }))
+                }
+                className="w-full px-3 py-2 bg-indigo-50/70 hover:bg-indigo-50 flex items-center justify-between text-xs font-bold text-indigo-950 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {openCatalogSections.jobs ? (
+                    <ChevronDown className="w-4 h-4 text-indigo-700" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-indigo-700" />
+                  )}
+                  2. Formulation Match Jobs ({filteredJobs.length})
+                </span>
+                <span className="text-[10px] font-semibold text-indigo-800">
+                  {openCatalogSections.jobs ? "Hide ▲" : "Open to pick ▼"}
+                </span>
+              </button>
+              {openCatalogSections.jobs && (
+                <div className={`p-2.5 grid grid-cols-1 ${compact ? "md:grid-cols-2" : "md:grid-cols-3"} gap-2 max-h-60 overflow-y-auto bg-white`}>
+                  {filteredJobs.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 col-span-full">No match jobs match this filter.</p>
+                  ) : (
+                    filteredJobs.map((j) => {
+                      const baseLabel = `${j.targetMetadata?.name || "Match Job"} (${j.basePaintId?.name || "Base"})`;
+                      return (
+                        <div key={j._id} className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-1.5">
+                          <div className="truncate">
+                            <div className="font-semibold text-slate-900 truncate">{baseLabel}</div>
+                            <div className="text-[10px] text-slate-500">
+                              {j.selectedCandidateLabel || "Job"} · ΔE {j.deltaE ?? "—"}
+                            </div>
+                          </div>
+                          <div className="flex gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => addCatalogSource("day0", "job", j._id, `${baseLabel} · Target`, "target")}
+                              className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold cursor-pointer"
+                              title="Use Job Target curve as Day 0 Reference"
+                            >
+                              Day 0
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => addCatalogSource("stage", "job", j._id, `${baseLabel} · Target`, "target")}
+                              className="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-bold cursor-pointer"
+                              title="Add Target curve as comparison stage"
+                            >
+                              + Target
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => addCatalogSource("stage", "job", j._id, `${baseLabel} · Matched`, "matched")}
+                              className="px-1.5 py-0.5 rounded bg-teal-700 text-white text-[10px] font-bold cursor-pointer"
+                              title="Add Matched recipe curve as comparison stage"
+                            >
+                              + Match
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Dropdown 3: Base Paints */}
+            <div className="border border-emerald-200 rounded-lg overflow-hidden">
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenCatalogSections((s) => ({ ...s, bases: !s.bases }))
+                }
+                className="w-full px-3 py-2 bg-emerald-50/70 hover:bg-emerald-50 flex items-center justify-between text-xs font-bold text-emerald-950 cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  {openCatalogSections.bases ? (
+                    <ChevronDown className="w-4 h-4 text-emerald-700" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-emerald-700" />
+                  )}
+                  3. Base Paints ({filteredBases.length})
+                </span>
+                <span className="text-[10px] font-semibold text-emerald-800">
+                  {openCatalogSections.bases ? "Hide ▲" : "Open to pick ▼"}
+                </span>
+              </button>
+              {openCatalogSections.bases && (
+                <div className={`p-2.5 grid grid-cols-1 ${compact ? "md:grid-cols-2" : "md:grid-cols-3"} gap-2 max-h-60 overflow-y-auto bg-white`}>
+                  {filteredBases.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 col-span-full">No base paints match this filter.</p>
+                  ) : (
+                    filteredBases.map((b) => {
+                      const title = `${b.name}${b.code ? ` [${b.code}]` : ""}`;
+                      return (
+                        <div key={b._id} className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-1.5">
+                          <div className="truncate">
+                            <div className="font-semibold text-slate-900 truncate">{title}</div>
+                            <div className="text-[10px] text-slate-500">
+                              Gloss: {b.glossLevel || "—"}
+                            </div>
+                          </div>
+                          <div className="flex gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => addCatalogSource("day0", "basepaint", b._id, title)}
+                              className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              Day 0
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => addCatalogSource("stage", "basepaint", b._id, title)}
+                              className="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-bold cursor-pointer"
+                              title="Add to Comparison Stages"
+                            >
+                              <Plus className="w-3 h-3 inline" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
             </div>
           </div>
-
-          <div className={`grid grid-cols-1 ${compact ? "md:grid-cols-2" : "md:grid-cols-3"} gap-2 max-h-48 overflow-y-auto`}>
-            {catalog.gradients.slice(0, 18).map((g) => {
-              const title = `${g.pigmentId?.code || "Pigment"} ${g.pigmentWeightGrams}g (${g.basePaintId?.name || "Base"})`;
-              return (
-                <div key={g._id} className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-1.5">
-                  <div className="truncate">
-                    <div className="font-semibold text-slate-900 truncate">{title}</div>
-                    <div className="text-[10px] text-slate-500">Gradient {g.batchNumber ? `#${g.batchNumber}` : ""}</div>
-                  </div>
-                  <div className="flex gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => addCatalogSource("day0", "gradient", g._id, title)}
-                      className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold cursor-pointer"
-                    >
-                      Day 0
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addCatalogSource("stage", "gradient", g._id, title)}
-                      className="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-bold cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3 inline" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-            {catalog.jobs.slice(0, 18).map((j) => {
-              const title = `${j.targetMetadata?.name || "Match Job"} (${j.basePaintId?.name || "Base"})`;
-              return (
-                <div key={j._id} className="p-2 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-1.5">
-                  <div className="truncate">
-                    <div className="font-semibold text-slate-900 truncate">{title}</div>
-                    <div className="text-[10px] text-slate-500">
-                      {j.selectedCandidateLabel || "Job"} · ΔE {j.deltaE ?? "—"}
-                    </div>
-                  </div>
-                  <div className="flex gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => addCatalogSource("day0", "job", j._id, title)}
-                      className="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold cursor-pointer"
-                    >
-                      Day 0
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => addCatalogSource("stage", "job", j._id, title)}
-                      className="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-bold cursor-pointer"
-                    >
-                      <Plus className="w-3 h-3 inline" />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Render Complete Optical Report Right Below */}
       {report && <SpectroStabilityReportView report={report} viscoOutputs={viscoOutputs} />}

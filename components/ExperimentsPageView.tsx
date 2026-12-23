@@ -38,6 +38,11 @@ import ViscoQcUsbModal, {
   type ViscoQcImportPayload,
   type ViscoQcImportTarget,
 } from "./ViscoQcUsbModal";
+import LiveViscosityGuardrailsPanel from "./LiveViscosityGuardrailsPanel";
+import {
+  evaluateViscosity,
+  type ViscosityProfileMode,
+} from "@/lib/evaluateViscosity";
 import {
   computeRatio10to100,
   createEmptyOutputs,
@@ -136,6 +141,19 @@ function parseNullableNum(val: string): number | null {
   return Number.isNaN(n) ? null : n;
 }
 
+function resolveViscosityProfileMode(rec: Partial<ExperimentRecord>): ViscosityProfileMode {
+  if (rec.targetScope === "master-extender-base" || rec.pasteId === "MASTER-BASE") {
+    return "extender40";
+  }
+  if (rec.studioPage === "pidifine-1pct") {
+    return "lowTint1pct";
+  }
+  if (rec.pasteId === "P701" || rec.pasteId === "P721") {
+    return "finishedOxide";
+  }
+  return "finishedOrganic";
+}
+
 export default function ExperimentsPageView() {
   const router = useRouter();
 
@@ -193,6 +211,8 @@ export default function ExperimentsPageView() {
   const [savingOpticalToExp, setSavingOpticalToExp] = useState(false);
   const [opticalViewerOpen, setOpticalViewerOpen] = useState(false);
   const [modalOpticalExpanded, setModalOpticalExpanded] = useState(false);
+  const [viscoGuardrailsViewerOpen, setViscoGuardrailsViewerOpen] = useState(false);
+  const [modalViscoGuardrailsOpen, setModalViscoGuardrailsOpen] = useState(false);
   const [viscoUsbTarget, setViscoUsbTarget] = useState<ViscoQcImportTarget | null>(null);
 
   const handleApplyViscoUsbImport = (payload: ViscoQcImportPayload) => {
@@ -1964,6 +1984,64 @@ export default function ExperimentsPageView() {
                 </div>
               )}
 
+              {/* Live Viscosity Guardrails Summary Card */}
+              {activeItem.outputs && (() => {
+                const activeScan = activeItem.outputs.visco24h?.points?.some((p) => p.viscMpas != null)
+                  ? activeItem.outputs.visco24h
+                  : activeItem.outputs.visco0h;
+                const vEval = evaluateViscosity({
+                  mode: resolveViscosityProfileMode(activeItem),
+                  spindle: activeScan?.spindle || "RH4",
+                  tempC: activeScan?.tempC ?? activeItem.outputs.stormerRoomTempC ?? 25,
+                  points: activeScan?.points || [],
+                  visco0h10Rpm: activeItem.outputs.visco24h?.points?.some((p) => p.viscMpas != null)
+                    ? (activeItem.outputs.visco0h?.points?.find((p) => p.rpm === 10)?.viscMpas ?? null)
+                    : null,
+                  roomKu: activeItem.outputs.stormerRoomKu,
+                  coldKu: activeItem.outputs.stormerColdKu,
+                  hotKu: activeItem.outputs.stormerHotKu,
+                  agedTop10Rpm:
+                    activeItem.outputs.ovenTop10Rpm ??
+                    activeItem.outputs.idle72hTop10Rpm ??
+                    activeItem.outputs.idle48hTop10Rpm,
+                  agedBottom10Rpm: activeItem.outputs.ovenBottom30Decant10Rpm,
+                  recovery10Rpm: activeItem.outputs.ovenRecovery30sStir10Rpm,
+                  ovenWeightLossG: activeItem.outputs.ovenWeightLossG,
+                  basePaintKuDrop: activeItem.outputs.basePaintKuDrop,
+                  openCup24hShiftPct: activeItem.outputs.openCup24hShiftPct,
+                  a3MaxShotErrorPct: activeItem.outputs.a3MaxShotErrorPct,
+                  batchSizeG: activeItem.batchSizeG || 100,
+                  preGelConcPct: activeItem.preGelConcPct || 8,
+                });
+                return (
+                  <div className="border border-indigo-200 rounded-lg overflow-hidden bg-indigo-50/30">
+                    <div className="px-3 py-1.5 bg-slate-900 text-white flex items-center justify-between text-[11px] font-bold">
+                      <span>Live Viscosity Guardrails</span>
+                      <span className="font-mono">
+                        {vEval.passCount} PASS
+                        {vEval.warnCount > 0 ? ` · ${vEval.warnCount} WARN` : ""}
+                        {vEval.failCount > 0 ? ` · ${vEval.failCount} FAIL` : ""}
+                      </span>
+                    </div>
+                    <div className="p-2.5 space-y-1.5 text-[10px]">
+                      <div className="flex flex-wrap gap-2 font-mono">
+                        <span>Ratio: <strong>{vEval.shearRatio10to100 ?? "—"}:1</strong></span>
+                        <span>Power-Law n: <strong>{vEval.powerLawN ?? "—"}</strong></span>
+                        <span>Est 300 rpm: <strong>{vEval.projected300Rpm ?? "—"}</strong></span>
+                      </div>
+                      <div className="text-slate-700 font-medium">{vEval.trimPlan.headline}</div>
+                      <button
+                        type="button"
+                        onClick={() => setViscoGuardrailsViewerOpen(true)}
+                        className="w-full py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-white font-bold cursor-pointer"
+                      >
+                        View All Viscosity Checkpoints &amp; Trim Plan ↗
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {/* Saved Optical Stability Card */}
               <div className="border border-teal-200 rounded-lg overflow-hidden bg-teal-50/30">
                 <div className="px-3 py-1.5 bg-teal-900 text-white flex items-center justify-between text-[11px] font-bold">
@@ -2536,6 +2614,33 @@ export default function ExperimentsPageView() {
               })}
             </div>
 
+            {/* 4B. Live Viscosity Guardrails Inside Modal */}
+            <div className="border border-indigo-300 rounded-xl overflow-hidden bg-white">
+              <button
+                type="button"
+                onClick={() => setModalViscoGuardrailsOpen((v) => !v)}
+                className="w-full px-3.5 py-2 bg-slate-900 text-white flex items-center justify-between text-xs font-bold cursor-pointer"
+              >
+                <span>
+                  Live Viscosity Guardrails, Power-Law n &amp; Trim Calculator (Evaluates ViscoQC + Stormer KU + Oven Above)
+                </span>
+                <span className="text-[11px] text-indigo-200">
+                  {modalViscoGuardrailsOpen ? "Collapse ▲" : "Expand Guardrails ▼"}
+                </span>
+              </button>
+              {modalViscoGuardrailsOpen && (
+                <div className="p-3">
+                  <LiveViscosityGuardrailsPanel
+                    modeType="embedded"
+                    profileMode={resolveViscosityProfileMode(draft)}
+                    outputs={draft.outputs}
+                    batchSizeG={draft.batchSizeG || 100}
+                    preGelConcPct={draft.preGelConcPct || 8}
+                  />
+                </div>
+              )}
+            </div>
+
             {/* 5. Undisturbed Shelf & 50-55°C Accelerated Oven Aging */}
             <div className="bg-amber-50/45 border border-amber-200 rounded-xl p-3 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2962,6 +3067,39 @@ export default function ExperimentsPageView() {
         defaultTarget={viscoUsbTarget || "visco24h"}
         onApplyImport={handleApplyViscoUsbImport}
       />
+
+      {viscoGuardrailsViewerOpen && activeItem?.outputs && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-start justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-5xl bg-slate-50 rounded-2xl border border-slate-300 shadow-2xl overflow-hidden my-4">
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold">
+                  {activeItem.batchCode} — {activeItem.title} · Viscosity Guardrails &amp; Trim Plan
+                </h2>
+                <p className="text-[11px] text-slate-300">
+                  Patent checkpoints, Shear Ratio, Power-Law n, 25 °C normalization &amp; Bentone/Water trim calculator
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setViscoGuardrailsViewerOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-700 text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4">
+              <LiveViscosityGuardrailsPanel
+                modeType="embedded"
+                profileMode={resolveViscosityProfileMode(activeItem)}
+                outputs={activeItem.outputs}
+                batchSizeG={activeItem.batchSizeG || 100}
+                preGelConcPct={activeItem.preGelConcPct || 8}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Activity,
   AlertTriangle,
   ArrowDownToLine,
   Beaker,
@@ -12,6 +13,7 @@ import {
   ChevronUp,
   ExternalLink,
   FlaskConical,
+  Gauge,
   Info,
   Layers,
   PanelLeftClose,
@@ -28,7 +30,13 @@ import {
   LOAD_CALC_RECIPE_STORAGE_KEY,
   PENDING_EXPERIMENT_STORAGE_KEY,
 } from "./ExperimentsPageView";
-import type { ExperimentRecord } from "@/lib/experimentTypes";
+import type { ExperimentRecord, RawMaterialRecord } from "@/lib/experimentTypes";
+import { estimateBlendedViscosity } from "@/lib/evaluateViscosity";
+import {
+  optimizePidifineExtenderBlend,
+  SDS_FALLBACK_VISC_BY_ID,
+  type OptimizedBlendResult,
+} from "@/lib/optimizeExtenderBlend";
 import { DifficultyCategory } from "@/lib/colorantsData";
 import {
   evaluatePidifineRecipe,
@@ -81,6 +89,16 @@ export default function PidifineExtenderView() {
   const [paintSystem, setPaintSystem] = useState<"water" | "universal">("water");
   const [preGelConcPct, setPreGelConcPct] = useState<number>(8);
   const [preGelCalcBatchG, setPreGelCalcBatchG] = useState<number>(100);
+  const [rawMaterials, setRawMaterials] = useState<RawMaterialRecord[]>([]);
+  const [masterBaseExps, setMasterBaseExps] = useState<ExperimentRecord[]>([]);
+  const [selectedBaseExpCode, setSelectedBaseExpCode] = useState<string>("auto");
+  const [showPreMixEstimator, setShowPreMixEstimator] = useState<boolean>(true);
+  const [showPreMixChecks, setShowPreMixChecks] = useState<boolean>(false);
+  const [lastOptSummary, setLastOptSummary] = useState<string | null>(null);
+  const [showAll12Matrix, setShowAll12Matrix] = useState<boolean>(false);
+  const [all12MatrixRows, setAll12MatrixRows] = useState<
+    { spec: PidifineSpec; currentRecBad: number; currentViscBad: number; opt: OptimizedBlendResult }[]
+  >([]);
 
   const assumedPigPct = spec.defaultAssumedPigmentPct;
   const assumedSolidsPct = spec.defaultAssumedSolidsPct;
@@ -109,15 +127,111 @@ export default function PidifineExtenderView() {
     [spec, expandedWeights, assumedPigPct, assumedSolidsPct, talcGrade, coHumectantType, paintSystem, blend.extenderBaseWt]
   );
 
+  useEffect(() => {
+    let cancelled = false;
+    Promise.allSettled([
+      fetch("/api/raw-materials").then((r) => (r.ok ? r.json() : null)),
+      fetch("/api/experiments").then((r) => (r.ok ? r.json() : null)),
+    ]).then(([rmRes, expRes]) => {
+      if (cancelled) return;
+      if (rmRes.status === "fulfilled" && Array.isArray(rmRes.value?.items)) {
+        setRawMaterials(rmRes.value.items);
+      }
+      if (expRes.status === "fulfilled" && Array.isArray(expRes.value?.items)) {
+        const bases = (expRes.value.items as ExperimentRecord[]).filter(
+          (e) => e.targetScope === "master-extender-base" || e.pasteId === "MASTER-BASE"
+        );
+        setMasterBaseExps(bases);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const activePasteRawMaterial = useMemo(
+    () =>
+      rawMaterials.find(
+        (m) =>
+          m.category === "Pidifine Paste" &&
+          (m.code.toUpperCase() === spec.pidifineCode.toUpperCase() ||
+            m.slug.toLowerCase().startsWith(`${spec.id.toLowerCase()}-`))
+      ) ?? null,
+    [rawMaterials, spec.id, spec.pidifineCode]
+  );
+
+  const activeMasterBaseExp = useMemo(() => {
+    if (selectedBaseExpCode !== "auto") {
+      return masterBaseExps.find((e) => e.batchCode === selectedBaseExpCode) ?? null;
+    }
+    return (
+      masterBaseExps.find(
+        (e) =>
+          e.talcGrade === talcGrade &&
+          (e.outputs?.visco24h?.points?.some((p) => p.viscMpas != null) ?? false)
+      ) ??
+      masterBaseExps.find((e) => e.outputs?.visco24h?.points?.some((p) => p.viscMpas != null)) ??
+      null
+    );
+  }, [masterBaseExps, selectedBaseExpCode, talcGrade]);
+
+  const blendViscEstimate = useMemo(() => {
+    const sdsFallbackByPaste: Record<string, number> = {
+      P701: 2150,
+      P721: 2600,
+      P731: 1500,
+      P751: 1500,
+      P765: 2200,
+      P768: 2200,
+    };
+    return estimateBlendedViscosity({
+      pasteCode: spec.pidifineCode,
+      pasteWtPct: blend.pasteWt,
+      pasteRecordedScan: activePasteRawMaterial?.incomingViscoQc ?? null,
+      pasteFallbackSdsViscMpas: sdsFallbackByPaste[spec.id] ?? 1800,
+      extenderBaseWtPct: blend.extenderBaseWt,
+      extenderBaseName: activeMasterBaseExp?.batchCode ?? extenderBase.name,
+      extenderBaseWbsPct: extenderBase.bentoneWbs,
+      extenderRecordedScan: activeMasterBaseExp?.outputs?.visco24h ?? null,
+      totalWbsPct: expandedWeights.bentoneWbs,
+      totalTalcPct: expandedWeights.talc,
+      totalPeg400Pct: expandedWeights.peg400,
+      totalCoHumectantPct: expandedWeights.coHumectant,
+      coHumectantType,
+      totalDeltaSPct: expandedWeights.deltaS5225,
+      freeWaterPct: Math.max(0, evalResult.freeWaterAddedPct),
+      hecPct: expandedWeights.hec,
+    });
+  }, [
+    spec.id,
+    spec.pidifineCode,
+    blend.pasteWt,
+    blend.extenderBaseWt,
+    activePasteRawMaterial,
+    activeMasterBaseExp,
+    extenderBase.name,
+    extenderBase.bentoneWbs,
+    expandedWeights.bentoneWbs,
+    expandedWeights.talc,
+    expandedWeights.peg400,
+    expandedWeights.coHumectant,
+    coHumectantType,
+    expandedWeights.deltaS5225,
+    evalResult.freeWaterAddedPct,
+    expandedWeights.hec,
+  ]);
+
   const selectPaste = (p: PidifineSpec) => {
     setSelectedId(p.id);
     setBlend(getRecommendedBlendForBase(p, extenderBase));
+    setLastOptSummary(null);
   };
 
   const selectPreset = (preset: ExtenderBaseFormula) => {
     const nextBase = { ...preset };
     setExtenderBase(nextBase);
     setBlend(getRecommendedBlendForBase(spec, nextBase));
+    setLastOptSummary(null);
   };
 
   const updateBaseField = (
@@ -135,6 +249,123 @@ export default function PidifineExtenderView() {
 
   const autoFitToCurrentBase = () => {
     setBlend(getRecommendedBlendForBase(spec, extenderBase));
+    setLastOptSummary(null);
+  };
+
+  const handleAutoOptimizeFormula = (forceUniversal2um = true) => {
+    const targetBase =
+      forceUniversal2um && extenderBase.id !== "low-tint-25"
+        ? EXTENDER_BASE_PRESETS[0]
+        : extenderBase;
+    const targetTalc: "2um" | "2050n" = forceUniversal2um ? "2um" : talcGrade;
+    const matchingBaseExp =
+      masterBaseExps.find(
+        (e) =>
+          e.talcGrade === targetTalc &&
+          (e.outputs?.visco24h?.points?.some((p) => p.viscMpas != null) ?? false)
+      ) ?? activeMasterBaseExp;
+
+    if (forceUniversal2um) {
+      if (extenderBase.id !== "low-tint-25" && extenderBase.id !== EXTENDER_BASE_PRESETS[0].id) {
+        setExtenderBase({ ...EXTENDER_BASE_PRESETS[0] });
+      }
+      if (talcGrade !== "2um") setTalcGrade("2um");
+    }
+
+    const res = optimizePidifineExtenderBlend({
+      spec,
+      extenderBase: targetBase,
+      assumedPigmentPct: spec.defaultAssumedPigmentPct,
+      assumedSolidsPct: spec.defaultAssumedSolidsPct,
+      talcGrade: targetTalc,
+      coHumectantType,
+      paintSystem,
+      preGelConcPct,
+      prefer2umExtenderBase: true,
+      pasteRecordedScan: activePasteRawMaterial?.incomingViscoQc ?? null,
+      extenderRecordedScan: matchingBaseExp?.outputs?.visco24h ?? null,
+    });
+
+    setBlend(res.blend);
+    setLastOptSummary(res.summary);
+  };
+
+  const handleToggleAll12Matrix = () => {
+    const nextOpen = !showAll12Matrix;
+    setShowAll12Matrix(nextOpen);
+    if (!nextOpen) return;
+
+    const targetBase = EXTENDER_BASE_PRESETS[0]; // Universal 40% Talc 2 um
+    const base2umExp =
+      masterBaseExps.find(
+        (e) =>
+          e.talcGrade === "2um" &&
+          (e.outputs?.visco24h?.points?.some((p) => p.viscMpas != null) ?? false)
+      ) ?? activeMasterBaseExp;
+
+    const computed = PIDIFINE_PASTES.map((p) => {
+      const pasteRm =
+        rawMaterials.find(
+          (m) =>
+            m.category === "Pidifine Paste" &&
+            (m.code.toUpperCase() === p.pidifineCode.toUpperCase() ||
+              m.slug.toLowerCase().startsWith(`${p.id.toLowerCase()}-`))
+        ) ?? null;
+
+      // Score default formula first for comparison
+      const defBlend = getRecommendedBlendForBase(p, targetBase);
+      const defW = expandExtenderBlendToWeights(defBlend, targetBase, preGelConcPct);
+      const defRec = evaluatePidifineRecipe(
+        p,
+        defW,
+        p.defaultAssumedPigmentPct,
+        p.defaultAssumedSolidsPct,
+        "2um",
+        coHumectantType,
+        paintSystem,
+        { preDispersedBase: defBlend.extenderBaseWt >= 10 }
+      );
+      const defVisc = estimateBlendedViscosity({
+        pasteCode: p.pidifineCode,
+        pasteWtPct: defBlend.pasteWt,
+        pasteRecordedScan: pasteRm?.incomingViscoQc ?? null,
+        pasteFallbackSdsViscMpas: SDS_FALLBACK_VISC_BY_ID[p.id] ?? 1800,
+        extenderBaseWtPct: defBlend.extenderBaseWt,
+        extenderBaseName: targetBase.name,
+        extenderBaseWbsPct: targetBase.bentoneWbs,
+        extenderRecordedScan: base2umExp?.outputs?.visco24h ?? null,
+        totalWbsPct: defW.bentoneWbs,
+        totalTalcPct: defW.talc,
+        totalPeg400Pct: defW.peg400,
+        totalCoHumectantPct: defW.coHumectant,
+        coHumectantType,
+        totalDeltaSPct: defW.deltaS5225,
+        freeWaterPct: Math.max(0, defRec.freeWaterAddedPct),
+        hecPct: defW.hec,
+      });
+
+      const opt = optimizePidifineExtenderBlend({
+        spec: p,
+        extenderBase: targetBase,
+        assumedPigmentPct: p.defaultAssumedPigmentPct,
+        assumedSolidsPct: p.defaultAssumedSolidsPct,
+        talcGrade: "2um",
+        coHumectantType,
+        paintSystem,
+        preGelConcPct,
+        prefer2umExtenderBase: true,
+        pasteRecordedScan: pasteRm?.incomingViscoQc ?? null,
+        extenderRecordedScan: base2umExp?.outputs?.visco24h ?? null,
+      });
+
+      return {
+        spec: p,
+        currentRecBad: defRec.failCount + defRec.warnCount,
+        currentViscBad: defVisc.evaluation.failCount + defVisc.evaluation.warnCount,
+        opt,
+      };
+    });
+    setAll12MatrixRows(computed);
   };
 
   useEffect(() => {
@@ -747,14 +978,40 @@ export default function PidifineExtenderView() {
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={autoFitToCurrentBase}
-                className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 rounded-md cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" /> Reset
-              </button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handleAutoOptimizeFormula(true)}
+                  title="Search best Paste + Universal 2 µm Extender Base + PEG/PPG + 8% Pre-Gel blend passing BOTH Guardrails & Pre-Mix Viscosity Estimator"
+                  className="flex items-center gap-1 text-xs bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1 rounded-md shadow-sm cursor-pointer"
+                >
+                  <Sparkles className="w-3 h-3" /> Auto-Optimize (2 µm)
+                </button>
+                <button
+                  type="button"
+                  onClick={autoFitToCurrentBase}
+                  className="flex items-center gap-1 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 rounded-md cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" /> Reset
+                </button>
+              </div>
             </div>
+
+            {lastOptSummary && (
+              <div className="px-4 py-2 bg-emerald-50 border-b border-emerald-200 text-[11px] text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  <strong className="text-emerald-800">Auto-Optimized (2 µm Base + 8% Pre-Gel):</strong>{" "}
+                  {lastOptSummary}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLastOptSummary(null)}
+                  className="text-[10px] font-semibold text-emerald-700 hover:underline cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
 
             {/* Batch Controls */}
             <div className="p-3 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
@@ -1257,12 +1514,21 @@ export default function PidifineExtenderView() {
               showPasteList ? "lg:col-span-3" : "lg:col-span-4"
             } bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden`}
           >
-            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+            <div className="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-1.5">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider">
                 <ShieldAlert className="w-4 h-4 text-teal-400" />
                 Live Expanded Guardrails
               </div>
               <div className="flex items-center gap-1 text-[10px] font-bold">
+                {(evalResult.failCount > 0 || evalResult.warnCount > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => handleAutoOptimizeFormula(true)}
+                    className="bg-emerald-600 hover:bg-emerald-500 text-white px-2 py-0.5 rounded-full cursor-pointer mr-1"
+                  >
+                    Fix via Optimizer
+                  </button>
+                )}
                 {evalResult.failCount > 0 && (
                   <span className="bg-red-500 text-white px-2 py-0.5 rounded-full">
                     {evalResult.failCount} FAIL
@@ -1330,6 +1596,365 @@ export default function PidifineExtenderView() {
             </div>
           </section>
         </div>
+
+        {/* PRE-MIX BLEND VISCOSITY & PUMPABILITY ESTIMATOR (Real Recorded DB Curves) */}
+        <section className="bg-white border border-indigo-200 rounded-xl shadow-sm overflow-hidden">
+          <div className="px-4 py-3 bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 text-white flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Gauge className="w-4 h-4 text-cyan-300 shrink-0" />
+              <div>
+                <div className="text-xs sm:text-sm font-bold flex flex-wrap items-center gap-2">
+                  <span>Pre-Mix Blend Viscosity Estimator ({spec.pidifineCode} + {extenderBase.name})</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-cyan-900/80 border border-cyan-500/40 text-cyan-200">
+                    @ 25 °C · ±18% Estimate Before Mixing
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  Combines recorded ViscoQC 300 curves (40% Talc Base + Pidifine Raw Paste) with Water / PEG / PPG / DELTA-S liquid phase. Humectants &amp; DELTA-S do not require scanning.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => handleAutoOptimizeFormula(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" /> Auto-Optimize Best 2 µm Formula
+              </button>
+              <button
+                type="button"
+                onClick={handleToggleAll12Matrix}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-700 hover:bg-indigo-600 border border-indigo-500 text-white text-[11px] font-semibold cursor-pointer"
+              >
+                <Layers className="w-3.5 h-3.5" />
+                {showAll12Matrix ? "Hide 12-Paste Matrix" : "Audit All 12 Pastes"}
+              </button>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                  blendViscEstimate.evaluation.failCount > 0
+                    ? "bg-rose-500/20 text-rose-200 border border-rose-400/50"
+                    : blendViscEstimate.evaluation.warnCount > 0
+                    ? "bg-amber-500/20 text-amber-200 border border-amber-400/50"
+                    : "bg-emerald-500/20 text-emerald-200 border border-emerald-400/50"
+                }`}
+              >
+                {blendViscEstimate.evaluation.passCount} PASS · {blendViscEstimate.evaluation.warnCount} WARN · {blendViscEstimate.evaluation.failCount} FAIL
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowPreMixEstimator((v) => !v)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[11px] font-semibold cursor-pointer"
+              >
+                {showPreMixEstimator ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                {showPreMixEstimator ? "Hide" : "Show"}
+              </button>
+            </div>
+          </div>
+
+          {showPreMixEstimator && (
+            <div className="p-4 space-y-3 text-xs">
+              {/* Source Status Strip */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold border ${
+                      blendViscEstimate.hasLiveExtenderScan
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : "bg-amber-50 text-amber-800 border-amber-200"
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3 h-3" />
+                    Base Scan:{" "}
+                    {activeMasterBaseExp
+                      ? `${activeMasterBaseExp.batchCode} (${activeMasterBaseExp.outputs?.visco24h?.tempC ?? 30} °C)`
+                      : "Default 40% 2µm Baseline"}
+                  </span>
+
+                  {masterBaseExps.length > 0 && (
+                    <select
+                      aria-label="Master Extender Base ViscoQC source"
+                      value={selectedBaseExpCode}
+                      onChange={(e) => setSelectedBaseExpCode(e.target.value)}
+                      className="rounded border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                    >
+                      <option value="auto">Auto-match Talc ({talcGrade === "2um" ? "2 µm" : "2050 N"})</option>
+                      {masterBaseExps.map((b) => (
+                        <option key={b.batchCode} value={b.batchCode}>
+                          {b.batchCode} ({b.talcGrade === "2um" ? "2 µm" : "2050 N"})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold border ${
+                      blendViscEstimate.hasLivePasteScan
+                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                        : "bg-amber-50 text-amber-900 border-amber-300"
+                    }`}
+                  >
+                    {blendViscEstimate.hasLivePasteScan ? (
+                      <>
+                        <CheckCircle2 className="w-3 h-3" />
+                        {spec.pidifineCode} Live ViscoQC Scan Loaded ({activePasteRawMaterial?.incomingViscoQc?.tempC ?? 25} °C)
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="w-3 h-3" />
+                        {spec.pidifineCode} Using SDS/TDS Fallback — Record incoming curve in Raw Materials
+                      </>
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {!blendViscEstimate.hasLivePasteScan && (
+                    <Link
+                      href="/raw-materials"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold"
+                    >
+                      Record {spec.pidifineCode} Curve <ExternalLink className="w-3 h-3" />
+                    </Link>
+                  )}
+                  <Link
+                    href="/viscosity-guide#vis-part-5a"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-[11px] font-semibold"
+                  >
+                    <Activity className="w-3 h-3" /> Open Full Visco Guide
+                  </Link>
+                </div>
+              </div>
+
+              {/* Predicted ViscoQC 300 25°C Numbers + Trim Verdict */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                <div className="lg:col-span-7 grid grid-cols-2 sm:grid-cols-6 gap-2">
+                  {[
+                    {
+                      label: "Pred. 10 rpm",
+                      val: `${blendViscEstimate.estimated25C.vis10.toLocaleString()}`,
+                      sub: `Band ${blendViscEstimate.lowBand10.toLocaleString()}–${blendViscEstimate.highBand10.toLocaleString()}`,
+                      tone:
+                        blendViscEstimate.estimated25C.vis10 >= 1200 && blendViscEstimate.estimated25C.vis10 <= 4000
+                          ? "border-emerald-200 bg-emerald-50/60 text-emerald-950"
+                          : "border-amber-200 bg-amber-50/60 text-amber-950",
+                    },
+                    {
+                      label: "Pred. 30 rpm",
+                      val: `${blendViscEstimate.estimated25C.vis30.toLocaleString()}`,
+                      sub: "mPa·s (Mid-shear)",
+                      tone: "border-slate-200 bg-slate-50 text-slate-900",
+                    },
+                    {
+                      label: "Pred. 50 rpm",
+                      val: `${blendViscEstimate.estimated25C.vis50.toLocaleString()}`,
+                      sub: "mPa·s",
+                      tone: "border-slate-200 bg-slate-50 text-slate-900",
+                    },
+                    {
+                      label: "Pred. 100 rpm",
+                      val: `${blendViscEstimate.estimated25C.vis100.toLocaleString()}`,
+                      sub: "Ceiling ≤ 1,100",
+                      tone:
+                        blendViscEstimate.estimated25C.vis100 <= 1100
+                          ? "border-emerald-200 bg-emerald-50/60 text-emerald-950"
+                          : "border-rose-200 bg-rose-50/70 text-rose-950",
+                    },
+                    {
+                      label: "Shear 10÷100",
+                      val: `${blendViscEstimate.estimated25C.shearRatio10to100.toFixed(2)} : 1`,
+                      sub: "Ideal 3.0–5.0:1",
+                      tone:
+                        blendViscEstimate.estimated25C.shearRatio10to100 >= 3.0 &&
+                        blendViscEstimate.estimated25C.shearRatio10to100 <= 5.5
+                          ? "border-emerald-200 bg-emerald-50/60 text-emerald-950"
+                          : "border-amber-200 bg-amber-50/60 text-amber-950",
+                    },
+                    {
+                      label: "Est. Stormer KU",
+                      val: `${blendViscEstimate.estimated25C.estimatedRoomKu} KU`,
+                      sub: "Target 70–85 KU",
+                      tone:
+                        blendViscEstimate.estimated25C.estimatedRoomKu >= 60 &&
+                        blendViscEstimate.estimated25C.estimatedRoomKu <= 90
+                          ? "border-emerald-200 bg-emerald-50/60 text-emerald-950"
+                          : "border-amber-200 bg-amber-50/60 text-amber-950",
+                    },
+                  ].map((m) => (
+                    <div key={m.label} className={`rounded-lg border p-2.5 ${m.tone}`}>
+                      <div className="text-[10px] font-semibold uppercase tracking-wide opacity-80">{m.label}</div>
+                      <div className="text-sm font-bold font-mono mt-0.5">{m.val}</div>
+                      <div className="text-[10px] opacity-80 mt-0.5">{m.sub}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="lg:col-span-5 rounded-lg border border-indigo-200 bg-indigo-50/50 p-3 flex flex-col justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wide text-indigo-800">
+                      Pre-Mix Action Verdict ({batchSizeG} g Batch · {preGelConcPct}% WBS Pre-Gel)
+                    </div>
+                    <div className="font-bold text-slate-900 leading-snug">
+                      {blendViscEstimate.evaluation.trimPlan.headline}
+                    </div>
+                    <ul className="text-[11px] text-slate-700 space-y-0.5 list-disc pl-4">
+                      {blendViscEstimate.notes.map((n, i) => (
+                        <li key={i}>{n}</li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPreMixChecks((v) => !v)}
+                    className="self-start inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-800 hover:underline cursor-pointer"
+                  >
+                    {showPreMixChecks ? "Hide Checkpoints ▲" : `Inspect ${blendViscEstimate.evaluation.checks.length} Predicted Rheology Checkpoints ▼`}
+                  </button>
+                </div>
+              </div>
+
+              {showPreMixChecks && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 pt-1">
+                  {blendViscEstimate.evaluation.checks.map((chk) => (
+                    <div
+                      key={chk.id}
+                      className={`rounded-lg border p-2.5 text-[11px] ${
+                        chk.status === "PASS"
+                          ? "bg-emerald-50/50 border-emerald-200"
+                          : chk.status === "WARN"
+                          ? "bg-amber-50/60 border-amber-200"
+                          : "bg-rose-50/60 border-rose-200"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-bold text-slate-900">
+                        <span>{chk.label}</span>
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                            chk.status === "PASS"
+                              ? "bg-emerald-600 text-white"
+                              : chk.status === "WARN"
+                              ? "bg-amber-600 text-white"
+                              : "bg-rose-600 text-white"
+                          }`}
+                        >
+                          {chk.status}
+                        </span>
+                      </div>
+                      <div className="font-mono text-[10px] text-slate-800 mt-1">
+                        {chk.valueText} · Target: {chk.targetText}
+                      </div>
+                      <div className="text-slate-600 mt-1">{chk.message}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {showAll12Matrix && all12MatrixRows.length > 0 && (
+                <div className="border border-indigo-200 rounded-xl overflow-hidden bg-white mt-2">
+                  <div className="px-3.5 py-2.5 bg-indigo-50 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="text-xs font-bold text-indigo-950">
+                        All 12 Pidifine Pastes — Joint Guardrails + Pre-Mix Viscosity Optimizer (Universal 40% Talc 2 µm Base)
+                      </div>
+                      <div className="text-[11px] text-indigo-800">
+                        Compares each grade&apos;s baseline vs. its optimized 2 µm Extender Base + 8% WBS Pre-Gel recipe. Click &quot;Load Best&quot; to apply any row immediately.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowAll12Matrix(false)}
+                      className="text-[11px] font-semibold text-indigo-700 hover:underline cursor-pointer"
+                    >
+                      Close Table
+                    </button>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-[11px]">
+                      <thead className="bg-slate-100 text-slate-700 text-[10px] uppercase">
+                        <tr>
+                          <th className="py-2 px-2.5">Paste</th>
+                          <th className="py-2 px-2.5">Baseline Issues</th>
+                          <th className="py-2 px-2.5">Optimized Blend (2 µm Base + 8% PreGel)</th>
+                          <th className="py-2 px-2.5">Pred. 25 °C Curve</th>
+                          <th className="py-2 px-2.5">Opt. Guardrails + Visc</th>
+                          <th className="py-2 px-2.5 text-right">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {all12MatrixRows.map(({ spec: p, currentRecBad, currentViscBad, opt }) => {
+                          const totalOptPass = opt.recipeEval.passCount + opt.viscEstimate.evaluation.passCount;
+                          const totalOptChecks = opt.recipeEval.checks.length + opt.viscEstimate.evaluation.checks.length;
+                          const totalOptFail = opt.recipeEval.failCount + opt.viscEstimate.evaluation.failCount;
+                          const totalOptWarn = opt.recipeEval.warnCount + opt.viscEstimate.evaluation.warnCount;
+                          return (
+                            <tr key={p.id} className={p.id === spec.id ? "bg-teal-50/50" : "hover:bg-slate-50"}>
+                              <td className="py-2 px-2.5 font-bold text-slate-900 whitespace-nowrap">
+                                <span
+                                  className="inline-block w-2.5 h-2.5 rounded-full mr-1.5 border border-black/20"
+                                  style={{ backgroundColor: p.swatchHex }}
+                                />
+                                {p.pidifineCode} ({p.pigmentCode})
+                              </td>
+                              <td className="py-2 px-2.5 font-mono text-[10px] text-slate-600">
+                                {currentRecBad + currentViscBad === 0 ? (
+                                  <span className="text-emerald-700 font-semibold">0 issues</span>
+                                ) : (
+                                  <span className="text-amber-800">
+                                    Rec {currentRecBad} · Visc {currentViscBad}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2 px-2.5 font-mono text-[10px] text-slate-800">
+                                Paste {opt.blend.pasteWt}% · Base {opt.blend.extenderBaseWt}% · PEG +{opt.blend.extraPeg400}% ·{" "}
+                                {coHumectantType === "PPG 725" ? "PPG" : "Gly"} +{opt.blend.extraCoHumectant}% · PreGel{" "}
+                                {opt.blend.extraWbsPreGel ?? 0}%
+                              </td>
+                              <td className="py-2 px-2.5 font-mono text-[10px] text-slate-900 whitespace-nowrap">
+                                {opt.viscEstimate.estimated25C.vis10.toLocaleString()} →{" "}
+                                {opt.viscEstimate.estimated25C.vis100.toLocaleString()} ({opt.viscEstimate.estimated25C.estimatedRoomKu} KU ·{" "}
+                                {opt.viscEstimate.estimated25C.shearRatio10to100}:1)
+                              </td>
+                              <td className="py-2 px-2.5 whitespace-nowrap">
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                    totalOptFail > 0
+                                      ? "bg-rose-100 text-rose-800"
+                                      : totalOptWarn > 0
+                                      ? "bg-amber-100 text-amber-800"
+                                      : "bg-emerald-100 text-emerald-800"
+                                  }`}
+                                >
+                                  {totalOptPass}/{totalOptChecks} PASS ({totalOptWarn}W / {totalOptFail}F)
+                                </span>
+                              </td>
+                              <td className="py-2 px-2.5 text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedId(p.id);
+                                    setExtenderBase({ ...EXTENDER_BASE_PRESETS[0] });
+                                    setTalcGrade("2um");
+                                    setBlend(opt.blend);
+                                    setLastOptSummary(opt.summary);
+                                  }}
+                                  className="px-2.5 py-1 rounded bg-teal-600 hover:bg-teal-500 text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  Load Best
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
 
         {/* BOTTOM ROW: Why 1 Single Extender Base Works + Shop-Floor 2-Stage Mixing */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
