@@ -23,12 +23,15 @@ import {
   Search,
   Trash2,
   Upload,
+  Usb,
   X,
 } from "lucide-react";
 import AppNavbar from "./AppNavbar";
+import ViscoQcUsbModal from "./ViscoQcUsbModal";
 import {
   computeRatio10to100,
   createEmptyViscoQcScan,
+  normalizeViscoQcScan,
   type R2Attachment,
   type RawMaterialCategory,
   type RawMaterialRecord,
@@ -92,6 +95,7 @@ export default function RawMaterialsView() {
   const [inlineDraft, setInlineDraft] = useState<Partial<RawMaterialRecord> | null>(null);
   const [inlineSaving, setInlineSaving] = useState(false);
   const [rowUploadingId, setRowUploadingId] = useState<string | null>(null);
+  const [viscoUsbOpen, setViscoUsbOpen] = useState(false);
   const [rowUploadTag, setRowUploadTag] = useState<Record<string, R2Attachment["tag"]>>({});
 
   const [editingRecord, setEditingRecord] = useState<Partial<RawMaterialRecord> | null>(null);
@@ -266,8 +270,11 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
     setIsCreating(false);
     setEditingRecord({
       ...item,
-      incomingViscoQc:
-        item.incomingViscoQc ?? createEmptyViscoQcScan(item.category === "Pidifine Paste" ? "RH3" : "RH4", "Incoming Lot Scan"),
+      incomingViscoQc: normalizeViscoQcScan(
+        item.incomingViscoQc,
+        item.category === "Pidifine Paste" ? "RH3" : "RH4",
+        "Incoming Lot Scan"
+      ),
     });
     setStatusMsg(null);
     setErrorMsg(null);
@@ -1537,7 +1544,14 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                   <span className="font-bold text-indigo-950">
                     Incoming Drum / Raw Paste ViscoQC 300 Scan (mPa·s &amp; Torque %)
                   </span>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setViscoUsbOpen(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      <Usb className="w-3.5 h-3.5" /> Pull from ViscoQC 300 (USB)
+                    </button>
                     <select
                       value={editingRecord.incomingViscoQc.spindle}
                       onChange={(e) =>
@@ -1779,6 +1793,21 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
           </form>
         </div>
       )}
+
+      <ViscoQcUsbModal
+        open={viscoUsbOpen}
+        onClose={() => setViscoUsbOpen(false)}
+        mode="raw-materials"
+        defaultTarget="incomingViscoQc"
+        onApplyImport={(payload) => {
+          setEditingRecord((prev) =>
+            prev ? { ...prev, incomingViscoQc: payload.scan } : prev
+          );
+          setStatusMsg(
+            `Pulled ${payload.run.points.length} point(s) from Anton Paar ${payload.run.deviceType} (S/N ${payload.run.deviceSerial}) @ ${payload.manualTempC} °C.`
+          );
+        }}
+      />
     </div>
   );
 }

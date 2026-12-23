@@ -25,18 +25,29 @@ import {
   Search,
   Trash2,
   Upload,
+  Usb,
   X,
 } from "lucide-react";
 import AppNavbar from "./AppNavbar";
 import ViscosityComparePanel from "./ViscosityComparePanel";
 import {
+  SpectroBridgeRunner,
+  SpectroStabilityReportView,
+} from "./SpectroStabilityPanel";
+import ViscoQcUsbModal, {
+  type ViscoQcImportPayload,
+  type ViscoQcImportTarget,
+} from "./ViscoQcUsbModal";
+import {
   computeRatio10to100,
   createEmptyOutputs,
   createEmptyViscoQcScan,
+  normalizeViscoQcScan,
   type ExpandedWeightsSnapshot,
   type ExperimentOutputs,
   type ExperimentRecord,
   type ExperimentVerdict,
+  type OpticalStabilityReport,
   type R2Attachment,
   type RawMaterialLotSnapshot,
   type RawMaterialRecord,
@@ -152,6 +163,7 @@ export default function ExperimentsPageView() {
   const expandAll = () => {
     const secs: Record<string, boolean> = {
       "sec-visco-compare": true,
+      "sec-spectro-bridge": true,
       "sec-extender-base": true,
     };
     EXPERIMENT_COLOR_FAMILIES.forEach((f) => {
@@ -175,6 +187,35 @@ export default function ExperimentsPageView() {
   const [draft, setDraft] = useState<Partial<ExperimentRecord> | null>(null);
   const [uploadTag, setUploadTag] = useState<R2Attachment["tag"]>("ViscoQC");
   const [rawMaterials, setRawMaterials] = useState<RawMaterialRecord[]>([]);
+  const [spectroTargetExpId, setSpectroTargetExpId] = useState<string>("");
+  const [workbenchOpticalReport, setWorkbenchOpticalReport] =
+    useState<OpticalStabilityReport | null>(null);
+  const [savingOpticalToExp, setSavingOpticalToExp] = useState(false);
+  const [opticalViewerOpen, setOpticalViewerOpen] = useState(false);
+  const [modalOpticalExpanded, setModalOpticalExpanded] = useState(false);
+  const [viscoUsbTarget, setViscoUsbTarget] = useState<ViscoQcImportTarget | null>(null);
+
+  const handleApplyViscoUsbImport = (payload: ViscoQcImportPayload) => {
+    setDraft((prev) => {
+      if (!prev?.outputs) return prev;
+      const nextOutputs = { ...prev.outputs };
+      if (payload.targetSlot === "visco0h" || payload.targetSlot === "visco24h") {
+        nextOutputs[payload.targetSlot] = payload.scan;
+      } else if (
+        payload.targetSlot === "idle48hTop10Rpm" ||
+        payload.targetSlot === "idle72hTop10Rpm" ||
+        payload.targetSlot === "ovenTop10Rpm" ||
+        payload.targetSlot === "ovenBottom30Decant10Rpm" ||
+        payload.targetSlot === "ovenRecovery30sStir10Rpm"
+      ) {
+        nextOutputs[payload.targetSlot] = payload.single10RpmValue;
+      }
+      return { ...prev, outputs: nextOutputs };
+    });
+    setStatusMsg(
+      `Pulled ${payload.run.points.length} point(s) from Anton Paar ${payload.run.deviceType} (S/N ${payload.run.deviceSerial}) @ ${payload.manualTempC} °C into ${payload.targetSlot}.`
+    );
+  };
 
   const fetchExperiments = useCallback(async () => {
     setLoading(true);
@@ -511,8 +552,8 @@ export default function ExperimentsPageView() {
       outputs: {
         ...createEmptyOutputs(record.studioPage === "pidifine-1pct" ? "RH3" : "RH4"),
         ...record.outputs,
-        visco0h: record.outputs?.visco0h || createEmptyViscoQcScan("RH4", "0h cooled"),
-        visco24h: record.outputs?.visco24h || createEmptyViscoQcScan("RH4", "24h baseline"),
+        visco0h: normalizeViscoQcScan(record.outputs?.visco0h, "RH4", "0h cooled"),
+        visco24h: normalizeViscoQcScan(record.outputs?.visco24h, "RH4", "24h baseline"),
       },
     });
     setModalOpen(true);
@@ -659,6 +700,42 @@ export default function ExperimentsPageView() {
       setErrorMsg(err instanceof Error ? err.message : "Save failed");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveOpticalReportToExperiment = async (
+    experimentId: string,
+    report: OpticalStabilityReport
+  ) => {
+    if (!experimentId) return;
+    const targetExp = experiments.find((e) => e._id === experimentId);
+    if (!targetExp) return;
+    setSavingOpticalToExp(true);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    try {
+      const updatedOutputs: ExperimentOutputs = {
+        ...targetExp.outputs,
+        opticalStability: report,
+      };
+      const res = await fetch(`/api/experiments/${experimentId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ outputs: updatedOutputs }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save optical report");
+      await fetchExperiments();
+      setSelectedId(experimentId);
+      setStatusMsg(
+        `Saved Kc-spectro optical report (Overall: ${report.overallVerdict} · Max ΔE ${report.maxDeltaED65.toFixed(
+          2
+        )}) into "${targetExp.batchCode}" in MongoDB + Cloudflare R2.`
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed saving optical report");
+    } finally {
+      setSavingOpticalToExp(false);
     }
   };
 
@@ -865,6 +942,7 @@ export default function ExperimentsPageView() {
                 </span>
                 {[
                   { id: "sec-visco-compare", label: "0. Viscosity Graph & Table Comparator" },
+                  { id: "sec-spectro-bridge", label: "0B. Spectro Stability (Kc-spectro)" },
                   { id: "sec-extender-base", label: "1. Extender Base (40% Talc)" },
                   { id: "fam-reds", label: "2. Reds (4)" },
                   { id: "fam-yellows", label: "3. Yellows (4)" },
@@ -984,7 +1062,107 @@ export default function ExperimentsPageView() {
                               Dashed lines = Commercial Market Refs · Solid lines = Your Factory / Master Base runs
                             </span>
                           </div>
-                          <ViscosityComparePanel records={filteredForCompare} />
+                          <ViscosityComparePanel
+                            records={filteredForCompare}
+                            showExtenderZone={comparePasteFilter === "MASTER-BASE"}
+                          />
+                        </div>
+                      )}
+                    </section>
+                  );
+                })()}
+
+                {/* 0B. SPECTROPHOTOMETER STABILITY ANALYZER (KC-SPECTRO HMAC BRIDGE) */}
+                {(() => {
+                  const isSpectroOpen = Boolean(openSections["sec-spectro-bridge"]);
+                  const selectedTargetExp =
+                    experiments.find((e) => e._id === spectroTargetExpId) || null;
+                  const activeReport =
+                    workbenchOpticalReport ||
+                    selectedTargetExp?.outputs?.opticalStability ||
+                    null;
+
+                  return (
+                    <section
+                      id="sec-spectro-bridge"
+                      className="bg-white border-2 border-teal-300 rounded-xl shadow-sm overflow-hidden scroll-mt-20"
+                    >
+                      <div
+                        onClick={() => toggleSection("sec-spectro-bridge")}
+                        className="px-4 py-3 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2 cursor-pointer select-none"
+                      >
+                        <div className="flex items-start gap-2.5">
+                          {isSpectroOpen ? (
+                            <ChevronDown className="w-4 h-4 mt-0.5 text-teal-300 shrink-0" />
+                          ) : (
+                            <ChevronRight className="w-4 h-4 mt-0.5 text-teal-300 shrink-0" />
+                          )}
+                          <div className="space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Activity className="w-4 h-4 text-teal-300 shrink-0" />
+                              <h2 className="text-sm sm:text-base font-bold">
+                                0B. Spectrophotometer Stability Analyzer (Day 0 vs. Day 1 / Aged via Kc-spectro Bridge)
+                              </h2>
+                            </div>
+                            <p className="text-[11px] text-slate-300">
+                              Authenticated HTTPS HMAC-SHA256 pipeline to Kc-spectro · Full ΔE2000, K/S Strength %, Reflectance Overlay, Residual Drift &amp; Swatches
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-semibold opacity-90">
+                          {isSpectroOpen ? "Click to collapse ▲" : "Click to expand Spectro Analyzer ▼"}
+                        </span>
+                      </div>
+
+                      {isSpectroOpen && (
+                        <div className="p-4 space-y-3 bg-slate-50/50">
+                          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-3 text-xs">
+                            <label className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-slate-700">Link / View Batch Experiment:</span>
+                              <select
+                                value={spectroTargetExpId}
+                                onChange={(e) => {
+                                  setSpectroTargetExpId(e.target.value);
+                                  setWorkbenchOpticalReport(null);
+                                }}
+                                className="border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white font-semibold max-w-md"
+                              >
+                                <option value="">Standalone Quick Optical Stability Check</option>
+                                {experiments.map((exp) => (
+                                  <option key={exp._id} value={exp._id}>
+                                    {exp.batchCode} — {exp.title}
+                                    {exp.outputs?.opticalStability
+                                      ? ` (Saved Optical ΔE ${exp.outputs.opticalStability.maxDeltaED65.toFixed(2)})`
+                                      : ""}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            {spectroTargetExpId && workbenchOpticalReport && (
+                              <button
+                                type="button"
+                                disabled={savingOpticalToExp}
+                                onClick={() =>
+                                  saveOpticalReportToExperiment(
+                                    spectroTargetExpId,
+                                    workbenchOpticalReport
+                                  )
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-60"
+                              >
+                                {savingOpticalToExp && (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                )}
+                                Save Optical Report into Experiment
+                              </button>
+                            )}
+                          </div>
+
+                          <SpectroBridgeRunner
+                            report={activeReport}
+                            viscoOutputs={selectedTargetExp?.outputs || null}
+                            onReportGenerated={(rpt) => setWorkbenchOpticalReport(rpt)}
+                          />
                         </div>
                       )}
                     </section>
@@ -1769,7 +1947,7 @@ export default function ExperimentsPageView() {
                     <span className="font-mono">Ratio: {activeItem.outputs.visco24h.ratio10to100 ?? "—"}:1</span>
                   </div>
                   <div className="p-2 grid grid-cols-5 gap-1 text-center font-mono text-[10px]">
-                    {activeItem.outputs.visco24h.points.map((pt) => (
+                    {normalizeViscoQcScan(activeItem.outputs.visco24h).points.map((pt) => (
                       <div key={pt.rpm} className="bg-slate-50 border border-slate-200 rounded p-1">
                         <div className="text-slate-500">{pt.rpm}</div>
                         <div className="font-bold text-slate-900">{pt.viscMpas ?? "—"}</div>
@@ -1785,6 +1963,63 @@ export default function ExperimentsPageView() {
                   <strong>Observations:</strong> {activeItem.observations}
                 </div>
               )}
+
+              {/* Saved Optical Stability Card */}
+              <div className="border border-teal-200 rounded-lg overflow-hidden bg-teal-50/30">
+                <div className="px-3 py-1.5 bg-teal-900 text-white flex items-center justify-between text-[11px] font-bold">
+                  <span>Kc-spectro Optical Stability</span>
+                  {activeItem.outputs?.opticalStability && (
+                    <span className="font-mono">
+                      Max ΔE {activeItem.outputs.opticalStability.maxDeltaED65.toFixed(2)} ({activeItem.outputs.opticalStability.overallVerdict})
+                    </span>
+                  )}
+                </div>
+                {activeItem.outputs?.opticalStability ? (
+                  <div className="p-2.5 space-y-2 text-[11px]">
+                    <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+                      <div className="bg-white border border-slate-200 rounded p-1.5">
+                        <span className="text-slate-500">Top vs Bottom ΔE: </span>
+                        <strong>{activeItem.outputs.opticalStability.topVsBottomDeltaE?.toFixed(2) ?? "—"}</strong>
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded p-1.5">
+                        <span className="text-slate-500">Rub-Out ΔE: </span>
+                        <strong>{activeItem.outputs.opticalStability.rubOutDeltaE?.toFixed(2) ?? "—"}</strong>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      {activeItem.outputs.opticalStability.stages.slice(0, 4).map((st) => (
+                        <div key={st.id} className="flex items-center justify-between bg-white border border-slate-200 rounded px-2 py-1 text-[10px]">
+                          <span className="font-semibold truncate">{st.label}</span>
+                          <span className="font-mono shrink-0">
+                            ΔE {st.deltaEByIlluminant.D65.toFixed(2)} · {st.tintingStrengthPct.toFixed(1)}% Str
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setOpticalViewerOpen(true)}
+                      className="w-full py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white font-bold cursor-pointer"
+                    >
+                      View Full 4-Graph Optical Report &amp; Explanations ↗
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-600">
+                    <span>No Day 0 vs Aged spectro scan attached yet.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        openEditModal(activeItem);
+                        setModalOpticalExpanded(true);
+                      }}
+                      className="px-2 py-1 rounded bg-teal-700 text-white font-semibold shrink-0 cursor-pointer"
+                    >
+                      + Run Kc-spectro
+                    </button>
+                  </div>
+                )}
+              </div>
 
               {/* R2 Attachments */}
               <div className="space-y-1.5">
@@ -2234,7 +2469,15 @@ export default function ExperimentsPageView() {
                           ? "2A. ViscoQC 300 @ 0 h (Cooled Post-HSD)"
                           : "2B. ViscoQC 300 @ 24 h (True Day-1 Baseline)"}
                       </span>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViscoUsbTarget(scanKey)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
+                          title="Pull directly via COM port (19200 baud) from ViscoQC 300 USB"
+                        >
+                          <Usb className="w-3 h-3" /> Pull USB
+                        </button>
                         <select
                           value={scan.spindle}
                           onChange={(e) =>
@@ -2295,8 +2538,17 @@ export default function ExperimentsPageView() {
 
             {/* 5. Undisturbed Shelf & 50-55°C Accelerated Oven Aging */}
             <div className="bg-amber-50/45 border border-amber-200 rounded-xl p-3 space-y-2.5">
-              <div className="font-bold text-amber-950">
-                3. Undisturbed Idle Stability (48/72 h Top @ 70 mm) &amp; 50–55 °C Sealed Glass Jar Oven Aging
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-amber-950">
+                  3. Undisturbed Idle Stability (48/72 h Top @ 70 mm) &amp; 50–55 °C Sealed Glass Jar Oven Aging
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViscoUsbTarget("ovenTop10Rpm")}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-800 hover:bg-amber-700 text-white text-[10px] font-bold cursor-pointer"
+                >
+                  <Usb className="w-3 h-3" /> Pull 10 rpm Stability Point via USB
+                </button>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                 <label className="space-y-0.5">
@@ -2531,6 +2783,35 @@ export default function ExperimentsPageView() {
               </div>
             </div>
 
+            {/* 6B. Spectrophotometer & Optical Stability (Kc-spectro HMAC Bridge) */}
+            <div className="border-2 border-indigo-200 rounded-xl overflow-hidden bg-white">
+              <button
+                type="button"
+                onClick={() => setModalOpticalExpanded((v) => !v)}
+                className="w-full px-3.5 py-2.5 bg-indigo-950 text-white flex items-center justify-between text-xs font-bold cursor-pointer"
+              >
+                <span>
+                  5. Spectrophotometer &amp; Optical Stability (Day 0 vs Day 1 / Aged via Kc-spectro)
+                  {draft.outputs.opticalStability
+                    ? ` · Max ΔE ${draft.outputs.opticalStability.maxDeltaED65.toFixed(2)} (${draft.outputs.opticalStability.overallVerdict})`
+                    : ""}
+                </span>
+                <span className="text-[11px] text-indigo-200">
+                  {modalOpticalExpanded ? "Collapse ▲" : "Open Spectro Bridge ▼"}
+                </span>
+              </button>
+              {modalOpticalExpanded && (
+                <div className="p-3">
+                  <SpectroBridgeRunner
+                    compact
+                    report={draft.outputs.opticalStability || null}
+                    viscoOutputs={draft.outputs}
+                    onReportGenerated={(rpt) => updateOutputs("opticalStability", rpt)}
+                  />
+                </div>
+              )}
+            </div>
+
             {/* 7. Observations & Next Action */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <label className="space-y-1">
@@ -2642,6 +2923,45 @@ export default function ExperimentsPageView() {
           </form>
         </div>
       )}
+
+      {/* Full-Screen Optical Report Viewer Modal for Selected Experiment */}
+      {opticalViewerOpen && activeItem?.outputs?.opticalStability && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-start justify-center p-4 overflow-y-auto">
+          <div className="w-full max-w-6xl bg-slate-50 rounded-2xl border border-slate-300 shadow-2xl overflow-hidden my-4">
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold">
+                  {activeItem.batchCode} — {activeItem.title} · Optical Stability Report
+                </h2>
+                <p className="text-[11px] text-slate-300">
+                  Day 0 Reference vs Comparison Stages (ΔE2000, Kubelka–Munk K/S, Residual Drift &amp; Swatches)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpticalViewerOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-700 text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-4">
+              <SpectroStabilityReportView
+                report={activeItem.outputs.opticalStability}
+                viscoOutputs={activeItem.outputs}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
+      <ViscoQcUsbModal
+        open={viscoUsbTarget !== null}
+        onClose={() => setViscoUsbTarget(null)}
+        mode="experiments"
+        defaultTarget={viscoUsbTarget || "visco24h"}
+        onApplyImport={handleApplyViscoUsbImport}
+      />
     </div>
   );
 }

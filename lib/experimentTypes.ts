@@ -13,6 +13,18 @@ export interface ViscoQcPoint {
   torquePct: number | null;
 }
 
+export interface ViscoQcCustomPoint {
+  pointIndex: number;
+  step?: number | null;
+  rpm: number | null;
+  viscMpas: number | null;
+  torquePct: number | null;
+  shearRate?: number | null;
+  shearStress?: number | null;
+  runtime?: string;
+  status?: string;
+}
+
 export interface ViscoQcScan {
   measuredAt?: string; // e.g., "0h cooled", "24h baseline", "48h undisturbed", "72h undisturbed", "Oven 7d cooled"
   spindle: "RH2" | "RH3" | "RH4" | "RH5" | "RH6" | "RH7";
@@ -21,6 +33,16 @@ export interface ViscoQcScan {
   points: ViscoQcPoint[]; // typically 10, 20, 30, 50, 100 rpm
   ratio10to100?: number | null; // auto-computed or stored
   notes?: string;
+  // Direct Anton Paar ViscoQC 300 USB V-Collect metadata
+  deviceType?: string;
+  deviceSerial?: string;
+  swVersion?: string;
+  sampleUid?: string;
+  sampleName?: string;
+  capturedAt?: string;
+  smc?: number | null;
+  extraPoints?: ViscoQcCustomPoint[];
+  extraFields?: Record<string, string>;
 }
 
 export interface R2Attachment {
@@ -171,6 +193,100 @@ export interface ExperimentOutputs {
   a3MaxTenShotTargetG: number | null;
   a3MaxTenShotActualG: number | null;
   a3MaxShotErrorPct: number | null; // target <= +-3.0%
+
+  // 7. Optical & Spectrophotometer Stability (via Kc-spectro HMAC Bridge)
+  opticalStability?: OpticalStabilityReport | null;
+}
+
+export type OpticalStageRole =
+  | "day0"
+  | "day1"
+  | "idle48h"
+  | "idle72h"
+  | "aged"
+  | "top"
+  | "bottom"
+  | "rubout"
+  | "unrubbed"
+  | "benchmark"
+  | "other";
+
+export interface OpticalCurvePoint {
+  nm: number;
+  R?: number;
+  ks?: number;
+  deltaPct?: number;
+}
+
+export interface OpticalLab {
+  L: number;
+  a: number;
+  b: number;
+}
+
+export interface OpticalDeltaLab {
+  dL: number;
+  da: number;
+  db: number;
+}
+
+export type IlluminantKey = "D65" | "A" | "TL84";
+
+export interface OpticalDay0Summary {
+  label: string;
+  stageRole: OpticalStageRole | string;
+  sourceName: string;
+  specularMode: "SCI" | "SCE";
+  labByIlluminant: Record<IlluminantKey, OpticalLab>;
+  hexByIlluminant: Record<IlluminantKey, string>;
+  peakAbsorptionNm: number;
+  peakKs: number;
+  tintingStrengthPct: number;
+  reflectanceCurve: Array<{ nm: number; R: number }>;
+  ksCurve: Array<{ nm: number; ks: number }>;
+}
+
+export interface OpticalStabilityStageResult {
+  id: string;
+  label: string;
+  stageRole: OpticalStageRole | string;
+  sourceName: string;
+  labByIlluminant: Record<IlluminantKey, OpticalLab>;
+  hexByIlluminant: Record<IlluminantKey, string>;
+  deltaEByIlluminant: Record<IlluminantKey, number>;
+  deltaLabByIlluminant: Record<IlluminantKey, OpticalDeltaLab>;
+  weightedDeltaE: number;
+  metamerismIndex: number;
+  observerMetamerismIndex?: number;
+  tintingStrengthPct: number;
+  peakAbsorptionNm: number;
+  peakSampleKs: number;
+  verdict: "Pass" | "Warn" | "Fail";
+  illuminantWarnings: string[];
+  diagnosis: string[];
+  reflectanceCurve: Array<{ nm: number; R: number }>;
+  ksCurve: Array<{ nm: number; ks: number }>;
+  residualCurve: Array<{ nm: number; deltaPct: number }>;
+}
+
+export interface OpticalStabilityReport {
+  protocol: {
+    engine: string;
+    filmThicknessMicrons: number;
+    physicalFailureDeltaE: number;
+    specularMode: "SCI" | "SCE";
+    glossLevel: string;
+    saundersonK1: number;
+    saundersonK2: number;
+    wavelengths: number[];
+  };
+  analyzedAt: string;
+  overallVerdict: "Pass" | "Warn" | "Fail";
+  maxDeltaED65: number;
+  topVsBottomDeltaE: number | null;
+  rubOutDeltaE: number | null;
+  day0: OpticalDay0Summary;
+  stages: OpticalStabilityStageResult[];
 }
 
 export interface ExperimentRecord {
@@ -225,8 +341,12 @@ export interface ExperimentRecord {
   updatedAt: string;
 }
 
+export const STANDARD_VISCOQC_RPMS = [
+  10, 20, 30, 40, 50, 60, 70, 80, 90, 100,
+] as const;
+
 export function createEmptyViscoQcScan(
-  spindle: "RH3" | "RH4" = "RH4",
+  spindle: ViscoQcScan["spindle"] = "RH4",
   measuredAt = "24h baseline"
 ): ViscoQcScan {
   return {
@@ -234,15 +354,33 @@ export function createEmptyViscoQcScan(
     spindle,
     cup: "200 mL (70 mm groove)",
     tempC: 25,
-    points: [
-      { rpm: 10, viscMpas: null, torquePct: null },
-      { rpm: 20, viscMpas: null, torquePct: null },
-      { rpm: 30, viscMpas: null, torquePct: null },
-      { rpm: 50, viscMpas: null, torquePct: null },
-      { rpm: 100, viscMpas: null, torquePct: null },
-    ],
+    points: STANDARD_VISCOQC_RPMS.map((rpm) => ({
+      rpm,
+      viscMpas: null,
+      torquePct: null,
+    })),
     ratio10to100: null,
     notes: "",
+  };
+}
+
+export function normalizeViscoQcScan(
+  scan?: ViscoQcScan | null,
+  defaultSpindle: ViscoQcScan["spindle"] = "RH4",
+  defaultLabel = "24h baseline"
+): ViscoQcScan {
+  const base = createEmptyViscoQcScan(defaultSpindle, defaultLabel);
+  if (!scan) return base;
+  const byRpm = new Map(scan.points?.map((p) => [p.rpm, p]) || []);
+  return {
+    ...base,
+    ...scan,
+    points: STANDARD_VISCOQC_RPMS.map((rpm) => ({
+      rpm,
+      viscMpas: byRpm.get(rpm)?.viscMpas ?? null,
+      torquePct: byRpm.get(rpm)?.torquePct ?? null,
+    })),
+    ratio10to100: computeRatio10to100(scan),
   };
 }
 
@@ -256,7 +394,7 @@ export function computeRatio10to100(scan?: ViscoQcScan | null): number | null {
   return null;
 }
 
-export function createEmptyOutputs(defaultSpindle: "RH3" | "RH4" = "RH4"): ExperimentOutputs {
+export function createEmptyOutputs(defaultSpindle: ViscoQcScan["spindle"] = "RH4"): ExperimentOutputs {
   return {
     measuredSg: null,
     measuredPh: null,

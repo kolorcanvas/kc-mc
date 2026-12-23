@@ -1,24 +1,34 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Activity, BarChart3, Check } from "lucide-react";
-import type { ExperimentRecord, ViscoQcScan } from "@/lib/experimentTypes";
+import { BarChart3, Check } from "lucide-react";
+import {
+  STANDARD_VISCOQC_RPMS,
+  type ExperimentRecord,
+  type ViscoQcScan,
+} from "@/lib/experimentTypes";
 
 interface ViscosityComparePanelProps {
   records: ExperimentRecord[];
   title?: string;
   compact?: boolean;
+  showExtenderZone?: boolean;
 }
 
-const RPMS = [10, 20, 30, 50, 100] as const;
+const RPMS = STANDARD_VISCOQC_RPMS;
 
 const OUR_PALETTE = [
   "#4338ca", // indigo-700
-  "#0f766e", // teal-700
-  "#0369a1", // sky-700
   "#be123c", // rose-700
   "#7e22ce", // purple-700
-  "#047857", // emerald-700
+  "#0369a1", // sky-700
+  "#0f766e", // teal-700
+];
+
+const MASTER_PALETTE = [
+  "#059669", // emerald-600 (2 um Base)
+  "#0284c7", // sky-600 (5 um 2050N Base)
+  "#0f766e", // teal-700
 ];
 
 const COMMERCIAL_PALETTE = [
@@ -26,6 +36,19 @@ const COMMERCIAL_PALETTE = [
   "#dc2626", // red-600
   "#ea580c", // orange-600
 ];
+
+function formatSeriesLabel(rec: ExperimentRecord): string {
+  if (rec.targetScope === "commercial-benchmark") {
+    return `${rec.commercialBrand || "Market"} ${rec.commercialProductName || rec.batchCode}`;
+  }
+  if (rec.targetScope === "master-extender-base" || rec.pasteId === "MASTER-BASE") {
+    if (rec.batchCode === "MC-BASE-40-2UM-83MCB") return "40% Base · 2 µm (83 MCB)";
+    if (rec.batchCode === "MC-BASE-40-2050N-84MCB") return "40% Base · 5 µm 2050N (84 MCB)";
+    const micron = rec.talcGrade === "2um" ? "2 µm" : "5 µm";
+    return `${rec.extenderBase?.talc ?? 40}% Base · ${micron} (${rec.batchCode})`;
+  }
+  return `${rec.batchCode} (${rec.pasteCode})`;
+}
 
 function getScanForTiming(
   rec: ExperimentRecord,
@@ -49,13 +72,13 @@ export default function ViscosityComparePanel({
   records,
   title = "ViscoQC 300 Viscosity Comparison Graph & Table (Factory vs. Commercial Refs)",
   compact = false,
+  showExtenderZone = false,
 }: ViscosityComparePanelProps) {
   const [timing, setTiming] = useState<"24h" | "0h">("24h");
   const [scaleMode, setScaleMode] = useState<"linear" | "log">("linear");
-  const [showRefBands, setShowRefBands] = useState<boolean>(true);
+  const [showPumpCeiling, setShowPumpCeiling] = useState<boolean>(true);
   const [hoverRpm, setHoverRpm] = useState<number | null>(null);
 
-  // Keep only records with at least 1 ViscoQC data point
   const plottableRecords = useMemo(() => {
     return records.filter((rec) => getScanForTiming(rec, timing) !== null);
   }, [records, timing]);
@@ -70,7 +93,6 @@ export default function ViscosityComparePanel({
     return firstMarket?.batchCode || plottableRecords[0]?.batchCode || "";
   });
 
-  // Sync newly added records into selection when plottable list changes
   useEffect(() => {
     setSelectedCodes((prev) => {
       const valid = prev.filter((c) => plottableRecords.some((r) => r.batchCode === c));
@@ -87,28 +109,22 @@ export default function ViscosityComparePanel({
   const activeSeries = useMemo(() => {
     let ourIdx = 0;
     let mktIdx = 0;
+    let mstIdx = 0;
     return plottableRecords
       .filter((r) => selectedCodes.includes(r.batchCode))
       .map((rec) => {
         const isCommercial = rec.targetScope === "commercial-benchmark";
-        const isMaster = rec.targetScope === "master-extender-base";
+        const isMaster =
+          rec.targetScope === "master-extender-base" || rec.pasteId === "MASTER-BASE";
         const color = isCommercial
           ? COMMERCIAL_PALETTE[mktIdx++ % COMMERCIAL_PALETTE.length]
           : isMaster
-          ? "#059669"
+          ? MASTER_PALETTE[mstIdx++ % MASTER_PALETTE.length]
           : OUR_PALETTE[ourIdx++ % OUR_PALETTE.length];
         const scan = getScanForTiming(rec, timing)!;
-        const label = isCommercial
-          ? `${rec.commercialBrand || "Market"} ${rec.commercialProductName || rec.batchCode}`
-          : rec.batchCode;
-        return {
-          rec,
-          scan,
-          color,
-          isCommercial,
-          isMaster,
-          label,
-        };
+        const label = formatSeriesLabel(rec);
+        const is5umMaster = isMaster && rec.talcGrade === "2050n";
+        return { rec, scan, color, isCommercial, isMaster, is5umMaster, label };
       });
   }, [plottableRecords, selectedCodes, timing]);
 
@@ -140,13 +156,13 @@ export default function ViscosityComparePanel({
     );
   }
 
-  // SVG chart geometry
-  const W = 760;
-  const H = compact ? 250 : 295;
+  // SVG chart geometry — evenly spaced every 10 RPM (10..100) + right margin for direct curve labels
+  const W = 900;
+  const H = compact ? 275 : 315;
   const PAD_L = 62;
-  const PAD_R = 26;
+  const PAD_R = 178;
   const PAD_T = 22;
-  const PAD_B = 34;
+  const PAD_B = 38;
   const plotW = W - PAD_L - PAD_R;
   const plotH = H - PAD_T - PAD_B;
 
@@ -163,8 +179,7 @@ export default function ViscosityComparePanel({
   const maxY = Math.ceil((rawMax * 1.12) / 500) * 500;
   const minLog = Math.max(50, Math.floor(rawMin * 0.7));
 
-  const xPos = (rpmIdx: number) =>
-    PAD_L + (rpmIdx / (RPMS.length - 1)) * plotW;
+  const xPos = (rpmIdx: number) => PAD_L + (rpmIdx / (RPMS.length - 1)) * plotW;
 
   const yPos = (val: number) => {
     if (scaleMode === "log") {
@@ -228,14 +243,14 @@ export default function ViscosityComparePanel({
 
           <button
             type="button"
-            onClick={() => setShowRefBands((b) => !b)}
+            onClick={() => setShowPumpCeiling((b) => !b)}
             className={`px-2 py-0.5 rounded-lg border font-semibold cursor-pointer ${
-              showRefBands
+              showPumpCeiling
                 ? "bg-teal-600 border-teal-400 text-white"
                 : "bg-indigo-900 border-indigo-700 text-indigo-200"
             }`}
           >
-            {showRefBands ? "✓ Ref Bands On" : "Ref Bands Off"}
+            {showPumpCeiling ? "✓ Limit Line On" : "Limit Line Off"}
           </button>
         </div>
       </div>
@@ -267,11 +282,7 @@ export default function ViscosityComparePanel({
                   className="w-2.5 h-2.5 rounded-full shrink-0"
                   style={{ backgroundColor: matched?.color || "#94a3b8" }}
                 />
-                <span>
-                  {isMkt
-                    ? `${rec.commercialBrand || "MKT"}: ${rec.commercialProductName || rec.batchCode}`
-                    : rec.batchCode}
-                </span>
+                <span>{formatSeriesLabel(rec)}</span>
                 {active && <Check className="w-3 h-3" />}
               </button>
             );
@@ -299,52 +310,60 @@ export default function ViscosityComparePanel({
         <div className="w-full overflow-x-auto">
           <svg
             viewBox={`0 0 ${W} ${H}`}
-            className="w-full min-w-[560px] h-auto select-none"
+            className="w-full min-w-[640px] h-auto select-none"
             role="img"
-            aria-label="ViscoQC 300 Viscosity Comparison Chart"
+            aria-label="ViscoQC 300 Viscosity Comparison Chart (10 to 100 rpm)"
           >
-            {/* Colanyl MS 531 Reference Band (1,000 - 2,000 mPa.s) */}
-            {showRefBands && maxY >= 1200 && (
+            {/* Reference Lines */}
+            {showPumpCeiling && (
               <g>
-                <rect
-                  x={PAD_L}
-                  y={yPos(Math.min(2000, maxY))}
-                  width={plotW}
-                  height={Math.max(2, yPos(1000) - yPos(Math.min(2000, maxY)))}
-                  fill="#14b8a6"
-                  fillOpacity={0.09}
-                />
-                <text
-                  x={W - PAD_R - 4}
-                  y={yPos(Math.min(2000, maxY)) + 12}
-                  textAnchor="end"
-                  fontSize={9}
-                  fontWeight={700}
-                  fill="#0f766e"
-                >
-                  Colanyl MS 531 Extender Zone (1,000–2,000 mPa·s)
-                </text>
+                {showExtenderZone && maxY >= 1200 && (
+                  <>
+                    <rect
+                      x={PAD_L}
+                      y={yPos(Math.min(2000, maxY))}
+                      width={plotW}
+                      height={Math.max(2, yPos(1000) - yPos(Math.min(2000, maxY)))}
+                      fill="#14b8a6"
+                      fillOpacity={0.09}
+                    />
+                    <text
+                      x={W - PAD_R - 4}
+                      y={yPos(Math.min(2000, maxY)) + 12}
+                      textAnchor="end"
+                      fontSize={9}
+                      fontWeight={700}
+                      fill="#0f766e"
+                    >
+                      Colanyl MS 531 Extender Zone (1,000–2,000 mPa·s)
+                    </text>
+                  </>
+                )}
 
-                {/* POS 1,100 mPa.s Pump Ceiling Line */}
-                <line
-                  x1={PAD_L}
-                  x2={W - PAD_R}
-                  y1={yPos(1100)}
-                  y2={yPos(1100)}
-                  stroke="#ef4444"
-                  strokeWidth={1}
-                  strokeDasharray="4 4"
-                  opacity={0.55}
-                />
-                <text
-                  x={PAD_L + 6}
-                  y={yPos(1100) - 4}
-                  fontSize={9}
-                  fontWeight={600}
-                  fill="#b91c1c"
-                >
-                  100 rpm POS Pump Ceiling (1,100 mPa·s)
-                </text>
+                {!showExtenderZone && (
+                  <>
+                    <line
+                      x1={PAD_L}
+                      x2={W - PAD_R}
+                      y1={yPos(1100)}
+                      y2={yPos(1100)}
+                      stroke="#ef4444"
+                      strokeWidth={1}
+                      strokeDasharray="4 4"
+                      opacity={0.55}
+                    />
+                    <text
+                      x={W - PAD_R - 4}
+                      y={yPos(1100) - 4}
+                      textAnchor="end"
+                      fontSize={9}
+                      fontWeight={600}
+                      fill="#b91c1c"
+                    >
+                      100 rpm POS Pump Ceiling (≤ 1,100 mPa·s)
+                    </text>
+                  </>
+                )}
               </g>
             )}
 
@@ -375,7 +394,7 @@ export default function ViscosityComparePanel({
               );
             })}
 
-            {/* Vertical Speed Grid & Hover Columns */}
+            {/* Vertical Grid Lines & X Labels for EVERY 10 RPM (10 to 100) */}
             {RPMS.map((rpm, idx) => {
               const xx = xPos(idx);
               const isHov = hoverRpm === rpm;
@@ -397,24 +416,33 @@ export default function ViscosityComparePanel({
                     x={xx}
                     y={H - 12}
                     textAnchor="middle"
-                    fontSize={10.5}
+                    fontSize={10}
                     fontWeight={isHov ? 700 : 600}
                     fill={isHov ? "#312e81" : "#334155"}
                     fontFamily="monospace"
                   >
-                    {rpm} rpm
+                    {rpm}
                   </text>
-                  {/* Transparent hover hit column */}
                   <rect
-                    x={xx - plotW / 10}
+                    x={xx - plotW / 20}
                     y={PAD_T}
-                    width={plotW / 5}
+                    width={plotW / 10}
                     height={plotH}
                     fill="transparent"
                   />
                 </g>
               );
             })}
+            <text
+              x={W - PAD_R}
+              y={H - 2}
+              textAnchor="end"
+              fontSize={9}
+              fill="#64748b"
+              fontFamily="sans-serif"
+            >
+              Speed (rpm · 10 → 100)
+            </text>
 
             {/* Axes */}
             <line
@@ -434,58 +462,100 @@ export default function ViscosityComparePanel({
               strokeWidth={1.2}
             />
 
-            {/* Curves */}
-            {activeSeries.map((s) => {
-              const pts = RPMS.map((rpm, idx) => {
-                const v = getPointVal(s.scan, rpm);
-                return v != null ? { rpm, v, x: xPos(idx), y: yPos(v) } : null;
-              }).filter((p): p is { rpm: (typeof RPMS)[number]; v: number; x: number; y: number } => p !== null);
+            {/* Curves & Direct Collision-Free End Labels */}
+            {(() => {
+              const rawEnds = activeSeries
+                .map((s) => {
+                  const pts = RPMS.map((rpm, idx) => {
+                    const v = getPointVal(s.scan, rpm);
+                    return v != null ? { rpm, v, x: xPos(idx), y: yPos(v) } : null;
+                  }).filter(
+                    (p): p is { rpm: (typeof RPMS)[number]; v: number; x: number; y: number } =>
+                      p !== null
+                  );
+                  const lastPt = pts[pts.length - 1];
+                  return { s, pts, lastPt, labelY: lastPt ? lastPt.y : PAD_T };
+                })
+                .filter((item) => item.pts.length > 0 && item.lastPt);
 
-              if (pts.length === 0) return null;
-              const d = pts
-                .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-                .join(" ");
+              // Spread overlapping right-hand end labels by at least 14px vertically
+              const sortedLabels = [...rawEnds].sort((a, b) => a.labelY - b.labelY);
+              for (let i = 1; i < sortedLabels.length; i++) {
+                const prevY = sortedLabels[i - 1].labelY;
+                if (sortedLabels[i].labelY - prevY < 15) {
+                  sortedLabels[i].labelY = prevY + 15;
+                }
+              }
 
-              return (
-                <g key={s.rec.batchCode}>
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={s.color}
-                    strokeWidth={s.isCommercial ? 2.6 : 2.4}
-                    strokeDasharray={s.isCommercial ? "7 4" : undefined}
-                  />
-                  {pts.map((p) => {
-                    const showText = hoverRpm === p.rpm || p.rpm === 10 || p.rpm === 100;
-                    return (
-                      <g key={p.rpm}>
-                        <circle
-                          cx={p.x}
-                          cy={p.y}
-                          r={hoverRpm === p.rpm ? 5.2 : 3.8}
-                          fill={s.isCommercial ? "#ffffff" : s.color}
-                          stroke={s.color}
-                          strokeWidth={2.2}
-                        />
-                        {showText && (
-                          <text
-                            x={p.rpm === 100 ? p.x - 6 : p.x + 6}
-                            y={p.y - 6}
-                            textAnchor={p.rpm === 100 ? "end" : "start"}
-                            fontSize={9.5}
-                            fontWeight={700}
-                            fill={s.color}
-                            fontFamily="monospace"
-                          >
-                            {p.v.toLocaleString()}
-                          </text>
-                        )}
-                      </g>
-                    );
-                  })}
-                </g>
-              );
-            })}
+              return rawEnds.map(({ s, pts, lastPt, labelY }) => {
+                const d = pts
+                  .map((p, i) => `${i === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+                  .join(" ");
+
+                return (
+                  <g key={s.rec.batchCode}>
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={s.color}
+                      strokeWidth={s.isCommercial ? 2.6 : 2.5}
+                      strokeDasharray={
+                        s.isCommercial ? "7 4" : s.is5umMaster ? "3 3" : undefined
+                      }
+                    />
+                    {pts.map((p) => {
+                      const showNum = hoverRpm === p.rpm || p.rpm === 10;
+                      return (
+                        <g key={p.rpm}>
+                          <circle
+                            cx={p.x}
+                            cy={p.y}
+                            r={hoverRpm === p.rpm ? 5 : 3.6}
+                            fill={s.isCommercial || s.is5umMaster ? "#ffffff" : s.color}
+                            stroke={s.color}
+                            strokeWidth={2.2}
+                          />
+                          {showNum && (
+                            <text
+                              x={p.rpm === 10 ? p.x + 6 : p.x}
+                              y={p.y - 7}
+                              textAnchor={p.rpm === 10 ? "start" : "middle"}
+                              fontSize={8.5}
+                              fontWeight={700}
+                              fill={s.color}
+                              fontFamily="monospace"
+                            >
+                              {p.v}
+                            </text>
+                          )}
+                        </g>
+                      );
+                    })}
+
+                    {/* Direct End-of-Line Tag on Right Margin */}
+                    <line
+                      x1={lastPt.x + 4}
+                      y1={lastPt.y}
+                      x2={W - PAD_R + 10}
+                      y2={labelY}
+                      stroke={s.color}
+                      strokeWidth={1}
+                      opacity={0.75}
+                    />
+                    <text
+                      x={W - PAD_R + 13}
+                      y={labelY + 3}
+                      fontSize={9}
+                      fontWeight={700}
+                      fill={s.color}
+                      fontFamily="sans-serif"
+                    >
+                      {s.label} ({lastPt.v})
+                    </text>
+                  </g>
+                );
+              });
+            })()}
           </svg>
         </div>
 
@@ -509,30 +579,27 @@ export default function ViscosityComparePanel({
         </div>
       </div>
 
-      {/* Aligned Side-by-Side Comparison Table */}
+      {/* Full 10-Speed Side-by-Side Comparison Table (10..100 rpm) */}
       <div className="border-t border-slate-200 overflow-x-auto">
-        <table className="w-full min-w-[960px] text-xs">
+        <table className="w-full min-w-[1160px] text-xs">
           <thead>
             <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
               <th className="py-2 px-3">Batch / Market Sample</th>
               <th className="py-2 px-2">Type</th>
               <th className="py-2 px-2">Spindle &amp; °C</th>
-              <th className="py-2 px-2 text-right">Stormer (Rm/Cold)</th>
-              <th className="py-2 px-2 text-right">10 rpm</th>
-              <th className="py-2 px-2 text-right">20 rpm</th>
-              <th className="py-2 px-2 text-right">30 rpm</th>
-              <th className="py-2 px-2 text-right">50 rpm</th>
-              <th className="py-2 px-2 text-right">100 rpm</th>
-              <th className="py-2 px-2 text-right">Ratio (10÷100)</th>
-              <th className="py-2 px-3 text-right">Δ vs Baseline (10 / 30 / 100)</th>
+              {RPMS.map((rpm) => (
+                <th key={rpm} className="py-2 px-1.5 text-right font-mono">
+                  {rpm}
+                </th>
+              ))}
+              <th className="py-2 px-2 text-right">Ratio</th>
+              <th className="py-2 px-3 text-right">Δ (10 / 50 / 100)</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 font-mono">
+          <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
             {activeSeries.map((s) => {
               const isBase = baselineSeries?.rec.batchCode === s.rec.batchCode;
               const v10 = getPointVal(s.scan, 10);
-              const v20 = getPointVal(s.scan, 20);
-              const v30 = getPointVal(s.scan, 30);
               const v50 = getPointVal(s.scan, 50);
               const v100 = getPointVal(s.scan, 100);
 
@@ -568,9 +635,6 @@ export default function ViscosityComparePanel({
                         </span>
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-500 font-mono">
-                      {s.rec.pasteCode} ({s.rec.pigmentCode})
-                    </div>
                   </td>
                   <td className="py-2 px-2 font-sans">
                     <span
@@ -582,35 +646,34 @@ export default function ViscosityComparePanel({
                           : "bg-indigo-100 text-indigo-900"
                       }`}
                     >
-                      {s.isCommercial ? "Commercial Ref" : s.isMaster ? "Master Base" : "Our Lab Trial"}
+                      {s.isCommercial ? "Commercial Ref" : s.isMaster ? "Master Base" : "Our Trial"}
                     </span>
                   </td>
                   <td className="py-2 px-2 text-slate-700">
                     {s.scan.spindle} · {s.scan.tempC ?? "—"}°C
                   </td>
-                  <td className="py-2 px-2 text-right">
-                    {s.rec.outputs?.stormerRoomKu ?? "—"} / {s.rec.outputs?.stormerColdKu ?? "—"}
-                  </td>
-                  <td className="py-2 px-2 text-right font-bold text-slate-900">
-                    {v10 != null ? v10.toLocaleString() : "—"}
-                  </td>
-                  <td className="py-2 px-2 text-right">{v20 != null ? v20.toLocaleString() : "—"}</td>
-                  <td className="py-2 px-2 text-right font-semibold">
-                    {v30 != null ? v30.toLocaleString() : "—"}
-                  </td>
-                  <td className="py-2 px-2 text-right">{v50 != null ? v50.toLocaleString() : "—"}</td>
-                  <td className="py-2 px-2 text-right font-bold text-indigo-950">
-                    {v100 != null ? v100.toLocaleString() : "—"}
-                  </td>
+                  {RPMS.map((rpm) => {
+                    const v = getPointVal(s.scan, rpm);
+                    return (
+                      <td
+                        key={rpm}
+                        className={`py-2 px-1.5 text-right ${
+                          rpm === 10 || rpm === 100 ? "font-bold text-slate-900" : "text-slate-700"
+                        }`}
+                      >
+                        {v != null ? v.toLocaleString() : "—"}
+                      </td>
+                    );
+                  })}
                   <td className="py-2 px-2 text-right font-bold">
                     {s.scan.ratio10to100 ? `${s.scan.ratio10to100}:1` : "—"}
                   </td>
-                  <td className="py-2 px-3 text-right text-[11px]">
+                  <td className="py-2 px-3 text-right">
                     {isBase ? (
-                      <span className="font-sans text-slate-500">Reference (0%)</span>
+                      <span className="font-sans text-slate-500">Ref</span>
                     ) : (
                       <span>
-                        {deltaStr(10, v10)} / {deltaStr(30, v30)} / {deltaStr(100, v100)}
+                        {deltaStr(10, v10)} / {deltaStr(50, v50)} / {deltaStr(100, v100)}
                       </span>
                     )}
                   </td>

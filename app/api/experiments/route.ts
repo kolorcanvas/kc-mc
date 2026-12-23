@@ -12,12 +12,11 @@ export async function GET(req: NextRequest) {
       ...buildSeedMasterBaseExperiments(),
       ...buildSeedCommercialBenchmarks(),
     ];
-    const existingCodes = new Set(
-      (await col.find({}, { projection: { batchCode: 1 } }).toArray()).map(
-        (d) => d.batchCode
-      )
-    );
-    const missingSeeds = desiredSeeds.filter((s) => !existingCodes.has(s.batchCode));
+    const existingDocs = await col
+      .find({}, { projection: { batchCode: 1, "outputs.visco24h.points": 1 } })
+      .toArray();
+    const existingByCode = new Map(existingDocs.map((d) => [d.batchCode, d]));
+    const missingSeeds = desiredSeeds.filter((s) => !existingByCode.has(s.batchCode));
     if (missingSeeds.length > 0) {
       await col.insertMany(missingSeeds, { ordered: false }).catch(() => undefined);
       await Promise.allSettled(
@@ -25,6 +24,23 @@ export async function GET(req: NextRequest) {
           putR2JsonMirror(s.r2JsonKey || `${s.r2Prefix}record.json`, s)
         )
       );
+    }
+
+    // Backfill 10-speed ViscoQC scans (10..100 rpm) on pre-seeded benchmark docs if they only have 5 points
+    const seedUpgradeOps = desiredSeeds.flatMap((s) => {
+      const cur = existingByCode.get(s.batchCode);
+      if (!cur) return [];
+      const curLen = cur.outputs?.visco24h?.points?.length || 0;
+      if (curLen >= 10) return [];
+      return [
+        col.updateOne(
+          { batchCode: s.batchCode },
+          { $set: { "outputs.visco24h": s.outputs.visco24h } }
+        ),
+      ];
+    });
+    if (seedUpgradeOps.length > 0) {
+      await Promise.all(seedUpgradeOps);
     }
 
     const studioPage = req.nextUrl.searchParams.get("studioPage");
