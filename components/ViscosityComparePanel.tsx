@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { BarChart3, Check, Plus, X } from "lucide-react";
 import {
   STANDARD_VISCOQC_RPMS,
+  type CommercialColorantRecord,
   type ExperimentRecord,
   type RawMaterialRecord,
   type ViscoQcScan,
@@ -34,6 +35,11 @@ import {
   ShearZoneStatusBadges,
   ThreeZoneDriftCell,
 } from "@/components/ShearBandWidgets";
+import {
+  RheologyInfoButton,
+  RheologyMetricsInfoModal,
+  type RheologyHelpTopic,
+} from "@/components/RheologyMetricsInfoModal";
 
 interface ViscosityComparePanelProps {
   records: ExperimentRecord[];
@@ -110,19 +116,30 @@ export default function ViscosityComparePanel({
   );
   const [showAllValues, setShowAllValues] = useState<boolean>(false);
   const [hoverRpm, setHoverRpm] = useState<number | null>(null);
+  const [helpTopic, setHelpTopic] = useState<RheologyHelpTopic | null>(null);
 
   const [fetchedRms, setFetchedRms] = useState<RawMaterialRecord[]>([]);
+  const [fetchedCommercials, setFetchedCommercials] = useState<CommercialColorantRecord[]>([]);
   const [pinnedRmOverlays, setPinnedRmOverlays] = useState<string[]>([]);
   const [rmSelect, setRmSelect] = useState<string>("");
 
   useEffect(() => {
-    if (rawMaterialsProp) return;
     let cancelled = false;
-    fetch("/api/raw-materials", { cache: "no-store" })
+    if (!rawMaterialsProp) {
+      fetch("/api/raw-materials", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!cancelled && Array.isArray(data?.items)) {
+            setFetchedRms(data.items);
+          }
+        })
+        .catch(() => undefined);
+    }
+    fetch("/api/commercial-colorants", { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!cancelled && Array.isArray(data?.items)) {
-          setFetchedRms(data.items);
+          setFetchedCommercials(data.items);
         }
       })
       .catch(() => undefined);
@@ -134,7 +151,7 @@ export default function ViscosityComparePanel({
   const allRawMaterials = rawMaterialsProp ?? fetchedRms;
 
   const availableRmOptions = useMemo(() => {
-    return allRawMaterials
+    const rmList = allRawMaterials
       .filter((m) => {
         const key = m._id || m.slug;
         return !pinnedRmOverlays.includes(key) && collectRawMaterialBatchScans(m).length > 0;
@@ -144,28 +161,38 @@ export default function ViscosityComparePanel({
         const cnt = collectRawMaterialBatchScans(m).length;
         return {
           key,
-          label: `${m.code} — ${m.name} (${cnt} ${cnt === 1 ? "scan" : "scans"})`,
+          label: `[Raw Material] ${m.code} — ${m.name} (${cnt} ${cnt === 1 ? "scan" : "scans"})`,
         };
       });
-  }, [allRawMaterials, pinnedRmOverlays]);
+
+    const mktList = fetchedCommercials
+      .filter((cc) => {
+        const key = `mkt:${cc._id || cc.slug}`;
+        return (
+          !pinnedRmOverlays.includes(key) &&
+          (cc.viscoScans || []).some((s) => s.points?.some((p) => p.viscMpas != null))
+        );
+      })
+      .map((cc) => ({
+        key: `mkt:${cc._id || cc.slug}`,
+        label: `[Market POS] ${cc.brand} ${cc.code} (${cc.pigmentIndex || cc.colorFamily}) · ${cc.viscoScans.length} scans`,
+      }));
+
+    return [...mktList, ...rmList];
+  }, [allRawMaterials, fetchedCommercials, pinnedRmOverlays]);
 
   const plottableRecords = useMemo(() => {
     return records.filter((rec) => collectExperimentBatchScans(rec, timing).length > 0);
   }, [records, timing]);
 
-  const marketScanCount = useMemo(
-    () =>
-      records.filter(
-        (r) =>
-          r.targetScope === "commercial-benchmark" &&
-          r.outputs?.visco24h?.points?.some((p) => p.viscMpas != null)
-      ).length,
-    [records]
+  const activeBandSpec = useMemo(
+    () => resolveShearBandSpec(bandProfile, records, fetchedCommercials),
+    [bandProfile, records, fetchedCommercials]
   );
 
-  const activeBandSpec = useMemo(
-    () => resolveShearBandSpec(bandProfile, records),
-    [bandProfile, records]
+  const marketScanCount = useMemo(
+    () => resolveShearBandSpec("marketLive", records, fetchedCommercials)?.marketScanCount ?? 0,
+    [records, fetchedCommercials]
   );
 
   const [selectedCodes, setSelectedCodes] = useState<string[]>(() =>
@@ -256,8 +283,62 @@ export default function ViscosityComparePanel({
         });
       });
 
-    // Append temporarily pinned Raw Materials for comparison
+    // Append temporarily pinned Raw Materials or Commercial POS Colorants for comparison
     pinnedRmOverlays.forEach((rmKey) => {
+      if (rmKey.startsWith("mkt:")) {
+        const targetId = rmKey.slice(4);
+        const cc = fetchedCommercials.find((c) => (c._id || c.slug) === targetId);
+        if (!cc) return;
+        const mScans = (cc.viscoScans || []).filter((s) =>
+          s.points?.some((p) => p.viscMpas != null)
+        );
+        if (mScans.length === 0) return;
+
+        const family = COMMERCIAL_HUE_FAMILY;
+        const expandedItems: Array<{ sc: ViscoQcScan; sIdx: number; exp: ReturnType<typeof expandScanForSelectedTemps>[number] }> = [];
+        mScans.forEach((sc, sIdx) => {
+          expandScanForSelectedTemps(sc, selectedTemps, cc.thermalProfile).forEach((exp) => {
+            expandedItems.push({ sc, sIdx, exp });
+          });
+        });
+
+        expandedItems.forEach(({ sIdx, exp }, variantIdx) => {
+          const shade = getBatchGradientShade(family, variantIdx, expandedItems.length);
+          const dateTag = formatCompactScanDate(exp.scan.capturedAt, cc.acquiredDate, exp.scan.measuredAt || `Scan ${sIdx + 1}`);
+          const timeTag = formatCompactScanTime(exp.scan.capturedAt);
+          const resolvedBatchNo = exp.scan.batchNo || cc.batchNumber || cc.code;
+          const tSuffix = exp.tempSel === "AS_IS" ? "asis" : `${exp.tempSel}c`;
+
+          out.push({
+            id: `mkt-ov:${rmKey}::s${sIdx}::${tSuffix}`,
+            batchCode: cc.code,
+            overlayRmKey: rmKey,
+            viscoBatchNo: resolvedBatchNo,
+            batchShortLabel: `[Market POS] ${cc.brand} ${cc.code}`,
+            stageTag: exp.scan.measuredAt || `Scan ${sIdx + 1}`,
+            dateTag,
+            timeTag,
+            scan: exp.scan,
+            measuredTempC: exp.measuredTempC,
+            thermalMode: exp.mode,
+            tempTagShort: exp.tempTagShort,
+            isProjectedTemp: exp.isProjected,
+            color: shade.shadeColor,
+            baseColor: shade.baseColor,
+            lightShade: shade.lightShade,
+            darkShade: shade.darkShade,
+            strokeWidth: !exp.isProjected && sIdx === mScans.length - 1 ? 2.6 : shade.strokeWidth,
+            isCommercial: true,
+            isMaster: false,
+            is5umMaster: false,
+            isRawOverlay: true,
+            readingIdx: variantIdx,
+            totalInBatch: expandedItems.length,
+          });
+        });
+        return;
+      }
+
       const m = allRawMaterials.find((x) => (x._id || x.slug) === rmKey);
       if (!m) return;
       const rmScans = collectRawMaterialBatchScans(m);
@@ -317,7 +398,7 @@ export default function ViscosityComparePanel({
     });
 
     return out;
-  }, [plottableRecords, selectedCodes, timing, pinnedRmOverlays, allRawMaterials, selectedTemps]);
+  }, [plottableRecords, selectedCodes, timing, pinnedRmOverlays, allRawMaterials, fetchedCommercials, selectedTemps]);
 
   useEffect(() => {
     setBaselineId((prev) => {
@@ -1286,9 +1367,23 @@ export default function ViscosityComparePanel({
                   {rpm}
                 </th>
               ))}
-              <th className="py-2 px-2 text-right">Ratio</th>
+              <th className="py-2 px-2 text-right whitespace-nowrap">
+                Ratio
+                <RheologyInfoButton
+                  topic="ratio"
+                  onClick={setHelpTopic}
+                  title="Explain 10÷100 Shear-Thinning Ratio"
+                />
+              </th>
               <th className="py-2 px-2 text-center">LSV / MSV / HSV</th>
-              <th className="py-2 px-3 text-right">Δ vs Base (10 / Mid / 100)</th>
+              <th className="py-2 px-3 text-right whitespace-nowrap">
+                Δ vs Base (10 / Mid / 100)
+                <RheologyInfoButton
+                  topic="delta"
+                  onClick={setHelpTopic}
+                  title="Explain Δ% vs Base (10 / Mid / 100)"
+                />
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-mono text-[11px]">
@@ -1380,6 +1475,11 @@ export default function ViscosityComparePanel({
           </tbody>
         </table>
       </div>
+      <RheologyMetricsInfoModal
+        topic={helpTopic}
+        onClose={() => setHelpTopic(null)}
+        onSelectTopic={setHelpTopic}
+      />
     </div>
   );
 }

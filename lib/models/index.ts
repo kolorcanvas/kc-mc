@@ -8,6 +8,12 @@ export {
   RAW_MATERIAL_COLLECTION,
   RAW_MATERIAL_CATEGORIES,
 } from "./RawMaterialModel";
+export {
+  CommercialColorantModel,
+  COMMERCIAL_COLORANT_SCHEMA_SPEC,
+  COMMERCIAL_COLORANT_COLLECTION,
+  COMMERCIAL_COLOR_FAMILIES,
+} from "./CommercialColorantModel";
 export { ModelValidationError } from "./validators";
 
 export function modelErrorResponse(err: unknown, fallbackMessage: string): NextResponse {

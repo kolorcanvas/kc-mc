@@ -273,6 +273,8 @@ export const RawMaterialModel = {
 
   async ensureSeeds(): Promise<void> {
     const col = await getCollection<RawMaterialRecord>(RAW_MATERIAL_COLLECTION);
+    // Remove commercial Colanyl MS 531 benchmark from Raw Materials (now stored in commercial_colorants)
+    await col.deleteOne({ slug: "colanyl-extender-ms-531" }).catch(() => undefined);
     const seeds = buildSeedRawMaterials();
     const existingDocs = await col
       .find(

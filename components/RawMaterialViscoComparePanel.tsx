@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { BarChart3, Check, Plus, X } from "lucide-react";
 import {
   STANDARD_VISCOQC_RPMS,
+  type CommercialColorantRecord,
   type ExperimentRecord,
   type RawMaterialRecord,
   type ViscoQcScan,
@@ -37,6 +38,11 @@ import {
   ShearZoneStatusBadges,
   ThreeZoneDriftCell,
 } from "@/components/ShearBandWidgets";
+import {
+  RheologyInfoButton,
+  RheologyMetricsInfoModal,
+  type RheologyHelpTopic,
+} from "@/components/RheologyMetricsInfoModal";
 
 interface RawMaterialViscoComparePanelProps {
   items: RawMaterialRecord[];
@@ -116,6 +122,7 @@ export default function RawMaterialViscoComparePanel({
   const [tempDraft, setTempDraft] = useState<string>("");
   const [showAllValues, setShowAllValues] = useState<boolean>(false);
   const [hoverRpm, setHoverRpm] = useState<number | null>(null);
+  const [helpTopic, setHelpTopic] = useState<RheologyHelpTopic | null>(null);
 
   const focusedCategory = useMemo(() => {
     if (!focusMaterialId) return null;
@@ -131,6 +138,7 @@ export default function RawMaterialViscoComparePanel({
   }, [focusMaterialId, focusedCategory]);
 
   const [fetchedExperiments, setFetchedExperiments] = useState<ExperimentRecord[]>([]);
+  const [fetchedCommercials, setFetchedCommercials] = useState<CommercialColorantRecord[]>([]);
   const [pinnedOverlays, setPinnedOverlays] = useState<string[]>([]);
   const [overlaySelect, setOverlaySelect] = useState<string>("");
 
@@ -150,6 +158,14 @@ export default function RawMaterialViscoComparePanel({
         }
       })
       .catch(() => undefined);
+    fetch("/api/commercial-colorants", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.items)) {
+          setFetchedCommercials(data.items);
+        }
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -157,19 +173,14 @@ export default function RawMaterialViscoComparePanel({
 
   const allExperiments = experimentsProp ?? fetchedExperiments;
 
-  const marketScanCount = useMemo(
-    () =>
-      allExperiments.filter(
-        (r) =>
-          r.targetScope === "commercial-benchmark" &&
-          r.outputs?.visco24h?.points?.some((p) => p.viscMpas != null)
-      ).length,
-    [allExperiments]
+  const activeBandSpec = useMemo(
+    () => resolveShearBandSpec(bandProfile, allExperiments, fetchedCommercials),
+    [bandProfile, allExperiments, fetchedCommercials]
   );
 
-  const activeBandSpec = useMemo(
-    () => resolveShearBandSpec(bandProfile, allExperiments),
-    [bandProfile, allExperiments]
+  const marketScanCount = useMemo(
+    () => resolveShearBandSpec("marketLive", allExperiments, fetchedCommercials)?.marketScanCount ?? 0,
+    [allExperiments, fetchedCommercials]
   );
 
   const availableOverlayOptions = useMemo(() => {
@@ -190,6 +201,13 @@ export default function RawMaterialViscoComparePanel({
         };
       });
 
+    const commOpts = fetchedCommercials
+      .filter((cc) => cc.viscoScans?.some((s) => s.points?.some((p) => p.viscMpas != null)))
+      .map((cc) => ({
+        key: `mkt:${cc._id || cc.slug}`,
+        label: `[Market POS] ${cc.brand} ${cc.code} (${cc.pigmentIndex || cc.colorFamily}) · ${cc.viscoScans.length} scans`,
+      }));
+
     const expOpts = allExperiments
       .filter((rec) => collectExperimentBatchScans(rec, "all").length > 0)
       .map((rec) => {
@@ -204,9 +222,10 @@ export default function RawMaterialViscoComparePanel({
 
     return {
       rmOpts: rmOpts.filter((o) => !pinnedOverlays.includes(o.key)),
+      commOpts: commOpts.filter((o) => !pinnedOverlays.includes(o.key)),
       expOpts: expOpts.filter((o) => !pinnedOverlays.includes(o.key)),
     };
-  }, [items, allExperiments, focusMaterialId, pinnedOverlays]);
+  }, [items, allExperiments, fetchedCommercials, focusMaterialId, pinnedOverlays]);
 
   // Build curves grouped by unique Batch # / Active Lot, expanded across all selected temperatures
   const allCurves = useMemo<CurveEntry[]>(() => {
@@ -394,11 +413,69 @@ export default function RawMaterialViscoComparePanel({
             sortMs: extractScanSortMs(sc, entry.rawDate, entry.order),
           });
         });
+      } else if (ovKey.startsWith("mkt:")) {
+        const mktKey = ovKey.slice(4);
+        const cc = fetchedCommercials.find((c) => (c._id || c.slug) === mktKey);
+        if (!cc) return;
+        const mScans = (cc.viscoScans || []).filter((s) =>
+          s.points?.some((p) => p.viscMpas != null)
+        );
+        if (mScans.length === 0) return;
+
+        const family = COMMERCIAL_HUE_FAMILY;
+        const bKey = `${ovKey}::batch:${cc.batchNumber || cc.code}`;
+        const expandedItems: Array<{ sc: ViscoQcScan; sIdx: number; exp: ReturnType<typeof expandScanForSelectedTemps>[number] }> = [];
+        mScans.forEach((sc, sIdx) => {
+          expandScanForSelectedTemps(sc, selectedTemps, cc.thermalProfile).forEach((exp) => {
+            expandedItems.push({ sc, sIdx, exp });
+          });
+        });
+
+        expandedItems.forEach(({ sc, sIdx, exp }, variantIdx) => {
+          const outSc = exp.scan;
+          const dateTag = formatCompactScanDate(outSc.capturedAt, cc.acquiredDate, outSc.measuredAt || `Scan ${sIdx + 1}`);
+          const timeTag = formatCompactScanTime(outSc.capturedAt);
+          const shade = getBatchGradientShade(family, variantIdx, expandedItems.length);
+          const resolvedBatchNo = outSc.batchNo || cc.batchNumber || cc.code;
+          const tSuffix = exp.tempSel === "AS_IS" ? "asis" : `${exp.tempSel}c`;
+
+          entries.push({
+            id: `${bKey}::s${sIdx}::${tSuffix}`,
+            batchKey: bKey,
+            materialId: ovKey,
+            overlayKey: ovKey,
+            batchTitle: `${cc.brand} ${cc.code}`,
+            code: cc.code,
+            lotNumber: resolvedBatchNo,
+            category: "Commercial POS",
+            dateTag,
+            timeTag,
+            label: exp.isProjected
+              ? `${resolvedBatchNo} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
+              : `${cc.code} (${dateTag} · ${exp.tempTagShort})`,
+            subLabel: `${cc.brand} ${cc.productName} · ${outSc.spindle} · ${exp.tempTagShort}`,
+            isHistorical: sIdx < mScans.length - 1,
+            isProjectedTemp: exp.isProjected,
+            tempTagShort: exp.tempTagShort,
+            isOverlay: true,
+            scan: outSc,
+            measuredTempC: exp.measuredTempC,
+            thermalMode: exp.mode,
+            measuredSg: cc.measuredSg ?? outSc.sampleDensityGcm3 ?? null,
+            color: shade.shadeColor,
+            baseColor: shade.baseColor,
+            lightShade: shade.lightShade,
+            darkShade: shade.darkShade,
+            strokeWidth: !exp.isProjected && sIdx === mScans.length - 1 ? 2.6 : shade.strokeWidth,
+            family,
+            sortMs: extractScanSortMs(outSc, cc.acquiredDate, sIdx),
+          });
+        });
       }
     });
 
     return entries;
-  }, [items, allExperiments, groupFilter, focusMaterialId, pinnedOverlays, selectedTemps]);
+  }, [items, allExperiments, fetchedCommercials, groupFilter, focusMaterialId, pinnedOverlays, selectedTemps]);
 
   const uniqueBatchButtons = useMemo(() => {
     const map = new Map<
@@ -591,7 +668,9 @@ export default function RawMaterialViscoComparePanel({
       : " mPa·s";
 
   const hasAnyOverlayOption =
-    availableOverlayOptions.rmOpts.length > 0 || availableOverlayOptions.expOpts.length > 0;
+    availableOverlayOptions.rmOpts.length > 0 ||
+    availableOverlayOptions.commOpts.length > 0 ||
+    availableOverlayOptions.expOpts.length > 0;
 
   return (
     <div className="bg-white border border-indigo-200 rounded-xl shadow-xs overflow-hidden text-xs">
@@ -848,6 +927,15 @@ export default function RawMaterialViscoComparePanel({
               {availableOverlayOptions.rmOpts.length > 0 && (
                 <optgroup label="Other Raw Materials & Pre-Gels">
                   {availableOverlayOptions.rmOpts.map((o) => (
+                    <option key={o.key} value={o.key}>
+                      {o.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {availableOverlayOptions.commOpts.length > 0 && (
+                <optgroup label="Commercial POS Market Colorants">
+                  {availableOverlayOptions.commOpts.map((o) => (
                     <option key={o.key} value={o.key}>
                       {o.label}
                     </option>
@@ -1452,10 +1540,38 @@ export default function RawMaterialViscoComparePanel({
               <th className="py-2 px-2 text-right">50 rpm</th>
               <th className="py-2 px-2 text-right">100 rpm</th>
               <th className="py-2 px-2 text-center">LSV / MSV / HSV</th>
-              <th className="py-2 px-2 text-right">Δ% vs Base (10 / Mid / 100)</th>
-              <th className="py-2 px-2 text-right">10÷100</th>
-              <th className="py-2 px-2 text-right">Power-Law n</th>
-              <th className="py-2 px-3 text-right">Yield T₀% · KU</th>
+              <th className="py-2 px-2 text-right whitespace-nowrap">
+                Δ% vs Base (10 / Mid / 100)
+                <RheologyInfoButton
+                  topic="delta"
+                  onClick={setHelpTopic}
+                  title="Explain Δ% vs Base (10 / Mid / 100)"
+                />
+              </th>
+              <th className="py-2 px-2 text-right whitespace-nowrap">
+                10÷100
+                <RheologyInfoButton
+                  topic="ratio"
+                  onClick={setHelpTopic}
+                  title="Explain 10÷100 Shear-Thinning Ratio"
+                />
+              </th>
+              <th className="py-2 px-2 text-right whitespace-nowrap">
+                Power-Law n
+                <RheologyInfoButton
+                  topic="powerLaw"
+                  onClick={setHelpTopic}
+                  title="Explain Power-Law n & K"
+                />
+              </th>
+              <th className="py-2 px-3 text-right whitespace-nowrap">
+                Yield T₀% · KU
+                <RheologyInfoButton
+                  topic="yield"
+                  onClick={setHelpTopic}
+                  title="Explain Yield Torque T₀% & Est. KU"
+                />
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-mono">
@@ -1540,6 +1656,11 @@ export default function RawMaterialViscoComparePanel({
           </tbody>
         </table>
       </div>
+      <RheologyMetricsInfoModal
+        topic={helpTopic}
+        onClose={() => setHelpTopic(null)}
+        onSelectTopic={setHelpTopic}
+      />
     </div>
   );
 }

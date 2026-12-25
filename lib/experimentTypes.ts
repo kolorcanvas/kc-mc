@@ -172,6 +172,61 @@ export interface ThermalCalibrationProfile {
   sourceNote?: string;
 }
 
+export type CommercialColorFamily =
+  | "Reds"
+  | "Yellows"
+  | "Blues & Violets"
+  | "Greens"
+  | "Blacks"
+  | "Whites (TiO2)"
+  | "Extender / Other";
+
+export interface CommercialColorantRecord {
+  _id?: string;
+  slug: string; // e.g. "ap-63-deep-blue-pb15-3"
+  code: string; // e.g. "AP-63-DB"
+  brand: string; // e.g. "Asian Paints", "Berger", "Soujanya Smartint"
+  productName: string; // e.g. "63 ap Deep Blue"
+  colorFamily: CommercialColorFamily;
+  pigmentIndex: string; // e.g. "PB15:3", "PR101", "PY42", "PY74", "PG7", "PBk7", "PW6"
+  batchNumber: string; // e.g. "AP-B26-041"
+  mfgDate?: string;
+  acquiredDate: string;
+
+  // Manufacturer Datasheet Specs (when available)
+  tdsPigmentPct: string;
+  tdsSolidsPct: string;
+  tdsDensityRange: string;
+  tdsPhRange: string;
+  tdsViscositySpec: string;
+  sdsHighlights: string;
+  existingPdfPath?: string;
+  linkedDocs?: LinkedDocumentSpec[];
+  safetyAndHandlingNotes: string;
+
+  // Lab-Measured QC Properties
+  measuredSg: number | null;
+  measuredPh: number | null;
+  measuredSolidsPct: number | null;
+  measuredPigmentPct: number | null;
+  hegmanUnits: number | null;
+  hegmanUm: number | null;
+
+  // Multi-Temperature / Multi-Batch ViscoQC 300 Scans (unlimited runs per commercial tin)
+  viscoScans: ViscoQcScan[];
+  thermalProfile?: ThermalCalibrationProfile | null;
+
+  // Spectrophotometer Reflectance, K/S & CIELAB Report (via Kc-spectro HMAC bridge)
+  opticalReport?: OpticalStabilityReport | null;
+
+  // R2 Files & JSON Mirror
+  attachments: R2Attachment[];
+  r2Prefix: string; // "Machine Colorants/commercial-colorants/<slug>/"
+  r2JsonKey?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface RawMaterialLotSnapshot {
   materialId?: string;
   slug: string;

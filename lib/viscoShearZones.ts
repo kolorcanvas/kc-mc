@@ -1,4 +1,9 @@
-import type { ExperimentRecord, ViscoQcScan } from "@/lib/experimentTypes";
+import type {
+  CommercialColorantRecord,
+  ExperimentRecord,
+  ThermalCalibrationProfile,
+  ViscoQcScan,
+} from "@/lib/experimentTypes";
 import { projectScanPointsToTemp } from "@/lib/viscoQcSerialParser";
 
 export type ShearBandProfileId =
@@ -67,20 +72,61 @@ export const STATIC_SHEAR_BANDS: Record<
 
 export function resolveShearBandSpec(
   profileId: ShearBandProfileId,
-  allExperiments: ExperimentRecord[] = []
+  allExperiments: ExperimentRecord[] = [],
+  commercialColorants: CommercialColorantRecord[] = []
 ): ShearBandSpec | null {
   if (profileId === "off") return null;
   if (profileId !== "marketLive") {
     return STATIC_SHEAR_BANDS[profileId];
   }
 
-  const benchmarks = allExperiments.filter(
-    (r) =>
-      r.targetScope === "commercial-benchmark" &&
-      r.outputs?.visco24h?.points?.some((p) => p.viscMpas != null)
-  );
+  // Collect scans primarily from CommercialColorantModel, plus legacy benchmark experiments (deduped by batch key)
+  const scanSources: Array<{
+    key: string;
+    label: string;
+    scan: ViscoQcScan;
+    thermalProfile?: ThermalCalibrationProfile | null;
+  }> = [];
+  const seenKeys = new Set<string>();
 
-  if (benchmarks.length === 0) {
+  commercialColorants.forEach((cc) => {
+    if (cc.colorFamily === "Extender / Other") return;
+    const valid = (cc.viscoScans || []).filter((s) =>
+      s.points?.some((p) => p.viscMpas != null)
+    );
+    if (valid.length === 0) return;
+    // Prefer scan closest to 25 °C (or latest) so multi-temp scans of 1 color don't double-weight
+    const best = [...valid].sort(
+      (a, b) => Math.abs((a.tempC ?? 25) - 25) - Math.abs((b.tempC ?? 25) - 25)
+    )[0];
+    const k = (best.batchNo || cc.batchNumber || cc.code).toUpperCase();
+    seenKeys.add(k);
+    scanSources.push({
+      key: cc.slug,
+      label: `${cc.brand} ${cc.code}`,
+      scan: best,
+      thermalProfile: cc.thermalProfile,
+    });
+  });
+
+  allExperiments.forEach((r) => {
+    if (
+      r.targetScope !== "commercial-benchmark" ||
+      !r.outputs?.visco24h?.points?.some((p) => p.viscMpas != null)
+    ) {
+      return;
+    }
+    const k = (r.outputs.visco24h.batchNo || r.batchCode).toUpperCase();
+    if (seenKeys.has(k)) return;
+    seenKeys.add(k);
+    scanSources.push({
+      key: r.batchCode,
+      label: r.batchCode,
+      scan: r.outputs.visco24h,
+    });
+  });
+
+  if (scanSources.length === 0) {
     return {
       ...STATIC_SHEAR_BANDS.standard,
       id: "marketLive",
@@ -96,10 +142,10 @@ export function resolveShearBandSpec(
   const vMids: number[] = [];
   const v100s: number[] = [];
 
-  benchmarks.forEach((rec) => {
-    const raw = rec.outputs?.visco24h;
-    if (!raw) return;
-    const norm = projectScanPointsToTemp(raw, 25).scan;
+  scanSources.forEach((src) => {
+    const norm = projectScanPointsToTemp(src.scan, 25, {
+      calibratedProfile: src.thermalProfile,
+    }).scan;
     const p10 = norm.points.find((p) => p.rpm === 10)?.viscMpas;
     const p30 = norm.points.find((p) => p.rpm === 30)?.viscMpas;
     const p50 = norm.points.find((p) => p.rpm === 50)?.viscMpas;
@@ -135,16 +181,16 @@ export function resolveShearBandSpec(
 
   return {
     id: "marketLive",
-    label: `Live Market (${benchmarks.length})`,
-    shortTag: `Live Market (${benchmarks.length} scans)`,
+    label: `Live Market (${scanSources.length})`,
+    shortTag: `Live Market (${scanSources.length} colors)`,
     basisNote:
-      benchmarks.length === 1
-        ? `Auto-envelope (±15%) around ${benchmarks[0].batchCode} @ 25 °C — self-refines strictly from saved Commercial Market POS Colorants as you add PR101, PY42, PW6, PG7, PBk7, etc.`
-        : `Computed strictly from ${benchmarks.length} saved Commercial Market POS Colorants normalized to 25 °C — updates automatically whenever new commercial benchmarks are added.`,
+      scanSources.length === 1
+        ? `Auto-envelope (±15%) around ${scanSources[0].label} @ 25 °C — self-refines strictly from saved Commercial POS Colorants as you add PR101, PY42, PW6, PG7, PBk7, etc.`
+        : `Computed strictly from ${scanSources.length} saved Commercial POS Colorants normalized to 25 °C — updates automatically whenever new commercial benchmarks are added.`,
     lsv: bandFromVals(v10s, STATIC_SHEAR_BANDS.standard.lsv),
     msv: bandFromVals(vMids, STATIC_SHEAR_BANDS.standard.msv),
     hsv: bandFromVals(v100s, STATIC_SHEAR_BANDS.standard.hsv),
-    marketScanCount: benchmarks.length,
+    marketScanCount: scanSources.length,
   };
 }
 

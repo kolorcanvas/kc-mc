@@ -34,6 +34,11 @@ import AppNavbar from "./AppNavbar";
 import ViscoQcUsbModal from "./ViscoQcUsbModal";
 import RawMaterialViscoComparePanel from "./RawMaterialViscoComparePanel";
 import {
+  RheologyInfoButton,
+  RheologyMetricsInfoModal,
+  type RheologyHelpTopic,
+} from "./RheologyMetricsInfoModal";
+import {
   computeTwoTempCalibration,
   computeViscoQcDerivatives,
   estimateBetaPerC,
@@ -138,11 +143,12 @@ export default function RawMaterialsView() {
   const [isCreating, setIsCreating] = useState(false);
   const [uploadTag, setUploadTag] = useState<R2Attachment["tag"]>("TDS");
   const [showViscoGraph, setShowViscoGraph] = useState(false);
+  const [helpTopic, setHelpTopic] = useState<RheologyHelpTopic | null>(null);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (viscoUsbOpen) return; // Handled by ViscoQcUsbModal (topmost layer)
+      if (helpTopic || viscoUsbOpen) return; // Topmost overlay handles Escape
       if (editingRecord) {
         setEditingRecord(null);
       } else if (selectedId) {
@@ -151,7 +157,7 @@ export default function RawMaterialsView() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [viscoUsbOpen, editingRecord, selectedId]);
+  }, [helpTopic, viscoUsbOpen, editingRecord, selectedId]);
 
   const loadMaterials = async () => {
     setLoading(true);
@@ -1265,9 +1271,30 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                                     </div>
                                   ) : (
                                     <div className="space-y-0.5 text-[11px]">
-                                      <div className="text-slate-800 font-medium">
-                                        {item.tdsParticleSize || "—"}
-                                      </div>
+                                      {(() => {
+                                        const psd = item.tdsParticleSize || "";
+                                        const isCoarse = /20–22|22\.13|19\.63|hegman ~?6/i.test(psd);
+                                        const isFine = /hegman 7|≤ 12\.5|< 0\.2|< 0\.1|< 5 µm|d97 9\.63/i.test(psd);
+                                        if (isCoarse) {
+                                          return (
+                                            <div className="inline-block px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-950 font-semibold text-[10.5px]">
+                                              ⚠️ {psd}
+                                            </div>
+                                          );
+                                        }
+                                        if (isFine) {
+                                          return (
+                                            <div className="inline-block px-1.5 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-950 font-semibold text-[10.5px]">
+                                              ✓ {psd}
+                                            </div>
+                                          );
+                                        }
+                                        return (
+                                          <div className="text-slate-800 font-medium">
+                                            {psd || "—"}
+                                          </div>
+                                        );
+                                      })()}
                                       {item.tdsOilAbsorption && item.tdsOilAbsorption !== "N/A" && (
                                         <div className="text-[10px] text-slate-500">
                                           Oil Abs: {item.tdsOilAbsorption}
@@ -1509,7 +1536,47 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                 <div><strong>Solids %:</strong> {activeItem.tdsSolidsPct || "—"}</div>
                 <div><strong>SG Range:</strong> {activeItem.tdsDensityRange || "—"}</div>
                 <div><strong>pH Range:</strong> {activeItem.tdsPhRange || "—"}</div>
-                <div><strong>PSD / Microns:</strong> {activeItem.tdsParticleSize || "—"}</div>
+                {(() => {
+                  const psd = activeItem.tdsParticleSize || "";
+                  const isCoarse = /20–22|22\.13|19\.63|hegman ~?6/i.test(psd);
+                  const isFine = /hegman 7|≤ 12\.5|< 0\.2|< 0\.1|< 5 µm|d97 9\.63/i.test(psd);
+                  const cls = isCoarse
+                    ? "bg-amber-50 border-amber-300 text-amber-950"
+                    : isFine
+                    ? "bg-emerald-50 border-emerald-300 text-emerald-950"
+                    : "bg-sky-50/70 border-sky-200 text-slate-900";
+                  const badge = isCoarse
+                    ? "⚠️ Coarse Top-Size (>12.5 µm)"
+                    : isFine
+                    ? "✓ Fine / Valve-Safe"
+                    : null;
+                  return (
+                    <div className={`rounded-lg border px-2.5 py-1.5 my-1 ${cls}`}>
+                      <div className="flex flex-wrap items-center justify-between gap-1">
+                        <span className="font-bold text-[11px] uppercase tracking-wide">
+                          PSD / Microns:
+                          <RheologyInfoButton
+                            topic="psd"
+                            onClick={setHelpTopic}
+                            title="Explain why PSD Microns (D50/D97) & Hegman matter"
+                          />
+                        </span>
+                        {badge && (
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                              isCoarse
+                                ? "bg-amber-200/80 text-amber-950"
+                                : "bg-emerald-200/80 text-emerald-950"
+                            }`}
+                          >
+                            {badge}
+                          </span>
+                        )}
+                      </div>
+                      <div className="font-semibold text-[11.5px] mt-0.5">{psd || "—"}</div>
+                    </div>
+                  );
+                })()}
                 <div><strong>Oil Abs. / Composition:</strong> {activeItem.tdsOilAbsorption || "—"}</div>
                 <div><strong>TDS Viscosity:</strong> {activeItem.tdsViscositySpec || "—"}</div>
               </div>
@@ -1695,14 +1762,28 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                     <div className="p-3 bg-indigo-50/50 border-t border-indigo-200 space-y-2">
                       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono text-[11px]">
                         <div className="bg-white border border-indigo-200 rounded-lg p-2.5">
-                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500">Power-Law n / K</div>
+                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500 flex items-center justify-between">
+                            <span>Power-Law n / K</span>
+                            <RheologyInfoButton
+                              topic="powerLaw"
+                              onClick={setHelpTopic}
+                              title="Explain Power-Law n & K in plain English"
+                            />
+                          </div>
                           <div className="font-bold text-indigo-950">n = {deriv.powerLawN ?? "—"}</div>
                           <div className="text-[10px] text-slate-600">
                             K={deriv.powerLawK ?? "—"} · R²={deriv.powerLawR2 ?? "—"}
                           </div>
                         </div>
                         <div className="bg-white border border-indigo-200 rounded-lg p-2.5">
-                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500">Yield Torque T₀%</div>
+                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500 flex items-center justify-between">
+                            <span>Yield Torque T₀%</span>
+                            <RheologyInfoButton
+                              topic="yield"
+                              onClick={setHelpTopic}
+                              title="Explain Yield Torque T₀% & Est. KU"
+                            />
+                          </div>
                           <div className="font-bold text-emerald-800">
                             {deriv.zeroRpmTorqueInterceptPct != null ? `${deriv.zeroRpmTorqueInterceptPct}%` : "—"}
                           </div>
@@ -2681,6 +2762,11 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
             }.`
           );
         }}
+      />
+      <RheologyMetricsInfoModal
+        topic={helpTopic}
+        onClose={() => setHelpTopic(null)}
+        onSelectTopic={setHelpTopic}
       />
     </div>
   );

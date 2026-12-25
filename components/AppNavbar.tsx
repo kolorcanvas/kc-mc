@@ -19,6 +19,7 @@ import {
   Menu,
   MoreHorizontal,
   Package,
+  Sparkles,
   Wrench,
   X,
 } from "lucide-react";
@@ -30,6 +31,7 @@ export type NavSection =
   | "pidifine-extender"
   | "pidifine-1pct"
   | "raw-materials"
+  | "commercial-colorants"
   | "experiments"
   | "viscosity-guide"
   | "two-base"
@@ -246,6 +248,18 @@ export default function AppNavbar({
             >
               <ClipboardCheck className="w-3.5 h-3.5" />
               Lab Experiments
+            </Link>
+
+            <Link
+              href="/commercial-colorants"
+              onClick={() => setOpenMenu(null)}
+              className={pillClass(
+                activeSection === "commercial-colorants",
+                "text-rose-200 hover:text-white hover:bg-rose-700/60"
+              )}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Market POS Refs
             </Link>
           </div>
 
@@ -639,6 +653,13 @@ export default function AppNavbar({
               className={mobileLinkClass(activeSection === "experiments")}
             >
               <ClipboardCheck className="w-4 h-4 shrink-0 text-cyan-300" /> Lab Experiments Database
+            </Link>
+            <Link
+              href="/commercial-colorants"
+              onClick={() => setMobileOpen(false)}
+              className={mobileLinkClass(activeSection === "commercial-colorants")}
+            >
+              <Sparkles className="w-4 h-4 shrink-0 text-rose-300" /> Market POS Colorants Reference
             </Link>
           </div>
 

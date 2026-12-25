@@ -12,9 +12,13 @@ export async function POST(req: NextRequest) {
   try {
     const formData = await req.formData();
     const file = formData.get("file");
-    const folderType = String(formData.get("folderType") || "experiments") === "raw-materials"
-      ? "raw-materials"
-      : "experiments";
+    const rawFolderType = String(formData.get("folderType") || "experiments");
+    const folderType =
+      rawFolderType === "raw-materials"
+        ? "raw-materials"
+        : rawFolderType === "commercial-colorants"
+        ? "commercial-colorants"
+        : "experiments";
     const entitySlug = sanitizeSegment(String(formData.get("entitySlug") || "misc"));
     const tag = String(formData.get("tag") || "Other") as R2Attachment["tag"];
 
