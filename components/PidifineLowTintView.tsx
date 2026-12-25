@@ -102,7 +102,7 @@ export default function PidifineLowTintView() {
     ...LOW_TINT_25_BASE,
   }));
   const [extBatchInputVal, setExtBatchInputVal] = useState<number>(1000);
-  const [extBatchUnit, setExtBatchUnit] = useState<"g" | "kg">("g");
+  const [extBatchUnit, setExtBatchUnit] = useState<"g" | "kg" | "mL" | "L">("g");
   const [showBaseEditor, setShowBaseEditor] = useState<boolean>(true);
   const [showBaseBatchTable, setShowBaseBatchTable] = useState<boolean>(true);
   const [useBasePreGel, setUseBasePreGel] = useState<boolean>(true);
@@ -113,7 +113,9 @@ export default function PidifineLowTintView() {
   const [blend, setBlend] = useState<PidifineExtenderBlend>(() =>
     getRecommendedBlendForBase(PIDIFINE_PASTES[0], LOW_TINT_25_BASE, 1.0)
   );
-  const [batchSizeG, setBatchSizeG] = useState<number>(100);
+  const [sizingMode, setSizingMode] = useState<"weight" | "volume">("weight");
+  const [batchInputG, setBatchInputG] = useState<number>(100);
+  const [batchVolInputMl, setBatchVolInputMl] = useState<number>(200);
   const [talcGrade, setTalcGrade] = useState<"2um" | "2050n">("2um");
   const [coHumectantType, setCoHumectantType] = useState<"PPG 725" | "Glycerol">("PPG 725");
   const [paintSystem, setPaintSystem] = useState<"water" | "universal">("water");
@@ -160,6 +162,18 @@ export default function PidifineLowTintView() {
       blend.pasteWt,
     ]
   );
+
+  const batchSizeG = useMemo(() => {
+    if (sizingMode === "volume") {
+      return Number(Math.max(1, batchVolInputMl * evalResult.estDensity).toFixed(1));
+    }
+    return batchInputG;
+  }, [sizingMode, batchVolInputMl, evalResult.estDensity, batchInputG]);
+
+  const batchVolMl = useMemo(() => {
+    if (sizingMode === "volume") return batchVolInputMl;
+    return Number((batchInputG / Math.max(0.5, evalResult.estDensity)).toFixed(1));
+  }, [sizingMode, batchVolInputMl, batchInputG, evalResult.estDensity]);
 
   const selectPaste = (p: PidifineSpec) => {
     setSelectedId(p.id);
@@ -218,7 +232,10 @@ export default function PidifineLowTintView() {
       }
       if (rec.extenderBase) setExtenderBase({ ...rec.extenderBase });
       if (rec.blend) setBlend({ ...rec.blend });
-      if (rec.batchSizeG) setBatchSizeG(rec.batchSizeG);
+      if (rec.batchSizeG) {
+        setSizingMode("weight");
+        setBatchInputG(rec.batchSizeG);
+      }
       if (rec.talcGrade) setTalcGrade(rec.talcGrade);
       if (rec.coHumectantType) setCoHumectantType(rec.coHumectantType);
       if (rec.paintSystem) setPaintSystem(rec.paintSystem);
@@ -271,10 +288,33 @@ export default function PidifineLowTintView() {
     return batchSizeG >= 1000 ? g.toFixed(1) : g.toFixed(2);
   };
 
+  const extBaseSg = useMemo(() => {
+    const coHumSg = coHumectantType === "PPG 725" ? 1.005 : 1.261;
+    const invSg =
+      extenderBase.talc / 100 / 2.76 +
+      extenderBase.kaolin / 100 / 2.6 +
+      extenderBase.bentoneWbs / 100 / 2.5 +
+      extenderBase.deltaS5225 / 100 / 1.08 +
+      extenderBase.naoh25 / 100 / 1.275 +
+      extenderBase.peg400 / 100 / 1.125 +
+      extenderBase.coHumectant / 100 / coHumSg +
+      extenderBase.defoamer / 100 / 0.92 +
+      extenderBase.biocide / 100 / 1.03 +
+      Math.max(0, extWaterPct) / 100 / 1.0;
+    return invSg > 0 ? Number((1 / invSg).toFixed(3)) : 1.24;
+  }, [extenderBase, extWaterPct, coHumectantType]);
+
   const extBatchTotalG = Math.max(
     1,
-    extBatchUnit === "kg" ? extBatchInputVal * 1000 : extBatchInputVal
+    extBatchUnit === "kg"
+      ? extBatchInputVal * 1000
+      : extBatchUnit === "mL"
+      ? extBatchInputVal * extBaseSg
+      : extBatchUnit === "L"
+      ? extBatchInputVal * 1000 * extBaseSg
+      : extBatchInputVal
   );
+  const extBatchTotalMl = Number((extBatchTotalG / extBaseSg).toFixed(1));
 
   const formatExtWt = (totalGrams: number) => {
     if (Math.abs(totalGrams) >= 1000) {
@@ -289,10 +329,14 @@ export default function PidifineLowTintView() {
     return val >= 1000 ? `${val.toFixed(0)} g` : val >= 10 ? `${val.toFixed(1)} g` : `${val.toFixed(2)} g`;
   };
 
-  const handleExtUnitChange = (newUnit: "g" | "kg") => {
+  const handleExtUnitChange = (newUnit: "g" | "kg" | "mL" | "L") => {
     if (newUnit === extBatchUnit) return;
     if (newUnit === "kg") {
       setExtBatchInputVal(Number((extBatchTotalG / 1000).toFixed(3)));
+    } else if (newUnit === "mL") {
+      setExtBatchInputVal(Number((extBatchTotalG / extBaseSg).toFixed(1)));
+    } else if (newUnit === "L") {
+      setExtBatchInputVal(Number((extBatchTotalG / extBaseSg / 1000).toFixed(3)));
     } else {
       setExtBatchInputVal(Number(extBatchTotalG.toFixed(1)));
     }
@@ -556,11 +600,26 @@ export default function PidifineLowTintView() {
                         1B. Batch Weight for 25% Talc Ready Base ({formatExtWt(extBatchTotalG)})
                       </span>
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setExtBatchUnit("mL");
+                            setExtBatchInputVal(200);
+                          }}
+                          title="Calculate exact Ready Base weights for a 200 mL ViscoQC cup"
+                          className={`px-2 py-0.5 rounded font-bold cursor-pointer ${
+                            extBatchUnit === "mL" && extBatchInputVal === 200
+                              ? "bg-sky-500 text-slate-950"
+                              : "bg-emerald-800 hover:bg-emerald-700 text-emerald-100 border border-emerald-600"
+                          }`}
+                        >
+                          200 mL Cup
+                        </button>
                         <span className="text-emerald-200 font-semibold">Batch:</span>
                         <input
                           type="number"
-                          min={1}
-                          step={extBatchUnit === "kg" ? 0.5 : 50}
+                          min={0.01}
+                          step={extBatchUnit === "kg" || extBatchUnit === "L" ? 0.5 : 50}
                           value={extBatchInputVal}
                           onChange={(e) =>
                             setExtBatchInputVal(Math.max(0.01, Number(e.target.value) || 0))
@@ -569,17 +628,21 @@ export default function PidifineLowTintView() {
                         />
                         <select
                           value={extBatchUnit}
-                          onChange={(e) => handleExtUnitChange(e.target.value as "g" | "kg")}
+                          onChange={(e) =>
+                            handleExtUnitChange(e.target.value as "g" | "kg" | "mL" | "L")
+                          }
                           className="bg-emerald-950 text-white border border-emerald-600 rounded px-1.5 py-0.5 font-semibold cursor-pointer"
                         >
-                          <option value="g">g</option>
-                          <option value="kg">kg</option>
+                          <option value="g">g (wt)</option>
+                          <option value="kg">kg (wt)</option>
+                          <option value="mL">mL (vol)</option>
+                          <option value="L">L (vol)</option>
                         </select>
-                        {extBatchUnit === "g" && extBatchTotalG >= 1000 && (
-                          <span className="bg-teal-600 text-white font-mono font-bold px-2 py-0.5 rounded">
-                            = {(extBatchTotalG / 1000).toFixed(3)} kg
-                          </span>
-                        )}
+                        <span className="bg-teal-600 text-white font-mono font-bold px-2 py-0.5 rounded">
+                          {extBatchUnit === "mL" || extBatchUnit === "L"
+                            ? `= ${formatExtWt(extBatchTotalG)} (@ SG ${extBaseSg})`
+                            : `= ${extBatchTotalMl} mL (@ SG ${extBaseSg})`}
+                        </span>
                       </div>
                     </div>
 
@@ -833,59 +896,141 @@ export default function PidifineLowTintView() {
               </button>
             </div>
 
-            {/* Batch Controls */}
-            <div className="p-3 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
-                  Batch (g)
-                </label>
-                <input
-                  type="number"
-                  min={10}
-                  step={50}
-                  value={batchSizeG}
-                  onChange={(e) => setBatchSizeG(Math.max(1, Number(e.target.value) || 100))}
-                  className="w-full border border-slate-300 rounded-md px-2 py-1 font-mono font-semibold"
-                />
+            {/* Batch Weight (g) ↔ Volume (mL) Dual Sync + Recipe Controls */}
+            <div className="p-3 border-b border-slate-100 space-y-2.5 text-xs">
+              <div className="rounded-lg border border-sky-200 bg-sky-50/50 p-2 space-y-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[9.5px] font-bold uppercase text-sky-950">
+                    Batch Target ({sizingMode === "volume" ? "Volume-Locked → Outputs g" : "Weight-Locked"})
+                  </span>
+                  <div className="flex items-center gap-1 text-[9.5px] font-mono">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSizingMode("volume");
+                        setBatchVolInputMl(200);
+                      }}
+                      title="Fill exact 200 mL ViscoQC cup volume and compute all weights in grams"
+                      className={`px-1.5 py-0.5 rounded font-bold cursor-pointer ${
+                        sizingMode === "volume" && batchVolInputMl === 200
+                          ? "bg-sky-700 text-white"
+                          : "bg-white border border-sky-300 text-sky-900 hover:bg-sky-100"
+                      }`}
+                    >
+                      200 mL Cup
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSizingMode("weight");
+                        setBatchInputG(100);
+                      }}
+                      className={`px-1.5 py-0.5 rounded font-bold cursor-pointer ${
+                        sizingMode === "weight" && batchInputG === 100
+                          ? "bg-slate-800 text-white"
+                          : "bg-white border border-slate-300 text-slate-700 hover:bg-slate-100"
+                      }`}
+                    >
+                      100 g
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="text-[9px] font-bold uppercase text-slate-600 block mb-0.5">
+                      Weight (g) {sizingMode === "weight" ? "●" : "auto"}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      step={25}
+                      value={batchSizeG}
+                      onChange={(e) => {
+                        const val = Math.max(1, Number(e.target.value) || 100);
+                        setSizingMode("weight");
+                        setBatchInputG(val);
+                      }}
+                      className={`w-full border rounded px-2 py-0.5 font-mono font-bold text-xs ${
+                        sizingMode === "weight"
+                          ? "border-slate-500 bg-white text-slate-900"
+                          : "border-sky-300 bg-sky-50/70 text-sky-950"
+                      }`}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[9px] font-bold uppercase text-sky-900 block mb-0.5">
+                      Volume (mL) {sizingMode === "volume" ? "●" : "auto"}
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      step={25}
+                      value={batchVolMl}
+                      onChange={(e) => {
+                        const vol = Math.max(1, Number(e.target.value) || 200);
+                        setSizingMode("volume");
+                        setBatchVolInputMl(vol);
+                      }}
+                      className={`w-full border rounded px-2 py-0.5 font-mono font-bold text-xs ${
+                        sizingMode === "volume"
+                          ? "border-sky-600 bg-white text-sky-950"
+                          : "border-slate-300 bg-slate-50 text-slate-800"
+                      }`}
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between text-[9.5px] text-slate-600 font-mono">
+                  <span>
+                    Batch SG: <strong className="text-slate-900">{evalResult.estDensity.toFixed(3)} g/mL</strong>
+                  </span>
+                  {spec.id === "P791" ? (
+                    <span className="text-amber-800 font-sans font-semibold">⚠ P 791 SG est. (~1.11)</span>
+                  ) : (
+                    <span>All rows shown in exact g</span>
+                  )}
+                </div>
               </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
-                  Talc Grade
-                </label>
-                <select
-                  value={talcGrade}
-                  onChange={(e) => setTalcGrade(e.target.value as "2um" | "2050n")}
-                  className="w-full border border-slate-300 rounded-md px-1.5 py-1 bg-white"
-                >
-                  <option value="2um">2 µm (Required)</option>
-                  <option value="2050n">2050 N (5 µm)</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
-                  Co-Humectant
-                </label>
-                <select
-                  value={coHumectantType}
-                  onChange={(e) => setCoHumectantType(e.target.value as "PPG 725" | "Glycerol")}
-                  className="w-full border border-slate-300 rounded-md px-1.5 py-1 bg-white"
-                >
-                  <option value="PPG 725">PPG 725 (Akzo)</option>
-                  <option value="Glycerol">Glycerol (Lorama)</option>
-                </select>
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
-                  Paint System
-                </label>
-                <select
-                  value={paintSystem}
-                  onChange={(e) => setPaintSystem(e.target.value as "water" | "universal")}
-                  className="w-full border border-slate-300 rounded-md px-1.5 py-1 bg-white"
-                >
-                  <option value="water">Water-Based Only</option>
-                  <option value="universal">Universal (Caution)</option>
-                </select>
+
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                    Talc Grade
+                  </label>
+                  <select
+                    value={talcGrade}
+                    onChange={(e) => setTalcGrade(e.target.value as "2um" | "2050n")}
+                    className="w-full border border-slate-300 rounded-md px-1.5 py-1 bg-white"
+                  >
+                    <option value="2um">2 µm (Required)</option>
+                    <option value="2050n">2050 N (5 µm)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                    Co-Humectant
+                  </label>
+                  <select
+                    value={coHumectantType}
+                    onChange={(e) => setCoHumectantType(e.target.value as "PPG 725" | "Glycerol")}
+                    className="w-full border border-slate-300 rounded-md px-1.5 py-1 bg-white"
+                  >
+                    <option value="PPG 725">PPG 725 (Akzo)</option>
+                    <option value="Glycerol">Glycerol (Lorama)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-500 block mb-1">
+                    Paint System
+                  </label>
+                  <select
+                    value={paintSystem}
+                    onChange={(e) => setPaintSystem(e.target.value as "water" | "universal")}
+                    className="w-full border border-slate-300 rounded-md px-1.5 py-1 bg-white"
+                  >
+                    <option value="water">Water-Based Only</option>
+                    <option value="universal">Universal (Caution)</option>
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -1150,7 +1295,7 @@ export default function PidifineLowTintView() {
                 Expanded 100% True Batch
               </div>
               <span className="text-[10px] font-mono bg-emerald-800 border border-emerald-700 px-2 py-0.5 rounded-full">
-                {batchSizeG}g
+                {batchSizeG}g · {batchVolMl} mL
               </span>
             </div>
             <div className="px-3 py-1.5 bg-emerald-50/70 border-b border-emerald-200 text-[10px] text-emerald-950 font-semibold">
@@ -1402,7 +1547,7 @@ export default function PidifineLowTintView() {
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-sm font-bold text-slate-900">
                 <FlaskConical className="w-4 h-4 text-emerald-600" />
-                2-Stage Mixing Order ({batchSizeG} g Batch · {blend.pasteWt}% {spec.pidifineCode})
+                2-Stage Mixing Order ({batchSizeG} g / {batchVolMl} mL Batch · {blend.pasteWt}% {spec.pidifineCode})
               </span>
               <a
                 href={encodeURI(spec.pdfPath)}

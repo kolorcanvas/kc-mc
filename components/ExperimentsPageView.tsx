@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   Activity,
@@ -15,9 +14,7 @@ import {
   FileText,
   FlaskConical,
   Image as ImageIcon,
-  Layers,
   Loader2,
-  Package,
   Pencil,
   Plus,
   RefreshCw,
@@ -214,6 +211,7 @@ export default function ExperimentsPageView() {
   const [viscoGuardrailsViewerOpen, setViscoGuardrailsViewerOpen] = useState(false);
   const [modalViscoGuardrailsOpen, setModalViscoGuardrailsOpen] = useState(false);
   const [viscoUsbTarget, setViscoUsbTarget] = useState<ViscoQcImportTarget | null>(null);
+  const [activeUsbCheckpointId, setActiveUsbCheckpointId] = useState<string | null>(null);
 
   const handleApplyViscoUsbImport = (payload: ViscoQcImportPayload) => {
     setDraft((prev) => {
@@ -221,6 +219,44 @@ export default function ExperimentsPageView() {
       const nextOutputs = { ...prev.outputs };
       if (payload.targetSlot === "visco0h" || payload.targetSlot === "visco24h") {
         nextOutputs[payload.targetSlot] = payload.scan;
+      } else if (payload.targetSlot === "customCheckpoint") {
+        const list = nextOutputs.customCheckpoints || [];
+        if (activeUsbCheckpointId && list.some((cp) => cp.id === activeUsbCheckpointId)) {
+          nextOutputs.customCheckpoints = list.map((cp) =>
+            cp.id === activeUsbCheckpointId
+              ? {
+                  ...cp,
+                  tempC: payload.manualTempC ?? cp.tempC,
+                  viscoQc: {
+                    ...payload.scan,
+                    measuredAt: cp.stageLabel || payload.scan.measuredAt,
+                  },
+                }
+              : cp
+          );
+        } else {
+          const nowIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+            .toISOString()
+            .slice(0, 16);
+          const stageLabel = payload.run.sampleName || `USB Check #${list.length + 1}`;
+          nextOutputs.customCheckpoints = [
+            ...list,
+            {
+              id: `cp-${Date.now()}-${list.length + 1}`,
+              stageLabel,
+              testedAt: nowIso,
+              conditionType: "Ambient Check",
+              tempC: payload.manualTempC ?? payload.scan.tempC ?? 25,
+              stormerKu: null,
+              measuredPh: null,
+              hegmanUnits: null,
+              hegmanUm: null,
+              syneresisObserved: "None",
+              viscoQc: { ...payload.scan, measuredAt: stageLabel },
+              notes: "",
+            },
+          ];
+        }
       } else if (
         payload.targetSlot === "idle48hTop10Rpm" ||
         payload.targetSlot === "idle72hTop10Rpm" ||
@@ -233,7 +269,7 @@ export default function ExperimentsPageView() {
       return { ...prev, outputs: nextOutputs };
     });
     setStatusMsg(
-      `Pulled ${payload.run.points.length} point(s) from Anton Paar ${payload.run.deviceType} (S/N ${payload.run.deviceSerial}) @ ${payload.manualTempC} °C into ${payload.targetSlot}.`
+      `Pulled ${payload.run.points.length} point(s) from Anton Paar ${payload.run.deviceType} (S/N ${payload.run.deviceSerial}) @ ${payload.manualTempC} °C into ${payload.targetSlot === "customCheckpoint" ? "Custom Checkpoint Log" : payload.targetSlot}.`
     );
   };
 
@@ -646,6 +682,99 @@ export default function ExperimentsPageView() {
     });
   };
 
+  const addCustomCheckpoint = () => {
+    const nowIso = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+    setDraft((prev) => {
+      if (!prev?.outputs) return prev;
+      const curList = prev.outputs.customCheckpoints || [];
+      const nextCp = {
+        id: `cp-${Date.now()}-${curList.length + 1}`,
+        stageLabel: `${curList.length === 0 ? "36 h / Mid-Check" : `Check #${curList.length + 1}`}`,
+        testedAt: nowIso,
+        conditionType: "Undisturbed Top" as const,
+        tempC: prev.outputs.stormerRoomTempC ?? 25,
+        stormerKu: null,
+        measuredPh: null,
+        hegmanUnits: null,
+        hegmanUm: null,
+        syneresisObserved: "None" as const,
+        viscoQc: createEmptyViscoQcScan(
+          prev.outputs.visco24h?.spindle || "RH4",
+          `Check #${curList.length + 1}`
+        ),
+        notes: "",
+      };
+      return {
+        ...prev,
+        outputs: {
+          ...prev.outputs,
+          customCheckpoints: [...curList, nextCp],
+        },
+      };
+    });
+  };
+
+  const updateCustomCheckpoint = (
+    cpId: string,
+    patch: Partial<NonNullable<ExperimentOutputs["customCheckpoints"]>[number]>
+  ) => {
+    setDraft((prev) => {
+      if (!prev?.outputs) return prev;
+      return {
+        ...prev,
+        outputs: {
+          ...prev.outputs,
+          customCheckpoints: (prev.outputs.customCheckpoints || []).map((cp) =>
+            cp.id === cpId ? { ...cp, ...patch } : cp
+          ),
+        },
+      };
+    });
+  };
+
+  const updateCustomCheckpointScanPoint = (
+    cpId: string,
+    rpm: number,
+    field: "viscMpas" | "torquePct",
+    raw: string
+  ) => {
+    setDraft((prev) => {
+      if (!prev?.outputs) return prev;
+      const val = parseNullableNum(raw);
+      return {
+        ...prev,
+        outputs: {
+          ...prev.outputs,
+          customCheckpoints: (prev.outputs.customCheckpoints || []).map((cp) => {
+            if (cp.id !== cpId) return cp;
+            const baseScan = cp.viscoQc || createEmptyViscoQcScan("RH4", cp.stageLabel || "Check");
+            const nextPoints = baseScan.points.map((pt) =>
+              pt.rpm === rpm ? { ...pt, [field]: val } : pt
+            );
+            const updated: ViscoQcScan = { ...baseScan, points: nextPoints };
+            updated.ratio10to100 = computeRatio10to100(updated);
+            return { ...cp, viscoQc: updated };
+          }),
+        },
+      };
+    });
+  };
+
+  const removeCustomCheckpoint = (cpId: string) => {
+    setDraft((prev) => {
+      if (!prev?.outputs) return prev;
+      return {
+        ...prev,
+        outputs: {
+          ...prev.outputs,
+          customCheckpoints: (prev.outputs.customCheckpoints || []).filter((cp) => cp.id !== cpId),
+        },
+      };
+    });
+  };
+
   const handleFileUpload = async (files: FileList | null) => {
     if (!files || !files.length || !draft) return;
     setUploading(true);
@@ -789,79 +918,44 @@ export default function ExperimentsPageView() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <AppNavbar activeSection="experiments" />
 
-      <main className="max-w-[1540px] mx-auto px-3 sm:px-5 py-5 space-y-5">
-        {/* Top Banner */}
-        <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-teal-950 text-white rounded-xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1.5 max-w-4xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-indigo-300">
-              <Database className="w-4 h-4" />
-              Live Lab Experiment Database
+      <main className="max-w-[1800px] mx-auto px-4 sm:px-6 py-4 space-y-4">
+        {/* Full-Width Desktop Header Banner + Integrated KPI Stats */}
+        <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-teal-950 text-white rounded-xl px-5 py-4 shadow-sm grid grid-cols-1 lg:grid-cols-12 items-center gap-4">
+          <div className="lg:col-span-6 space-y-1">
+            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
+              <Database className="w-3.5 h-3.5 shrink-0" />
+              Live Lab Experiment Database · MongoDB + Cloudflare R2
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold">
-              Lab Batch Records, Bench Outputs, ViscoQC 300 Curves &amp; Stability Logs
+            <h1 className="text-lg sm:text-2xl font-bold tracking-tight">
+              Batch Bench Output, Viscosity &amp; Stability Curves
             </h1>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Dedicated lab notebook keeping <strong>Pidifine + Ext. Base</strong> and{" "}
-              <strong>Pidifine 1% Pigment Paste</strong> clean for formulation &amp; reference. Every trial logged here
-              captures your formula, active{" "}
-              <Link href="/raw-materials" className="underline text-teal-300 hover:text-white font-semibold">
-                Raw Material &amp; Lot Specs
-              </Link>
-              , SG, pH, Hegman, Stormer KU, 0 h / 24 h ViscoQC 300 curves, 50–55 °C oven aging, SANTINT A3-Max shots,
-              and uploads photos + <code className="text-indigo-200 font-mono">record.json</code> into Cloudflare R2.
+              Captures formula snapshots, active raw material lot specs, SG, pH, Hegman, Stormer KU, 0 h / 24 h
+              ViscoQC 300 curves, 50–55 °C oven aging, SANTINT A3-Max shots, Kc-spectro optical ΔE, and R2 media.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <button
-              type="button"
-              onClick={() => openStandaloneCreate("pidifine-extender")}
-              className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-3.5 py-2 rounded-lg cursor-pointer shadow-sm"
-            >
-              <Plus className="w-4 h-4" /> New 40%/Extender Trial
-            </button>
-            <button
-              type="button"
-              onClick={() => openStandaloneCreate("pidifine-1pct")}
-              className="inline-flex items-center gap-1.5 bg-indigo-500 hover:bg-indigo-400 text-white font-bold px-3.5 py-2 rounded-lg cursor-pointer shadow-sm"
-            >
-              <Plus className="w-4 h-4" /> New 1–5% Trial
-            </button>
-            <Link
-              href="/pidifine-extender"
-              className="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold px-3 py-2 rounded-lg"
-            >
-              <Layers className="w-3.5 h-3.5" /> Pidifine + Ext. Base ↗
-            </Link>
-            <Link
-              href="/pidifine-1pct"
-              className="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-semibold px-3 py-2 rounded-lg"
-            >
-              <FlaskConical className="w-3.5 h-3.5" /> Pidifine 1% Paste ↗
-            </Link>
-          </div>
-        </div>
 
-        {/* Summary KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Batches Logged</div>
-            <div className="text-2xl font-extrabold text-slate-900 mt-0.5 font-mono">{summaryStats.total}</div>
-            <div className="text-[11px] text-slate-600 mt-0.5">Stored in MongoDB + R2 JSON</div>
-          </div>
-          <div className="bg-white rounded-xl p-3.5 border border-emerald-200 shadow-sm">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Passed / Benchmarks</div>
-            <div className="text-2xl font-extrabold text-emerald-900 mt-0.5 font-mono">{summaryStats.passed}</div>
-            <div className="text-[11px] text-emerald-700 mt-0.5">Ready for SANTINT A3-Max</div>
-          </div>
-          <div className="bg-white rounded-xl p-3.5 border border-amber-200 shadow-sm">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">In Progress / Needs Trim</div>
-            <div className="text-2xl font-extrabold text-amber-900 mt-0.5 font-mono">{summaryStats.active}</div>
-            <div className="text-[11px] text-amber-800 mt-0.5">Awaiting 24 h / 72 h / 7-day oven</div>
-          </div>
-          <div className="bg-white rounded-xl p-3.5 border border-indigo-200 shadow-sm">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-700">R2 Media &amp; CSV Files</div>
-            <div className="text-2xl font-extrabold text-indigo-900 mt-0.5 font-mono">{summaryStats.totalFiles}</div>
-            <div className="text-[11px] text-indigo-800 mt-0.5">Machine Colorants/experiments/</div>
+          <div className="lg:col-span-6 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="bg-white/10 border border-white/15 rounded-lg px-3 py-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-300">Batches Logged</div>
+              <div className="text-xl font-extrabold text-white mt-0.5 font-mono">{summaryStats.total}</div>
+              <div className="text-[10px] text-slate-300 truncate">MongoDB + R2 JSON</div>
+            </div>
+            <div className="bg-emerald-500/15 border border-emerald-400/35 rounded-lg px-3 py-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-200">Passed / Refs</div>
+              <div className="text-xl font-extrabold text-emerald-300 mt-0.5 font-mono">{summaryStats.passed}</div>
+              <div className="text-[10px] text-emerald-200 truncate">Ready for A3-Max</div>
+            </div>
+            <div className="bg-amber-500/15 border border-amber-400/35 rounded-lg px-3 py-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-200">In Progress</div>
+              <div className="text-xl font-extrabold text-amber-300 mt-0.5 font-mono">{summaryStats.active}</div>
+              <div className="text-[10px] text-amber-200 truncate">24h / 72h / Oven</div>
+            </div>
+            <div className="bg-indigo-500/15 border border-indigo-400/35 rounded-lg px-3 py-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-indigo-200">R2 Media Files</div>
+              <div className="text-xl font-extrabold text-indigo-200 mt-0.5 font-mono">{summaryStats.totalFiles}</div>
+              <div className="text-[10px] text-indigo-200 truncate">Machine Colorants/</div>
+            </div>
           </div>
         </div>
 
@@ -921,13 +1015,6 @@ export default function ExperimentsPageView() {
               <option value="Fail">Fail</option>
               <option value="Benchmark">Benchmark</option>
             </select>
-
-            <Link
-              href="/raw-materials"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-50 border border-teal-300 text-teal-900 font-semibold hover:bg-teal-100"
-            >
-              <Package className="w-3.5 h-3.5" /> Raw Materials &amp; Lots ↗
-            </Link>
           </div>
 
           <div className="flex items-center gap-2">
@@ -1978,6 +2065,64 @@ export default function ExperimentsPageView() {
                 </div>
               )}
 
+              {/* Single-Batch Multi-Day Gradient Viscosity Curve */}
+              {(activeItem.outputs?.visco24h?.points?.some((p) => p.viscMpas != null) ||
+                activeItem.outputs?.visco0h?.points?.some((p) => p.viscMpas != null) ||
+                activeItem.outputs?.customCheckpoints?.some((cp) =>
+                  cp.viscoQc?.points?.some((p) => p.viscMpas != null)
+                )) && (
+                <ViscosityComparePanel
+                  records={[activeItem]}
+                  singleBatchMode
+                  compact
+                  title={`${activeItem.batchCode} — Viscosity Curves (Multi-Day Gradient)`}
+                  showExtenderZone={activeItem.targetScope === "master-extender-base"}
+                />
+              )}
+
+              {/* Saved Additional Timepoint Checks (36 h, In-Between, Future Shelf) */}
+              {(activeItem.outputs?.customCheckpoints || []).length > 0 && (
+                <div className="border border-amber-200 rounded-lg overflow-hidden">
+                  <div className="px-3 py-1.5 bg-amber-50 border-b border-amber-200 flex items-center justify-between text-[11px] font-bold text-amber-950">
+                    <span>Flexible QC Timepoints ({activeItem.outputs!.customCheckpoints!.length})</span>
+                    <span className="font-mono text-[10px]">Custom Dates &amp; °C</span>
+                  </div>
+                  <div className="divide-y divide-amber-100 bg-white">
+                    {activeItem.outputs!.customCheckpoints!.map((cp) => {
+                      const p10 = cp.viscoQc?.points?.find((p) => p.rpm === 10)?.viscMpas;
+                      const p100 = cp.viscoQc?.points?.find((p) => p.rpm === 100)?.viscMpas;
+                      return (
+                        <div key={cp.id} className="p-2 text-[10px] space-y-1">
+                          <div className="flex items-center justify-between gap-2 font-bold text-slate-900">
+                            <span>
+                              {cp.stageLabel} ({cp.conditionType})
+                            </span>
+                            <span className="font-mono text-indigo-800">
+                              {cp.tempC != null ? `${cp.tempC} °C` : "— °C"}
+                              {cp.stormerKu != null ? ` · ${cp.stormerKu} KU` : ""}
+                            </span>
+                          </div>
+                          <div className="font-mono text-slate-700 flex flex-wrap gap-2">
+                            {p10 != null && <span>10 rpm: {p10} mPa·s</span>}
+                            {p100 != null && <span>100 rpm: {p100} mPa·s</span>}
+                            {cp.measuredPh != null && <span>pH: {cp.measuredPh}</span>}
+                            {cp.hegmanUnits != null && (
+                              <span>
+                                Hegman: {cp.hegmanUnits} ({cp.hegmanUm ?? "—"} µm)
+                              </span>
+                            )}
+                            {cp.syneresisObserved !== "None" && (
+                              <span className="text-rose-700 font-bold">{cp.syneresisObserved}</span>
+                            )}
+                          </div>
+                          {cp.notes && <div className="text-slate-600">{cp.notes}</div>}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {activeItem.observations && (
                 <div className="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-[11px] text-slate-800">
                   <strong>Observations:</strong> {activeItem.observations}
@@ -2509,24 +2654,48 @@ export default function ExperimentsPageView() {
                   />
                 </label>
                 <label className="space-y-0.5">
-                  <span className="text-[10px] font-semibold">Cold (&lt;20°C) KU</span>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={numInputVal(draft.outputs.stormerColdKu)}
-                    onChange={(e) => updateOutputs("stormerColdKu", parseNullableNum(e.target.value))}
-                    className="w-full border border-emerald-300 rounded px-2 py-1 bg-white font-mono"
-                  />
+                  <span className="text-[10px] font-semibold">Cold (&lt;20°C) KU / °C</span>
+                  <div className="flex gap-1">
+                    <input
+                      type="number"
+                      step="0.5"
+                      placeholder="KU"
+                      value={numInputVal(draft.outputs.stormerColdKu)}
+                      onChange={(e) => updateOutputs("stormerColdKu", parseNullableNum(e.target.value))}
+                      className="w-3/5 border border-emerald-300 rounded px-1.5 py-1 bg-white font-mono"
+                    />
+                    <input
+                      type="number"
+                      step="0.5"
+                      placeholder="°C"
+                      title="Cold Test Temperature (°C)"
+                      value={numInputVal(draft.outputs.stormerColdTempC ?? null)}
+                      onChange={(e) => updateOutputs("stormerColdTempC", parseNullableNum(e.target.value))}
+                      className="w-2/5 border border-emerald-300 rounded px-1 py-1 bg-white font-mono text-[10px]"
+                    />
+                  </div>
                 </label>
                 <label className="space-y-0.5">
-                  <span className="text-[10px] font-semibold">Hot (45–50°C) KU</span>
-                  <input
-                    type="number"
-                    step="0.5"
-                    value={numInputVal(draft.outputs.stormerHotKu)}
-                    onChange={(e) => updateOutputs("stormerHotKu", parseNullableNum(e.target.value))}
-                    className="w-full border border-emerald-300 rounded px-2 py-1 bg-white font-mono"
-                  />
+                  <span className="text-[10px] font-semibold">Hot (45–50°C) KU / °C</span>
+                  <div className="flex gap-1">
+                    <input
+                      type="number"
+                      step="0.5"
+                      placeholder="KU"
+                      value={numInputVal(draft.outputs.stormerHotKu)}
+                      onChange={(e) => updateOutputs("stormerHotKu", parseNullableNum(e.target.value))}
+                      className="w-3/5 border border-emerald-300 rounded px-1.5 py-1 bg-white font-mono"
+                    />
+                    <input
+                      type="number"
+                      step="0.5"
+                      placeholder="°C"
+                      title="Hot Test Temperature (°C)"
+                      value={numInputVal(draft.outputs.stormerHotTempC ?? null)}
+                      onChange={(e) => updateOutputs("stormerHotTempC", parseNullableNum(e.target.value))}
+                      className="w-2/5 border border-emerald-300 rounded px-1 py-1 bg-white font-mono text-[10px]"
+                    />
+                  </div>
                 </label>
               </div>
             </div>
@@ -2550,13 +2719,17 @@ export default function ExperimentsPageView() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setViscoUsbTarget(scanKey)}
+                          onClick={() => {
+                            setActiveUsbCheckpointId(null);
+                            setViscoUsbTarget(scanKey);
+                          }}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
                           title="Pull directly via COM port (19200 baud) from ViscoQC 300 USB"
                         >
                           <Usb className="w-3 h-3" /> Pull USB
                         </button>
                         <select
+                          aria-label="ViscoQC Spindle"
                           value={scan.spindle}
                           onChange={(e) =>
                             updateScanField(scanKey, {
@@ -2571,16 +2744,20 @@ export default function ExperimentsPageView() {
                             </option>
                           ))}
                         </select>
-                        <input
-                          type="number"
-                          step="0.5"
-                          placeholder="°C"
-                          value={numInputVal(scan.tempC)}
-                          onChange={(e) =>
-                            updateScanField(scanKey, { tempC: parseNullableNum(e.target.value) })
-                          }
-                          className="w-14 border border-indigo-300 rounded px-1.5 py-0.5 bg-white font-mono"
-                        />
+                        <label className="inline-flex items-center gap-1 bg-white border border-indigo-300 rounded px-1.5 py-0.5">
+                          <span className="text-[10px] font-bold text-indigo-900">Temp:</span>
+                          <input
+                            type="number"
+                            step="0.1"
+                            placeholder="25.0"
+                            value={numInputVal(scan.tempC)}
+                            onChange={(e) =>
+                              updateScanField(scanKey, { tempC: parseNullableNum(e.target.value) })
+                            }
+                            className="w-12 bg-transparent font-mono font-bold text-right focus:outline-none"
+                          />
+                          <span className="text-[10px] font-bold text-indigo-700">°C</span>
+                        </label>
                         <span className="px-2 py-0.5 rounded bg-indigo-900 text-white font-mono text-[10px] font-bold">
                           Ratio {scan.ratio10to100 ? `${scan.ratio10to100}:1` : "—"}
                         </span>
@@ -2775,6 +2952,278 @@ export default function ExperimentsPageView() {
                   />
                 </label>
               </div>
+            </div>
+
+            {/* 5B. Flexible Unlimited QC Timepoints (+ Any Hour / Any Future Date) */}
+            <div className="bg-teal-50/40 border-2 border-teal-200 rounded-xl p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-teal-950">
+                    3B. Flexible Time-Series QC Logs — Any Date, In-Between Hour (e.g. 6 h, 36 h, 10 d) or Future Check
+                  </div>
+                  <div className="text-[10.5px] text-teal-800">
+                    Log unlimited checks anytime without fixed-hour limits — Temp (°C), Stormer KU, pH, Hegman, Full ViscoQC USB Curve &amp; Notes.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={addCustomCheckpoint}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white text-[11px] font-bold cursor-pointer shadow-sm"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Add Check Log
+                </button>
+              </div>
+
+              {(draft.outputs.customCheckpoints || []).length === 0 ? (
+                <div className="rounded-lg border border-dashed border-teal-300 bg-white/80 px-3 py-2.5 text-[11px] text-slate-600 flex items-center justify-between gap-2">
+                  <span>
+                    No intermediate or future checkpoints added yet. Click <strong>+ Add Check Log</strong> to record any custom-time check (Temp °C, Stormer KU, ViscoQC USB curve, pH, Hegman, notes).
+                  </span>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {(draft.outputs.customCheckpoints || []).map((cp, idx) => {
+                    const cpScan = normalizeViscoQcScan(cp.viscoQc, draft.outputs?.visco24h?.spindle || "RH4", cp.stageLabel);
+                    return (
+                      <div
+                        key={cp.id}
+                        className="bg-white border border-teal-300 rounded-xl p-3 space-y-2.5 shadow-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                          <span className="font-bold text-teal-950 text-xs">
+                            Check Log #{idx + 1}: {cp.stageLabel || "Custom Check"}
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveUsbCheckpointId(cp.id);
+                                setViscoUsbTarget("customCheckpoint");
+                              }}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
+                            >
+                              <Usb className="w-3 h-3" /> Pull USB Into This Check
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removeCustomCheckpoint(cp.id)}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-100 hover:bg-rose-200 text-rose-800 text-[10px] font-semibold cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" /> Remove
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 text-[11px]">
+                          <label className="space-y-0.5 sm:col-span-2">
+                            <span className="text-[10px] font-semibold">Timepoint / Stage Label *</span>
+                            <input
+                              type="text"
+                              value={cp.stageLabel}
+                              placeholder="e.g. 36 h Undisturbed, 14 Days"
+                              onChange={(e) => updateCustomCheckpoint(cp.id, { stageLabel: e.target.value })}
+                              className="w-full border border-slate-300 rounded px-2 py-1"
+                            />
+                          </label>
+                          <label className="space-y-0.5 sm:col-span-2">
+                            <span className="text-[10px] font-semibold">Date &amp; Time Tested</span>
+                            <input
+                              type="datetime-local"
+                              value={cp.testedAt}
+                              onChange={(e) => updateCustomCheckpoint(cp.id, { testedAt: e.target.value })}
+                              className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[10px] font-semibold">Condition</span>
+                            <select
+                              value={cp.conditionType}
+                              onChange={(e) =>
+                                updateCustomCheckpoint(cp.id, {
+                                  conditionType: e.target.value as NonNullable<ExperimentOutputs["customCheckpoints"]>[number]["conditionType"],
+                                })
+                              }
+                              className="w-full border border-slate-300 rounded px-1.5 py-1 bg-white"
+                            >
+                              <option value="Undisturbed Top">Undisturbed Top</option>
+                              <option value="After 30s Stir">After 30s Stir</option>
+                              <option value="Post-Oven">Post-Oven</option>
+                              <option value="Ambient Check">Ambient Check</option>
+                              <option value="Bottom 30% Decant">Bottom 30% Decant</option>
+                            </select>
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[10px] font-bold text-amber-900">Sample Temp (°C) *</span>
+                            <div className="flex items-center border border-amber-400 rounded bg-amber-50/40 px-2 py-1">
+                              <input
+                                type="number"
+                                step="0.1"
+                                placeholder="25.0"
+                                value={numInputVal(cp.tempC)}
+                                onChange={(e) => {
+                                  const t = parseNullableNum(e.target.value);
+                                  updateCustomCheckpoint(cp.id, {
+                                    tempC: t,
+                                    viscoQc: { ...cpScan, tempC: t },
+                                  });
+                                }}
+                                className="w-full bg-transparent font-mono font-bold focus:outline-none"
+                              />
+                              <span className="text-[10px] font-bold text-amber-800 ml-1">°C</span>
+                            </div>
+                          </label>
+
+                          <label className="space-y-0.5">
+                            <span className="text-[10px] font-semibold">Stormer KU</span>
+                            <input
+                              type="number"
+                              step="0.5"
+                              value={numInputVal(cp.stormerKu)}
+                              onChange={(e) =>
+                                updateCustomCheckpoint(cp.id, { stormerKu: parseNullableNum(e.target.value) })
+                              }
+                              className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[10px] font-semibold">pH</span>
+                            <input
+                              type="number"
+                              step="0.05"
+                              value={numInputVal(cp.measuredPh)}
+                              onChange={(e) =>
+                                updateCustomCheckpoint(cp.id, { measuredPh: parseNullableNum(e.target.value) })
+                              }
+                              className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[10px] font-semibold">Hegman (0–8)</span>
+                            <input
+                              type="number"
+                              step="0.1"
+                              value={numInputVal(cp.hegmanUnits)}
+                              onChange={(e) =>
+                                updateCustomCheckpoint(cp.id, { hegmanUnits: parseNullableNum(e.target.value) })
+                              }
+                              className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-0.5">
+                            <span className="text-[10px] font-semibold">Hegman (µm)</span>
+                            <input
+                              type="number"
+                              step="0.5"
+                              value={numInputVal(cp.hegmanUm)}
+                              onChange={(e) =>
+                                updateCustomCheckpoint(cp.id, { hegmanUm: parseNullableNum(e.target.value) })
+                              }
+                              className="w-full border border-slate-300 rounded px-2 py-1 font-mono"
+                            />
+                          </label>
+                          <label className="space-y-0.5 sm:col-span-2">
+                            <span className="text-[10px] font-semibold">Syneresis / Oil Bleed / Notes</span>
+                            <div className="flex gap-1">
+                              <select
+                                value={cp.syneresisObserved}
+                                onChange={(e) =>
+                                  updateCustomCheckpoint(cp.id, {
+                                    syneresisObserved: e.target.value as NonNullable<ExperimentOutputs["customCheckpoints"]>[number]["syneresisObserved"],
+                                  })
+                                }
+                                className="w-1/2 border border-slate-300 rounded px-1.5 py-1 bg-white"
+                              >
+                                <option value="None">None</option>
+                                <option value="Clear Water Puddle">Water Puddle</option>
+                                <option value="Amber/Yellow Oil (PPG Bleed)">Amber Oil Bleed</option>
+                                <option value="Skin / Crust">Skin / Crust</option>
+                              </select>
+                              <input
+                                type="text"
+                                placeholder="Observations..."
+                                value={cp.notes}
+                                onChange={(e) => updateCustomCheckpoint(cp.id, { notes: e.target.value })}
+                                className="w-1/2 border border-slate-300 rounded px-2 py-1"
+                              />
+                            </div>
+                          </label>
+                        </div>
+
+                        {/* Optional Full 10-Speed ViscoQC 300 Grid for this Check Log */}
+                        <div className="bg-indigo-50/40 border border-indigo-200 rounded-lg p-2 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
+                            <span className="font-bold text-indigo-950">
+                              ViscoQC 300 Curve ({cpScan.spindle} · {cpScan.tempC ?? cp.tempC ?? "—"} °C · Ratio {cpScan.ratio10to100 ? `${cpScan.ratio10to100}:1` : "—"})
+                            </span>
+                            <select
+                              value={cpScan.spindle}
+                              onChange={(e) =>
+                                updateCustomCheckpoint(cp.id, {
+                                  viscoQc: {
+                                    ...cpScan,
+                                    spindle: e.target.value as ViscoQcScan["spindle"],
+                                  },
+                                })
+                              }
+                              className="border border-indigo-300 rounded px-1.5 py-0.5 bg-white font-semibold"
+                            >
+                              {["RH2", "RH3", "RH4", "RH5", "RH6", "RH7"].map((s) => (
+                                <option key={s} value={s}>
+                                  Spindle {s}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="grid grid-cols-5 sm:grid-cols-10 gap-1">
+                            {cpScan.points.map((pt) => (
+                              <div key={pt.rpm} className="bg-white border border-indigo-200 rounded p-1 space-y-0.5">
+                                <div className="text-[9px] font-bold text-indigo-900 text-center">{pt.rpm}</div>
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  placeholder="mPa·s"
+                                  value={numInputVal(pt.viscMpas)}
+                                  onChange={(e) =>
+                                    updateCustomCheckpointScanPoint(cp.id, pt.rpm, "viscMpas", e.target.value)
+                                  }
+                                  className="w-full border border-slate-300 rounded px-1 py-0.5 font-mono text-[10px]"
+                                />
+                                <input
+                                  type="number"
+                                  step="0.1"
+                                  placeholder="Tq%"
+                                  value={numInputVal(pt.torquePct)}
+                                  onChange={(e) =>
+                                    updateCustomCheckpointScanPoint(cp.id, pt.rpm, "torquePct", e.target.value)
+                                  }
+                                  className="w-full border border-slate-200 rounded px-1 py-0.5 font-mono text-[9px]"
+                                />
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Live Batch Multi-Day Gradient Curve inside Edit Modal */}
+              {(draft.outputs.visco0h?.points?.some((p) => p.viscMpas != null) ||
+                draft.outputs.visco24h?.points?.some((p) => p.viscMpas != null) ||
+                (draft.outputs.customCheckpoints || []).some((cp) =>
+                  cp.viscoQc?.points?.some((p) => p.viscMpas != null)
+                )) && (
+                <div className="pt-2">
+                  <ViscosityComparePanel
+                    records={[draft as ExperimentRecord]}
+                    singleBatchMode
+                    compact
+                    title={`${draft.batchCode} — Live Multi-Day Viscosity Curve (Gradient = Timepoints)`}
+                    showExtenderZone={draft.targetScope === "master-extender-base"}
+                  />
+                </div>
+              )}
             </div>
 
             {/* 6. Open Tip, Paint Compatibility & SANTINT A3-Max */}
@@ -3065,6 +3514,7 @@ export default function ExperimentsPageView() {
         onClose={() => setViscoUsbTarget(null)}
         mode="experiments"
         defaultTarget={viscoUsbTarget || "visco24h"}
+        defaultDensity={draft?.outputs?.measuredSg ?? draft?.expandedWeights?.theoreticalSg ?? null}
         onApplyImport={handleApplyViscoUsbImport}
       />
 

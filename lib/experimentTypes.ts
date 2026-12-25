@@ -19,10 +19,40 @@ export interface ViscoQcCustomPoint {
   rpm: number | null;
   viscMpas: number | null;
   torquePct: number | null;
+  kinViscCorrected?: number | null; // Strictly eta (mPa.s) / lab SG -> mm^2/s (never uses Anton Paar default density=1)
   shearRate?: number | null;
   shearStress?: number | null;
+  strain?: string;
+  torqueRedPct?: number | null;
   runtime?: string;
   status?: string;
+  rawPointFields?: Record<string, string>;
+}
+
+export interface ViscoQcDerivatives {
+  sampleDensityUsedGcm3: number | null;
+  kinVisc10Mm2s: number | null;
+  kinVisc100Mm2s: number | null;
+  powerLawK: number | null; // consistency index at 1 rpm (mPa.s)
+  powerLawN: number | null; // flow index n (<1 shear thinning, ~0 yield gel, 1 Newtonian)
+  powerLawR2: number | null;
+  zeroRpmTorqueInterceptPct: number | null; // Bingham yield torque intercept T0%
+  torqueSlopePctPer100Rpm: number | null;
+  ratio10to30: number | null;
+  ratio10to50: number | null;
+  ratio50to100: number | null;
+  vis10At25C: number | null;
+  vis100At25C: number | null;
+  pred200RpmMpas: number | null;
+  pred250RpmMpas: number | null;
+  pred300RpmMpas: number | null;
+  estStormerKu: number | null;
+  minTorquePct: number | null;
+  maxTorquePct: number | null;
+  fullScale10RpmMpas: number | null;
+  fullScale100RpmMpas: number | null;
+  recommendedSpindle: string | null;
+  hasDilatancy: boolean;
 }
 
 export interface ViscoQcScan {
@@ -39,10 +69,25 @@ export interface ViscoQcScan {
   swVersion?: string;
   sampleUid?: string;
   sampleName?: string;
-  capturedAt?: string;
+  batchNo?: string;
+  capturedAt?: string; // Start Date/Time from ViscoQC
+  operatorUser?: string;
+  methodName?: string;
+  measMode?: string;
+  msUid?: string;
   smc?: number | null;
+  scf?: number | null;
+  src?: number | null;
+  ymc?: number | null;
+  instrumentDensity?: number | null;
+  sampleDensityGcm3?: number | null;
+  totalRuntimeSec?: number | null;
+  derivatives?: ViscoQcDerivatives | null;
   extraPoints?: ViscoQcCustomPoint[];
   extraFields?: Record<string, string>;
+  emptyFieldKeys?: string[];
+  totalFieldsPerBlock?: number;
+  rawStreamText?: string;
 }
 
 export interface R2Attachment {
@@ -102,8 +147,11 @@ export interface RawMaterialRecord {
   measuredSolidsPct: number | null;
   measuredPh: number | null;
   measuredMoisturePct: number | null;
+  preGelMadeDate?: string; // e.g. "2026-12-22T09:00" — Date & Time of 8% WBS Pre-Gel making
   preGelAgeHours: number | null; // especially for Bentone WBS 8% Pre-Gel (> 48 h)
   incomingViscoQc?: ViscoQcScan | null;
+  viscoHistory?: ViscoQcScan[]; // Archived / time-series ViscoQC scans for multi-day deviation tracking
+  thermalProfile?: ThermalCalibrationProfile | null;
 
   // R2 Files & Mirror
   attachments: R2Attachment[];
@@ -111,6 +159,17 @@ export interface RawMaterialRecord {
   r2JsonKey?: string;
   updatedAt: string;
   createdAt: string;
+}
+
+export interface ThermalCalibrationProfile {
+  refTemp1C: number;
+  refTemp2C: number;
+  betaByRpm: Record<number, number>; // per-RPM Arrhenius slope beta (1/°C)
+  meanBetaPerC: number;
+  pctPerCAt10?: number | null;
+  pctPerCAt100?: number | null;
+  calibratedAt: string;
+  sourceNote?: string;
 }
 
 export interface RawMaterialLotSnapshot {
@@ -150,6 +209,30 @@ export interface ExpandedWeightsSnapshot {
   failCount: number;
 }
 
+export interface QcCheckpointLog {
+  id: string;
+  stageLabel: string; // e.g. "6 h", "36 h", "5 Days", "1 Month Shelf", "Post-Oven"
+  testedAt: string; // ISO date/datetime e.g. "2026-12-24T14:30"
+  conditionType:
+    | "Undisturbed Top"
+    | "After 30s Stir"
+    | "Post-Oven"
+    | "Ambient Check"
+    | "Bottom 30% Decant";
+  tempC: number | null;
+  stormerKu: number | null;
+  measuredPh: number | null;
+  hegmanUnits: number | null;
+  hegmanUm: number | null;
+  syneresisObserved:
+    | "None"
+    | "Clear Water Puddle"
+    | "Amber/Yellow Oil (PPG Bleed)"
+    | "Skin / Crust";
+  viscoQc: ViscoQcScan | null;
+  notes: string;
+}
+
 export interface ExperimentOutputs {
   // 1. Physical QC
   measuredSg: number | null;
@@ -162,11 +245,16 @@ export interface ExperimentOutputs {
   stormerRoomKu: number | null;
   stormerRoomTempC: number | null;
   stormerColdKu: number | null; // < 20 °C
+  stormerColdTempC?: number | null;
   stormerHotKu: number | null; // 45–50 °C
+  stormerHotTempC?: number | null;
 
   // 3. ViscoQC 300 Curves (200 mL cup @ 70 mm groove)
   visco0h?: ViscoQcScan | null; // Fresh / cooled right after HSD
   visco24h?: ViscoQcScan | null; // True Day-1 baseline (after +11-22% WBS rebuild)
+
+  // 3B. Flexible Unlimited Time-Series QC Checkpoints (Any Date / Hour / Future Check)
+  customCheckpoints?: QcCheckpointLog[];
 
   // 4. Undisturbed Room-Temp Idle Stability (Top 70 mm, Zero Stirring Before Test)
   idle48hTop10Rpm: number | null;
@@ -404,9 +492,12 @@ export function createEmptyOutputs(defaultSpindle: ViscoQcScan["spindle"] = "RH4
     stormerRoomKu: null,
     stormerRoomTempC: 25,
     stormerColdKu: null,
+    stormerColdTempC: 18,
     stormerHotKu: null,
+    stormerHotTempC: 48,
     visco0h: createEmptyViscoQcScan(defaultSpindle, "0h cooled"),
     visco24h: createEmptyViscoQcScan(defaultSpindle, "24h baseline"),
+    customCheckpoints: [],
     idle48hTop10Rpm: null,
     idle72hTop10Rpm: null,
     syneresisObserved: "None",

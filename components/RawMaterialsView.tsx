@@ -5,13 +5,17 @@ import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Database,
   ExternalLink,
   FileJson,
   FileText,
   FlaskConical,
+  History,
   Image as ImageIcon,
   Layers,
   Loader2,
@@ -28,6 +32,13 @@ import {
 } from "lucide-react";
 import AppNavbar from "./AppNavbar";
 import ViscoQcUsbModal from "./ViscoQcUsbModal";
+import RawMaterialViscoComparePanel from "./RawMaterialViscoComparePanel";
+import {
+  computeTwoTempCalibration,
+  computeViscoQcDerivatives,
+  estimateBetaPerC,
+  formatDurationCompact,
+} from "@/lib/viscoQcSerialParser";
 import {
   computeRatio10to100,
   createEmptyViscoQcScan,
@@ -35,6 +46,7 @@ import {
   type R2Attachment,
   type RawMaterialCategory,
   type RawMaterialRecord,
+  type ThermalCalibrationProfile,
   type ViscoQcScan,
 } from "@/lib/experimentTypes";
 
@@ -50,6 +62,29 @@ const CATEGORIES: Array<"ALL" | RawMaterialCategory> = [
   "Biocide",
   "Solvent / Water",
 ];
+
+function computePreGelAgeHours(
+  madeDate?: string | null,
+  referenceDate?: string | null
+): number | null {
+  if (!madeDate || !madeDate.trim()) return null;
+  const normalizedMade =
+    madeDate.trim().length === 10 ? `${madeDate.trim()}T09:00:00` : madeDate.trim();
+  const madeMs = Date.parse(normalizedMade);
+  if (!Number.isFinite(madeMs)) return null;
+  const refMs =
+    referenceDate && Number.isFinite(Date.parse(referenceDate))
+      ? Date.parse(referenceDate)
+      : Date.now();
+  const diffH = (refMs - madeMs) / (1000 * 60 * 60);
+  if (diffH < 0) return 0;
+  return Number(diffH.toFixed(1));
+}
+
+function formatMadeDateLabel(madeDate?: string | null): string {
+  if (!madeDate) return "—";
+  return madeDate.replace("T", " ");
+}
 
 const EMPTY_FORM = (): Partial<RawMaterialRecord> => ({
   code: "",
@@ -73,6 +108,7 @@ const EMPTY_FORM = (): Partial<RawMaterialRecord> => ({
   measuredSolidsPct: null,
   measuredPh: null,
   measuredMoisturePct: null,
+  preGelMadeDate: "",
   preGelAgeHours: null,
   incomingViscoQc: createEmptyViscoQcScan("RH3", "Incoming Drum (Lab Scan)"),
   attachments: [],
@@ -101,6 +137,21 @@ export default function RawMaterialsView() {
   const [editingRecord, setEditingRecord] = useState<Partial<RawMaterialRecord> | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [uploadTag, setUploadTag] = useState<R2Attachment["tag"]>("TDS");
+  const [showViscoGraph, setShowViscoGraph] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (viscoUsbOpen) return; // Handled by ViscoQcUsbModal (topmost layer)
+      if (editingRecord) {
+        setEditingRecord(null);
+      } else if (selectedId) {
+        setSelectedId(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [viscoUsbOpen, editingRecord, selectedId]);
 
   const loadMaterials = async () => {
     setLoading(true);
@@ -178,6 +229,7 @@ export default function RawMaterialsView() {
       measuredSolidsPct: item.measuredSolidsPct,
       tdsParticleSize: item.tdsParticleSize,
       tdsViscositySpec: item.tdsViscositySpec,
+      preGelMadeDate: item.preGelMadeDate || "",
       preGelAgeHours: item.preGelAgeHours,
     });
   };
@@ -250,15 +302,79 @@ export default function RawMaterialsView() {
     [items, selectedId]
   );
 
+  const [calIdxA, setCalIdxA] = useState<number>(0);
+  const [calIdxB, setCalIdxB] = useState<number>(1);
+  const [savingThermal, setSavingThermal] = useState<boolean>(false);
+
+  const activeCalibrationScans = useMemo(() => {
+    if (!activeItem) return [];
+    const list: Array<{ label: string; scan: ViscoQcScan }> = [];
+    if (activeItem.incomingViscoQc?.points?.some((p) => p.viscMpas != null)) {
+      const s = activeItem.incomingViscoQc;
+      list.push({
+        label: `Latest (${s.capturedAt || s.measuredAt || "Current"}) · ${s.spindle} · ${s.tempC ?? "?"}°C`,
+        scan: s,
+      });
+    }
+    (activeItem.viscoHistory || []).forEach((s, i) => {
+      if (s.points?.some((p) => p.viscMpas != null)) {
+        list.push({
+          label: `History #${i + 1} (${s.capturedAt || s.measuredAt || "Saved"}) · ${s.spindle} · ${s.tempC ?? "?"}°C`,
+          scan: s,
+        });
+      }
+    });
+    return list;
+  }, [activeItem]);
+
+  useEffect(() => {
+    setCalIdxA(0);
+    setCalIdxB(1);
+  }, [selectedId]);
+
+  const handleSaveThermalProfile = async (
+    item: RawMaterialRecord,
+    profile: ThermalCalibrationProfile | null
+  ) => {
+    if (!item._id) return;
+    setSavingThermal(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch(`/api/raw-materials/${item._id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ thermalProfile: profile }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed saving thermal calibration profile");
+      setStatusMsg(
+        profile
+          ? `Saved 2-Temp thermal calibration (${profile.refTemp1C}°C ↔ ${profile.refTemp2C}°C) for ${item.code} → MongoDB + R2.`
+          : `Cleared custom thermal calibration for ${item.code}; reverted to Rheology-Aware Dual-Slope Estimator.`
+      );
+      await loadMaterials();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Thermal calibration save failed");
+    } finally {
+      setSavingThermal(false);
+    }
+  };
+
 const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine Paste") => {
     setIsCreating(true);
+    const needsVisco =
+      defaultCategory === "Pidifine Paste" || defaultCategory === "Rheology Clay";
     setEditingRecord({
       ...EMPTY_FORM(),
       category: defaultCategory,
-      incomingViscoQc:
-        defaultCategory === "Pidifine Paste"
-          ? createEmptyViscoQcScan("RH3", "Incoming Drum (Lab Scan)")
-          : null,
+      incomingViscoQc: needsVisco
+        ? createEmptyViscoQcScan(
+            defaultCategory === "Pidifine Paste" ? "RH3" : "RH4",
+            defaultCategory === "Rheology Clay"
+              ? "8% Pre-Gel Lab Scan"
+              : "Incoming Drum (Lab Scan)"
+          )
+        : null,
     });
     setStatusMsg(null);
     setErrorMsg(null);
@@ -355,6 +471,32 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
     setStatusMsg(null);
 
     try {
+      const payloadToSave: Partial<RawMaterialRecord> = { ...editingRecord };
+      if (
+        payloadToSave.incomingViscoQc &&
+        payloadToSave.incomingViscoQc.points?.some((p) => p.viscMpas != null)
+      ) {
+        const sc = payloadToSave.incomingViscoQc;
+        const rho =
+          payloadToSave.measuredSg != null && payloadToSave.measuredSg > 0
+            ? payloadToSave.measuredSg
+            : sc.sampleDensityGcm3 != null && sc.sampleDensityGcm3 > 0
+            ? sc.sampleDensityGcm3
+            : null;
+        payloadToSave.incomingViscoQc = {
+          ...sc,
+          sampleDensityGcm3: rho != null ? Number(rho.toFixed(3)) : null,
+          ratio10to100: computeRatio10to100(sc),
+          derivatives: computeViscoQcDerivatives(sc.points, {
+            densityGcm3: rho,
+            tempC: sc.tempC,
+            spindle: sc.spindle,
+            smc: sc.smc,
+            scf: sc.scf,
+          }),
+        };
+      }
+
       const url = isCreating
         ? "/api/raw-materials"
         : `/api/raw-materials/${editingRecord._id}`;
@@ -363,7 +505,7 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingRecord),
+        body: JSON.stringify(payloadToSave),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save raw material");
@@ -543,6 +685,31 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
           </button>
         </div>
 
+        {/* Collapsible Multi-Color Viscosity Curve & Future-Reading Deviation Graph */}
+        <div className="bg-white border border-indigo-200 rounded-xl shadow-sm overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowViscoGraph((v) => !v)}
+            className="w-full px-4 py-3 bg-indigo-950 hover:bg-indigo-900 text-white flex flex-wrap items-center justify-between gap-2 cursor-pointer transition text-left"
+          >
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-bold">
+              <BarChart3 className="w-4 h-4 text-emerald-300 shrink-0" />
+              <span>
+                Viscosity Curves &amp; Future-Reading Deviation Graph (Multi-Color Overlay · 10 → 100 rpm)
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold bg-indigo-900 border border-indigo-700 px-2.5 py-1 rounded-full">
+              {showViscoGraph ? "Hide Graph" : "Open Multi-Line Graph"}
+              {showViscoGraph ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            </span>
+          </button>
+          {showViscoGraph && (
+            <div className="p-3 bg-slate-50 border-t border-indigo-200">
+              <RawMaterialViscoComparePanel items={items} />
+            </div>
+          )}
+        </div>
+
         {/* Filter & Search Bar */}
         <div className="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -593,7 +760,7 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
           </div>
         </div>
 
-        {/* Main Split Layout: Structurally Separated Sections + Selected Inspector */}
+        {/* Full-Width Tables Section */}
         {loading ? (
           <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin text-teal-600" />
@@ -604,9 +771,7 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
             No materials matched your filter. Click <strong>Add New Material / Lot</strong> to create one.
           </div>
         ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
-            {/* Grouped Raw Material Tables Separated by Spacing */}
-            <div className={`${activeItem ? "xl:col-span-8" : "xl:col-span-12"} space-y-6`}>
+          <div className="space-y-6">
               {/* Quick Section Jump Navigation */}
               <div className="flex flex-wrap items-center gap-2 text-[11px] bg-slate-100 border border-slate-200 rounded-xl px-3 py-2">
                 <span className="font-bold uppercase tracking-wider text-slate-600 mr-1">
@@ -1022,17 +1187,67 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                                   onClick={(e) => isInlineEditing && e.stopPropagation()}
                                 >
                                   {isInlineEditing ? (
-                                    <input
-                                      type="text"
-                                      value={inlineDraft?.tdsParticleSize || ""}
-                                      onChange={(e) =>
-                                        setInlineDraft((d) => ({
-                                          ...d,
-                                          tdsParticleSize: e.target.value,
-                                        }))
-                                      }
-                                      className="w-full border border-amber-400 rounded px-1.5 py-0.5 bg-white text-[11px]"
-                                    />
+                                    <div className="space-y-1">
+                                      <input
+                                        type="text"
+                                        value={inlineDraft?.tdsParticleSize || ""}
+                                        onChange={(e) =>
+                                          setInlineDraft((d) => ({
+                                            ...d,
+                                            tdsParticleSize: e.target.value,
+                                          }))
+                                        }
+                                        className="w-full border border-amber-400 rounded px-1.5 py-0.5 bg-white text-[11px]"
+                                      />
+                                      {item.category !== "Rheology Clay" && item.slug.includes("extender") && (
+                                        <input
+                                          type="datetime-local"
+                                          value={inlineDraft?.preGelMadeDate || ""}
+                                          onChange={(e) =>
+                                            setInlineDraft((d) => ({
+                                              ...d,
+                                              preGelMadeDate: e.target.value,
+                                            }))
+                                          }
+                                          className="w-36 border border-amber-400 rounded px-1 py-0.5 bg-white font-mono text-[10px]"
+                                        />
+                                      )}
+                                      {item.category === "Rheology Clay" && (
+                                        <div className="flex items-center gap-1">
+                                          <input
+                                            type="datetime-local"
+                                            value={inlineDraft?.preGelMadeDate || ""}
+                                            onChange={(e) => {
+                                              const made = e.target.value;
+                                              const age = computePreGelAgeHours(
+                                                made,
+                                                item.incomingViscoQc?.capturedAt
+                                              );
+                                              setInlineDraft((d) => ({
+                                                ...d,
+                                                preGelMadeDate: made,
+                                                preGelAgeHours: age ?? d?.preGelAgeHours ?? null,
+                                              }));
+                                            }}
+                                            className="w-36 border border-amber-400 rounded px-1 py-0.5 bg-white font-mono text-[10px]"
+                                          />
+                                          <input
+                                            type="number"
+                                            step="0.5"
+                                            placeholder="h"
+                                            value={inlineDraft?.preGelAgeHours ?? ""}
+                                            onChange={(e) =>
+                                              setInlineDraft((d) => ({
+                                                ...d,
+                                                preGelAgeHours:
+                                                  e.target.value === "" ? null : Number(e.target.value),
+                                              }))
+                                            }
+                                            className="w-14 text-right border border-amber-400 rounded px-1 py-0.5 bg-white font-mono text-[10px]"
+                                          />
+                                        </div>
+                                      )}
+                                    </div>
                                   ) : item.category === "Pidifine Paste" ? (
                                     <div className="space-y-0.5 text-[11px]">
                                       <div className="text-slate-800 font-semibold">
@@ -1058,9 +1273,32 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                                           Oil Abs: {item.tdsOilAbsorption}
                                         </div>
                                       )}
+                                      {item.preGelMadeDate && item.category !== "Rheology Clay" && (
+                                        <div className="text-[10px] text-slate-700 font-mono">
+                                          Made: {formatMadeDateLabel(item.preGelMadeDate)}
+                                        </div>
+                                      )}
                                       {item.category === "Rheology Clay" && (
-                                        <div className="text-[10px] font-semibold text-teal-800">
-                                          8% Gel Age: {item.preGelAgeHours ?? 0} h
+                                        <div className="space-y-0.5">
+                                          {item.preGelMadeDate && (
+                                            <div className="text-[10px] text-slate-700 font-mono">
+                                              Made: {formatMadeDateLabel(item.preGelMadeDate)}
+                                            </div>
+                                          )}
+                                          <div
+                                            className={`text-[10px] font-semibold ${
+                                              (item.preGelAgeHours ?? 0) >= 48
+                                                ? "text-emerald-800"
+                                                : item.preGelAgeHours != null
+                                                ? "text-amber-800"
+                                                : "text-slate-500"
+                                            }`}
+                                          >
+                                            8% Gel Age:{" "}
+                                            {item.preGelAgeHours != null
+                                              ? `${item.preGelAgeHours} h`
+                                              : "Enter Date of Making"}
+                                          </div>
                                         </div>
                                       )}
                                     </div>
@@ -1082,7 +1320,12 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                                       placeholder="TDS / SDS viscosity spec"
                                       className="w-full border border-amber-400 rounded px-1.5 py-0.5 bg-white text-[11px]"
                                     />
-                                  ) : item.category === "Pidifine Paste" ? (
+                                  ) : item.category === "Pidifine Paste" ||
+                                    item.category === "Rheology Clay" ||
+                                    item.category === "Dispersant" ||
+                                    item.category === "Humectant" ||
+                                    item.slug.includes("extender") ||
+                                    viscoReady ? (
                                     <div className="space-y-1">
                                       {item.tdsViscositySpec && (
                                         <div className="text-[10px] text-slate-700 font-medium">
@@ -1096,11 +1339,19 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                                           className="text-left bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg px-2 py-1 cursor-pointer w-full"
                                         >
                                           <div className="font-mono font-bold text-emerald-900 text-[11px]">
-                                            {scan?.spindle} ({scan?.tempC ?? 25}°C): {p10 ?? "—"} → {p30 ?? "—"} →{" "}
-                                            {p100 ?? "—"}
+                                            {scan?.spindle}
+                                            {scan?.smc != null ? ` (SMC ${scan.smc})` : ""} · {scan?.tempC ?? 25}°C:{" "}
+                                            {p10 ?? "—"} → {p30 ?? "—"} → {p100 ?? "—"}
                                           </div>
-                                          <div className="text-[10px] text-emerald-800">
-                                            ViscoQC Ratio: {scan?.ratio10to100 ? `${scan.ratio10to100}:1` : "Edit curve"}
+                                          <div className="text-[10px] text-emerald-800 flex items-center justify-between gap-1">
+                                            <span>
+                                              Ratio: {scan?.ratio10to100 ? `${scan.ratio10to100}:1` : "Edit curve"}
+                                            </span>
+                                            {scan?.capturedAt && (
+                                              <span className="font-mono truncate max-w-[105px]" title={scan.capturedAt}>
+                                                {scan.capturedAt}
+                                              </span>
+                                            )}
                                           </div>
                                         </button>
                                       ) : (
@@ -1116,11 +1367,6 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                                   ) : (
                                     <div className="space-y-0.5 text-[11px]">
                                       <div className="text-slate-800">{item.tdsViscositySpec || "—"}</div>
-                                      {viscoReady && (
-                                        <div className="font-mono text-[10px] text-indigo-800 font-semibold">
-                                          QC ({scan?.spindle}): {p10 ?? "—"} → {p100 ?? "—"} mPa·s
-                                        </div>
-                                      )}
                                     </div>
                                   )}
                                 </td>
@@ -1192,108 +1438,120 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                 );
               })}
             </div>
+        )}
+      </main>
 
-            {/* Right Inspector Card */}
-            {activeItem && (
-              <div className="xl:col-span-4 bg-white border-2 border-teal-200 rounded-xl shadow-sm p-4 space-y-4 text-xs self-start sticky top-4">
-              <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-3">
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-teal-700">
-                    {activeItem.category} · Lot {activeItem.lotNumber}
-                  </div>
-                  <h2 className="text-base font-bold text-slate-900">
-                    {activeItem.code} — {activeItem.name}
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Supplier: {activeItem.supplier || "—"} · Received: {activeItem.receivedDate || "—"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => openEdit(activeItem)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-600 text-white font-semibold cursor-pointer"
-                  >
-                    <Pencil className="w-3 h-3" /> Edit / Upload
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(null)}
-                    className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Company TDS vs Measured Lab */}
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 space-y-1">
-                  <div className="font-bold text-slate-800 text-[11px] uppercase">Company TDS / COA</div>
-                  <div><strong>Pigment %:</strong> {activeItem.tdsPigmentPct || "—"}</div>
-                  <div><strong>Solids %:</strong> {activeItem.tdsSolidsPct || "—"}</div>
-                  <div><strong>SG Range:</strong> {activeItem.tdsDensityRange || "—"}</div>
-                  <div><strong>pH Range:</strong> {activeItem.tdsPhRange || "—"}</div>
-                  <div><strong>PSD:</strong> {activeItem.tdsParticleSize || "—"}</div>
-                  <div><strong>Oil Abs.:</strong> {activeItem.tdsOilAbsorption || "—"}</div>
-                </div>
-                <div className="bg-emerald-50/50 border border-emerald-200 rounded-lg p-3 space-y-1">
-                  <div className="font-bold text-emerald-950 text-[11px] uppercase">User Measured Lot QC</div>
-                  <div><strong>Measured SG:</strong> {activeItem.measuredSg ?? "—"} g/cm³</div>
-                  <div><strong>Oven Solids:</strong> {activeItem.measuredSolidsPct ?? "—"} %</div>
-                  <div><strong>Measured pH:</strong> {activeItem.measuredPh ?? "—"}</div>
-                  <div><strong>Moisture %:</strong> {activeItem.measuredMoisturePct ?? "—"} %</div>
-                  {activeItem.category === "Rheology Clay" && (
-                    <div>
-                      <strong>8% Pre-Gel Age:</strong>{" "}
-                      <span className={(activeItem.preGelAgeHours ?? 0) >= 48 ? "text-emerald-800 font-bold" : "text-amber-700 font-bold"}>
-                        {activeItem.preGelAgeHours ?? 0} h
-                      </span>
-                    </div>
+      {/* FULL-PAGE MATERIAL DETAIL, RHEOLOGY & MULTI-LINE GRAPH MODAL */}
+      {activeItem && (
+        <div
+          className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs z-40 flex items-start justify-center p-2 sm:p-5 overflow-y-auto"
+          onClick={() => setSelectedId(null)}
+        >
+          <div
+            className="bg-white border-2 border-teal-300 rounded-2xl shadow-2xl w-full max-w-[1440px] max-h-[94vh] overflow-y-auto p-5 space-y-5 text-xs my-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header Bar */}
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3.5">
+              <div>
+                <div className="flex flex-wrap items-center gap-2 text-[10.5px] font-bold uppercase tracking-wider text-teal-700">
+                  <span className="px-2 py-0.5 rounded bg-teal-100 text-teal-900">{activeItem.category}</span>
+                  <span className="font-mono text-slate-600">Lot {activeItem.lotNumber}</span>
+                  {activeItem.preGelMadeDate && (
+                    <span className="font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+                      Made: {formatMadeDateLabel(activeItem.preGelMadeDate)}
+                    </span>
+                  )}
+                  {activeItem.category === "Rheology Clay" && activeItem.preGelAgeHours != null && (
+                    <span
+                      className={`font-mono px-2 py-0.5 rounded border ${
+                        activeItem.preGelAgeHours >= 48
+                          ? "bg-emerald-100 text-emerald-900 border-emerald-300"
+                          : "bg-amber-100 text-amber-900 border-amber-300"
+                      }`}
+                    >
+                      Age: {activeItem.preGelAgeHours} h
+                    </span>
                   )}
                 </div>
+                <h2 className="text-lg sm:text-xl font-bold text-slate-900 mt-1">
+                  {activeItem.code} — {activeItem.name}
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  Supplier: {activeItem.supplier || "—"} · Received: {activeItem.receivedDate || "—"}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => openEdit(activeItem)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-teal-700 hover:bg-teal-600 text-white font-bold cursor-pointer shadow-xs"
+                >
+                  <Pencil className="w-3.5 h-3.5" /> Edit Specs / Pull ViscoQC / Upload
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="inline-flex items-center gap-1 px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+                >
+                  <X className="w-4 h-4" /> Close (Esc)
+                </button>
+              </div>
+            </div>
+
+            {/* Row 1: 3-Column Specs + Lab QC + Documents/Notes */}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-1.5">
+                <div className="font-bold text-slate-900 text-xs uppercase tracking-wider border-b border-slate-200 pb-1.5 mb-1">
+                  Company TDS / COA Specs
+                </div>
+                <div><strong>Pigment %:</strong> {activeItem.tdsPigmentPct || "—"}</div>
+                <div><strong>Solids %:</strong> {activeItem.tdsSolidsPct || "—"}</div>
+                <div><strong>SG Range:</strong> {activeItem.tdsDensityRange || "—"}</div>
+                <div><strong>pH Range:</strong> {activeItem.tdsPhRange || "—"}</div>
+                <div><strong>PSD / Microns:</strong> {activeItem.tdsParticleSize || "—"}</div>
+                <div><strong>Oil Abs. / Composition:</strong> {activeItem.tdsOilAbsorption || "—"}</div>
+                <div><strong>TDS Viscosity:</strong> {activeItem.tdsViscositySpec || "—"}</div>
               </div>
 
-              {/* Incoming ViscoQC Curve */}
-              {activeItem.incomingViscoQc && (
-                <div className="border border-indigo-200 rounded-lg overflow-hidden">
-                  <div className="px-3 py-1.5 bg-indigo-50 border-b border-indigo-200 flex items-center justify-between text-[11px] font-bold text-indigo-950">
-                    <span className="flex items-center gap-1.5">
-                      <Activity className="w-3.5 h-3.5 text-indigo-700" />
-                      Incoming Drum ViscoQC 300 ({activeItem.incomingViscoQc.spindle} · {activeItem.incomingViscoQc.tempC ?? 25} °C)
-                    </span>
-                    <span className="font-mono">
-                      Ratio: {activeItem.incomingViscoQc.ratio10to100 ? `${activeItem.incomingViscoQc.ratio10to100}:1` : "—"}
-                    </span>
+              <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-4 space-y-1.5">
+                <div className="font-bold text-emerald-950 text-xs uppercase tracking-wider border-b border-emerald-200 pb-1.5 mb-1">
+                  User Lab-Measured Lot QC
+                </div>
+                <div><strong>Measured SG:</strong> <span className="font-mono font-bold">{activeItem.measuredSg ?? "—"}</span> g/cm³</div>
+                <div><strong>Oven Solids / Conc:</strong> <span className="font-mono font-bold">{activeItem.measuredSolidsPct ?? "—"}</span> %</div>
+                <div><strong>Measured pH:</strong> <span className="font-mono font-bold">{activeItem.measuredPh ?? "—"}</span></div>
+                <div><strong>Moisture %:</strong> <span className="font-mono font-bold">{activeItem.measuredMoisturePct ?? "—"}</span> %</div>
+                {(activeItem.category === "Rheology Clay" || activeItem.preGelMadeDate) && (
+                  <>
+                    <div>
+                      <strong>Date of Making:</strong>{" "}
+                      <span className="font-mono font-semibold">{formatMadeDateLabel(activeItem.preGelMadeDate)}</span>
+                    </div>
+                    <div>
+                      <strong>Pre-Gel / Batch Age:</strong>{" "}
+                      <span
+                        className={`font-mono font-bold ${
+                          (activeItem.preGelAgeHours ?? 0) >= 48
+                            ? "text-emerald-800"
+                            : "text-amber-700"
+                        }`}
+                      >
+                        {activeItem.preGelAgeHours != null ? `${activeItem.preGelAgeHours} h` : "Not set"}
+                      </span>
+                    </div>
+                  </>
+                )}
+                {activeItem.safetyAndHandlingNotes && (
+                  <div className="mt-2 bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-950 leading-relaxed">
+                    <strong>Handling Note:</strong> {activeItem.safetyAndHandlingNotes}
                   </div>
-                  <div className="p-2 grid grid-cols-5 gap-1.5 text-center font-mono text-[11px]">
-                    {activeItem.incomingViscoQc.points.map((pt) => (
-                      <div key={pt.rpm} className="bg-slate-50 border border-slate-200 rounded p-1.5">
-                        <div className="text-[10px] text-slate-500">{pt.rpm} rpm</div>
-                        <div className="font-bold text-slate-900">{pt.viscMpas ?? "—"}</div>
-                        <div className="text-[10px] text-indigo-700">{pt.torquePct != null ? `${pt.torquePct}%` : "—"}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
 
-              {/* SDS / Fastness & Handling */}
-              {activeItem.sdsHighlights && (
-                <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 text-[11px] text-purple-950 leading-relaxed">
-                  <strong>SDS / MSDS Physical &amp; Safety Data:</strong> {activeItem.sdsHighlights}
-                </div>
-              )}
-              {activeItem.safetyAndHandlingNotes && (
-                <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-[11px] text-amber-950 leading-relaxed">
-                  <strong>Handling / Formulator Note:</strong> {activeItem.safetyAndHandlingNotes}
-                </div>
-              )}
-
-              {/* Links & R2 Attachments */}
-              <div className="space-y-2">
-                <div className="font-bold text-slate-800 text-[11px] uppercase flex items-center justify-between">
-                  <span>All Documents (TDS · COA · SDS · R2 Uploads)</span>
+              <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2">
+                <div className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center justify-between border-b border-slate-200 pb-1.5">
+                  <span>Documents (TDS · COA · SDS · R2)</span>
                   {activeItem.r2JsonKey && (
                     <a
                       href={`/api/r2-file?key=${encodeURIComponent(activeItem.r2JsonKey)}`}
@@ -1306,7 +1564,13 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                   )}
                 </div>
 
-                <div className="space-y-1.5">
+                {activeItem.sdsHighlights && (
+                  <div className="bg-purple-50 border border-purple-200 rounded-lg p-2.5 text-[11px] text-purple-950 leading-relaxed">
+                    <strong>SDS / MSDS:</strong> {activeItem.sdsHighlights}
+                  </div>
+                )}
+
+                <div className="space-y-1.5 max-h-44 overflow-y-auto">
                   {(activeItem.linkedDocs && activeItem.linkedDocs.length > 0
                     ? activeItem.linkedDocs
                     : activeItem.existingPdfPath
@@ -1324,7 +1588,7 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                       href={encodeURI(doc.path)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`flex items-center justify-between px-3 py-2 rounded-lg border hover:bg-slate-50 font-semibold ${
+                      className={`flex items-center justify-between px-3 py-1.5 rounded-lg border hover:bg-slate-50 font-semibold ${
                         doc.docType === "SDS"
                           ? "border-purple-200 bg-purple-50/40 text-purple-900"
                           : "border-slate-200 text-teal-800"
@@ -1343,7 +1607,7 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                       href={att.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center justify-between px-3 py-2 rounded-lg border border-slate-200 hover:bg-slate-50"
+                      className="flex items-center justify-between px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50"
                     >
                       <span className="flex items-center gap-2 truncate text-slate-800">
                         {att.contentType.startsWith("image/") ? (
@@ -1362,10 +1626,345 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                 </div>
               </div>
             </div>
-          )}
+
+            {/* Row 2: Full ViscoQC 300 Speed Scan & Derived Rheology Cards */}
+            {activeItem.incomingViscoQc && (
+              <div className="border border-indigo-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-2.5 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+                  <span className="flex items-center gap-2">
+                    <Activity className="w-4 h-4 text-emerald-300" />
+                    ViscoQC 300 Latest Scan — {activeItem.incomingViscoQc.spindle}
+                    {activeItem.incomingViscoQc.smc != null ? ` (SMC ${activeItem.incomingViscoQc.smc})` : ""} ·{" "}
+                    {activeItem.incomingViscoQc.tempC ?? 25} °C · {activeItem.incomingViscoQc.cup || "200 mL"}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+                    {activeItem.incomingViscoQc.capturedAt && (
+                      <span className="text-indigo-200">Tested: {activeItem.incomingViscoQc.capturedAt}</span>
+                    )}
+                    <span className="px-2 py-0.5 rounded bg-indigo-800 border border-indigo-600">
+                      Ratio 10÷100:{" "}
+                      {activeItem.incomingViscoQc.ratio10to100
+                        ? `${activeItem.incomingViscoQc.ratio10to100}:1`
+                        : "—"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 10-Speed Strip */}
+                <div className="p-3 grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2 text-center font-mono text-[11px] bg-white">
+                  {activeItem.incomingViscoQc.points.map((pt) => {
+                    const sgUsed = activeItem.measuredSg ?? activeItem.incomingViscoQc?.sampleDensityGcm3;
+                    const kin =
+                      sgUsed && sgUsed > 0 && pt.viscMpas != null
+                        ? Number((pt.viscMpas / sgUsed).toFixed(1))
+                        : null;
+                    return (
+                      <div key={pt.rpm} className="bg-slate-50 border border-slate-200 rounded-lg p-2 space-y-0.5">
+                        <div className="text-[10px] font-bold text-slate-500">{pt.rpm} rpm</div>
+                        <div className="text-sm font-extrabold text-slate-900">
+                          {pt.viscMpas != null ? pt.viscMpas : "—"}
+                        </div>
+                        <div className="text-[10px] font-semibold text-indigo-700">
+                          {pt.torquePct != null ? `${pt.torquePct}% Tq` : "—"}
+                        </div>
+                        {kin != null && (
+                          <div className="text-[9.5px] text-sky-800" title="Calculated Kinematic Viscosity (mPa·s / SG)">
+                            ν {kin}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Auto-Derived Rheology Analytics Strip */}
+                {(() => {
+                  const scan = activeItem.incomingViscoQc!;
+                  const deriv =
+                    scan.derivatives ??
+                    computeViscoQcDerivatives(scan.points, {
+                      densityGcm3: activeItem.measuredSg ?? scan.sampleDensityGcm3,
+                      tempC: scan.tempC,
+                      spindle: scan.spindle,
+                      smc: scan.smc,
+                      scf: scan.scf,
+                    });
+                  const hasAnyPt = scan.points.some((p) => p.viscMpas != null);
+                  if (!hasAnyPt) return null;
+                  return (
+                    <div className="p-3 bg-indigo-50/50 border-t border-indigo-200 space-y-2">
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 font-mono text-[11px]">
+                        <div className="bg-white border border-indigo-200 rounded-lg p-2.5">
+                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500">Power-Law n / K</div>
+                          <div className="font-bold text-indigo-950">n = {deriv.powerLawN ?? "—"}</div>
+                          <div className="text-[10px] text-slate-600">
+                            K={deriv.powerLawK ?? "—"} · R²={deriv.powerLawR2 ?? "—"}
+                          </div>
+                        </div>
+                        <div className="bg-white border border-indigo-200 rounded-lg p-2.5">
+                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500">Yield Torque T₀%</div>
+                          <div className="font-bold text-emerald-800">
+                            {deriv.zeroRpmTorqueInterceptPct != null ? `${deriv.zeroRpmTorqueInterceptPct}%` : "—"}
+                          </div>
+                          <div className="text-[10px] text-slate-600">
+                            {deriv.minTorquePct ?? "—"}–{deriv.maxTorquePct ?? "—"}% Tq · Est. {deriv.estStormerKu ?? "—"} KU
+                          </div>
+                        </div>
+                        <div className="bg-white border border-indigo-200 rounded-lg p-2.5">
+                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500">
+                            Kin. Visc ({deriv.sampleDensityUsedGcm3 != null ? `@${deriv.sampleDensityUsedGcm3}` : "Need SG"})
+                          </div>
+                          <div className="font-bold text-sky-900">
+                            10 rpm: {deriv.kinVisc10Mm2s ?? "—"}
+                          </div>
+                          <div className="text-[10px] text-slate-600">
+                            100 rpm: {deriv.kinVisc100Mm2s ?? "—"} mm²/s
+                          </div>
+                        </div>
+                        <div className="bg-white border border-indigo-200 rounded-lg p-2.5">
+                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500">Split Ratios</div>
+                          <div className="font-bold text-slate-900">10÷30: {deriv.ratio10to30 ?? "—"}</div>
+                          <div className="text-[10px] text-slate-600">
+                            10÷50: {deriv.ratio10to50 ?? "—"} · 50÷100: {deriv.ratio50to100 ?? "—"}
+                          </div>
+                        </div>
+                        <div className="bg-white border border-indigo-200 rounded-lg p-2.5">
+                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500">Extrapolated High RPM</div>
+                          <div className="font-bold text-slate-900">250 rpm: {deriv.pred250RpmMpas ?? "—"}</div>
+                          <div className="text-[10px] text-slate-600">
+                            200: {deriv.pred200RpmMpas ?? "—"} · 300: {deriv.pred300RpmMpas ?? "—"}
+                          </div>
+                        </div>
+                        <div className="bg-white border border-indigo-200 rounded-lg p-2.5">
+                          <div className="text-[9.5px] font-sans font-bold uppercase text-slate-500">Normalized @ 25 °C</div>
+                          <div className="font-bold text-slate-900">
+                            {deriv.vis10At25C ?? "—"} → {deriv.vis100At25C ?? "—"}
+                          </div>
+                          <div className="text-[10px] text-slate-600">
+                            Max 100rpm: {deriv.fullScale100RpmMpas ?? "—"}
+                          </div>
+                        </div>
+                      </div>
+                      {(scan.scf != null || scan.msUid || scan.totalRuntimeSec) && (
+                        <div className="text-[10.5px] font-mono text-indigo-900 flex flex-wrap gap-3">
+                          {scan.msUid && <span>MS UID: {scan.msUid}</span>}
+                          {scan.scf != null && <span>SCF (Multiplier): {scan.scf}</span>}
+                          {scan.src != null && <span>SRC: {scan.src}</span>}
+                          {scan.ymc != null && <span>YMC: {scan.ymc}</span>}
+                          {scan.totalRuntimeSec ? <span>Duration: {formatDurationCompact(scan.totalRuntimeSec)}</span> : null}
+                          {deriv.recommendedSpindle && <span>· {deriv.recommendedSpindle}</span>}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+                {(activeItem.incomingViscoQc.extraPoints?.length ||
+                  activeItem.incomingViscoQc.extraFields ||
+                  activeItem.incomingViscoQc.rawStreamText) && (
+                  <details className="border-t border-indigo-200 bg-slate-50/80 text-[11px]">
+                    <summary className="px-4 py-2 font-bold text-indigo-950 cursor-pointer hover:bg-indigo-50/60">
+                      View All ViscoQC Export Fields &amp; Exact Raw Serial Stream
+                      {activeItem.incomingViscoQc.extraFields
+                        ? ` (${Object.keys(activeItem.incomingViscoQc.extraFields).length} live fields)`
+                        : ""}
+                    </summary>
+                    <div className="p-3 space-y-2.5 border-t border-indigo-100">
+                      {activeItem.incomingViscoQc.extraFields && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-1.5 text-[10px]">
+                          {Object.entries(activeItem.incomingViscoQc.extraFields).map(([k, v]) => (
+                            <div key={k} className="bg-white border border-slate-200 rounded px-2 py-1">
+                              <span className="text-slate-500 font-semibold">{k}: </span>
+                              <span className="font-mono font-bold text-slate-900">{v}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {activeItem.incomingViscoQc.rawStreamText && (
+                        <pre className="p-3 rounded-lg bg-slate-950 text-emerald-200 font-mono text-[10.5px] max-h-60 overflow-auto whitespace-pre-wrap">
+                          {activeItem.incomingViscoQc.rawStreamText}
+                        </pre>
+                      )}
+                    </div>
+                  </details>
+                )}
+
+                {(activeItem.viscoHistory?.length || 0) > 0 && (
+                  <div className="border-t border-indigo-200 bg-white px-4 py-3 space-y-1.5 text-[11px]">
+                    <div className="font-bold text-indigo-950 flex items-center gap-1.5">
+                      <History className="w-3.5 h-3.5" /> Archived / Prior Scans ({activeItem.viscoHistory!.length})
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {activeItem.viscoHistory!.map((hs, idx) => {
+                        const h10 = hs.points.find((p) => p.rpm === 10)?.viscMpas;
+                        const h100 = hs.points.find((p) => p.rpm === 100)?.viscMpas;
+                        return (
+                          <div
+                            key={`${hs.capturedAt || idx}-${idx}`}
+                            className="flex items-center justify-between font-mono text-[10.5px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5"
+                          >
+                            <span className="truncate">
+                              #{idx + 1} · {hs.capturedAt || hs.measuredAt || "Saved"} · {hs.spindle} ({hs.tempC ?? 25}°C)
+                            </span>
+                            <span className="font-bold text-slate-900 shrink-0 ml-2">
+                              {h10 ?? "—"} → {h100 ?? "—"} mPa·s
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Row 2B: 2-Temperature Thermal Self-Calibration Profile */}
+            <div className="bg-sky-50/60 border border-sky-200 rounded-xl p-4 space-y-2.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-sky-950 flex items-center gap-2">
+                    <span>Temperature Normalization &amp; 2-Point Self-Calibration (15–35 °C Core · 36–50 °C Hot Extender)</span>
+                    {activeItem.thermalProfile ? (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-[10px] font-bold">
+                        Calibrated ({activeItem.thermalProfile.refTemp1C}°C ↔ {activeItem.thermalProfile.refTemp2C}°C)
+                      </span>
+                    ) : (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-bold">
+                        Using Dual-Slope Estimator
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-slate-600 mt-0.5">
+                    Use <strong>As-Is | 15°C | 20°C | 25°C | 30°C | 35°C</strong> (Safe Core) or <strong>45°C / 50°C / custom °C</strong> (Summer Thinning Floor) in the graph toolbar below without altering raw ViscoQC readings.
+                  </p>
+                </div>
+
+                {activeItem.thermalProfile && (
+                  <button
+                    type="button"
+                    disabled={savingThermal}
+                    onClick={() => handleSaveThermalProfile(activeItem, null)}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 font-semibold cursor-pointer disabled:opacity-50 text-[11px]"
+                  >
+                    Clear Custom Calibration
+                  </button>
+                )}
+              </div>
+
+              {activeItem.thermalProfile ? (
+                <div className="bg-white border border-emerald-200 rounded-lg p-3 space-y-1.5 text-[11px]">
+                  <div className="font-semibold text-emerald-950 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      Active Material Profile: {activeItem.thermalProfile.sourceNote || "2-Temp Pair"} · Mean sensitivity{" "}
+                      {(activeItem.thermalProfile.meanBetaPerC * 100).toFixed(2)}%/°C
+                    </span>
+                    <span className="font-mono text-emerald-800">
+                      10 rpm: {activeItem.thermalProfile.pctPerCAt10 ?? "—"}%/°C · 100 rpm:{" "}
+                      {activeItem.thermalProfile.pctPerCAt100 ?? "—"}%/°C
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-5 sm:grid-cols-10 gap-1 font-mono text-[10px] pt-1">
+                    {[10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((r) => {
+                      const b = activeItem.thermalProfile?.betaByRpm?.[r];
+                      const pct = b != null ? ((Math.exp(b) - 1) * 100).toFixed(2) : "—";
+                      return (
+                        <div key={r} className="bg-emerald-50 border border-emerald-200 rounded px-1.5 py-1 text-center">
+                          <div className="text-[9px] text-slate-500">{r} rpm</div>
+                          <div className="font-bold text-emerald-900">{pct}%/°C</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                (() => {
+                  const estN = activeItem.incomingViscoQc?.derivatives?.powerLawN ?? null;
+                  const p10 = ((Math.exp(estimateBetaPerC(10, estN)) - 1) * 100).toFixed(2);
+                  const p100 = ((Math.exp(estimateBetaPerC(100, estN)) - 1) * 100).toFixed(2);
+                  return (
+                    <div className="bg-white border border-sky-200 rounded-lg px-3 py-2 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2">
+                      <span>
+                        <strong>Current Generic Dual-Slope Estimate:</strong> ~<strong>{p10}%/°C</strong> at 10 rpm (clay structure) → ~<strong>{p100}%/°C</strong> at 100 rpm (liquid carrier).
+                      </span>
+                      <span className="text-[10.5px] text-sky-900 font-medium">
+                        {activeCalibrationScans.length < 2
+                          ? "Tip: Measure this same material once at another room temperature (≥ 2 °C apart, e.g. 25 °C & 30 °C) and save to calibrate exact per-RPM %/°C."
+                          : "Select two scans ≥ 2 °C apart below to calibrate exact per-RPM %/°C."}
+                      </span>
+                    </div>
+                  );
+                })()
+              )}
+
+              {activeCalibrationScans.length >= 2 &&
+                (() => {
+                  const scA = activeCalibrationScans[calIdxA]?.scan;
+                  const scB = activeCalibrationScans[calIdxB]?.scan;
+                  const candidate =
+                    scA && scB && calIdxA !== calIdxB
+                      ? computeTwoTempCalibration(scA, scB)
+                      : null;
+                  return (
+                    <div className="bg-white border border-sky-200 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold text-slate-800">Calibrate from Two Scans:</span>
+                        <select
+                          value={calIdxA}
+                          onChange={(e) => setCalIdxA(Number(e.target.value))}
+                          className="border border-slate-300 rounded px-2 py-1 bg-white font-mono text-[10.5px]"
+                        >
+                          {activeCalibrationScans.map((entry, idx) => (
+                            <option key={idx} value={idx}>
+                              {entry.label}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="font-bold text-slate-400">vs</span>
+                        <select
+                          value={calIdxB}
+                          onChange={(e) => setCalIdxB(Number(e.target.value))}
+                          className="border border-slate-300 rounded px-2 py-1 bg-white font-mono text-[10.5px]"
+                        >
+                          {activeCalibrationScans.map((entry, idx) => (
+                            <option key={idx} value={idx}>
+                              {entry.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {candidate ? (
+                        <button
+                          type="button"
+                          disabled={savingThermal}
+                          onClick={() => handleSaveThermalProfile(activeItem, candidate)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {savingThermal ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Save className="w-3.5 h-3.5" />
+                          )}
+                          Save {candidate.refTemp1C}°C ↔ {candidate.refTemp2C}°C Calibration (10rpm {candidate.pctPerCAt10}%/°C · 100rpm {candidate.pctPerCAt100}%/°C)
+                        </button>
+                      ) : (
+                        <span className="text-[10.5px] font-medium text-amber-800">
+                          Choose 2 scans of the same material at least 2 °C apart (e.g. 25 °C &amp; 30 °C) to compute calibration.
+                        </span>
+                      )}
+                    </div>
+                  );
+                })()}
+            </div>
+
+            {/* Row 3: Full-Width Multi-Color Viscosity Curve & Future-Reading Deviation Graph */}
+            <RawMaterialViscoComparePanel
+              items={items}
+              focusMaterialId={activeItem._id || activeItem.slug}
+            />
+          </div>
         </div>
-        )}
-      </main>
+      )}
 
       {/* CREATE / EDIT MODAL */}
       {editingRecord && (
@@ -1456,8 +2055,17 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
 
             {/* Measured Lab QC */}
             <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-3.5 space-y-3">
-              <div className="font-bold text-emerald-950">User Lab-Measured Lot QC (Overrides Assumed Specs)</div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-emerald-950">
+                  User Lab-Measured Lot QC (Overrides Assumed Specs)
+                </span>
+                {editingRecord.category === "Rheology Clay" && (
+                  <span className="text-[10px] font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full">
+                    Target 8% WBS Pre-Gel Age ≥ 48 h · SG ~1.050 g/cm³ · pH 8.5–10.5
+                  </span>
+                )}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5">
                 <label className="space-y-1">
                   <span className="text-[11px] font-semibold">Measured SG (g/cm³)</span>
                   <input
@@ -1474,7 +2082,7 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                   />
                 </label>
                 <label className="space-y-1">
-                  <span className="text-[11px] font-semibold">Oven Solids %</span>
+                  <span className="text-[11px] font-semibold">Solids / Conc %</span>
                   <input
                     type="number"
                     step="0.1"
@@ -1518,11 +2126,50 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                     className="w-full border border-emerald-300 rounded px-2 py-1 font-mono bg-white"
                   />
                 </label>
-                <label className="space-y-1">
-                  <span className="text-[11px] font-semibold">Pre-Gel Age (hrs)</span>
+                <label className="space-y-1 sm:col-span-2">
+                  <span className="text-[11px] font-semibold">Date of Making (Pre-Gel / Batch)</span>
+                  <input
+                    type="datetime-local"
+                    value={editingRecord.preGelMadeDate || ""}
+                    onChange={(e) => {
+                      const made = e.target.value;
+                      const calcAge = computePreGelAgeHours(
+                        made,
+                        editingRecord.incomingViscoQc?.capturedAt
+                      );
+                      setEditingRecord({
+                        ...editingRecord,
+                        preGelMadeDate: made,
+                        preGelAgeHours: calcAge ?? editingRecord.preGelAgeHours ?? null,
+                      });
+                    }}
+                    className="w-full border border-emerald-300 rounded px-2 py-1 font-mono bg-white text-[11px]"
+                  />
+                </label>
+                <label className="space-y-1 sm:col-span-2">
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-semibold">Pre-Gel Age (hrs)</span>
+                    {editingRecord.preGelMadeDate && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const calc = computePreGelAgeHours(
+                            editingRecord.preGelMadeDate,
+                            editingRecord.incomingViscoQc?.capturedAt
+                          );
+                          if (calc != null) {
+                            setEditingRecord({ ...editingRecord, preGelAgeHours: calc });
+                          }
+                        }}
+                        className="text-[10px] font-bold text-emerald-700 hover:underline cursor-pointer"
+                      >
+                        Auto-calc
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="number"
-                    step="1"
+                    step="0.5"
                     value={editingRecord.preGelAgeHours ?? ""}
                     onChange={(e) =>
                       setEditingRecord({
@@ -1541,17 +2188,31 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
             {editingRecord.incomingViscoQc && (
               <div className="bg-indigo-50/50 border border-indigo-200 rounded-xl p-3.5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-indigo-950">
-                    Incoming Drum / Raw Paste ViscoQC 300 Scan (mPa·s &amp; Torque %)
-                  </span>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setViscoUsbOpen(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer"
-                    >
-                      <Usb className="w-3.5 h-3.5" /> Pull from ViscoQC 300 (USB)
-                    </button>
+                  <div>
+                    <span className="font-bold text-indigo-950 block">
+                      ViscoQC 300 Lab Scan — Raw Paste / 8% Pre-Gel (10 → 100 rpm · mPa·s &amp; Torque %)
+                    </span>
+                    <span className="text-[10px] text-indigo-800">
+                      Pull via USB COM or paste/load your V-Collect export — Spindle, SMC, Date/Time &amp; speeds auto-fill.
+                      {editingRecord.incomingViscoQc.ratio10to100 != null && (
+                        <strong className="ml-2 font-mono">
+                          · Ratio 10÷100 = {editingRecord.incomingViscoQc.ratio10to100}:1
+                        </strong>
+                      )}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setViscoUsbOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer shadow-xs"
+                  >
+                    <Usb className="w-3.5 h-3.5" /> Pull from ViscoQC 300 (USB / Export)
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-white border border-indigo-200 rounded-lg p-2.5">
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] font-bold text-indigo-950">Spindle #</span>
                     <select
                       value={editingRecord.incomingViscoQc.spindle}
                       onChange={(e) =>
@@ -1563,17 +2224,59 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                           },
                         })
                       }
-                      className="border border-indigo-300 rounded px-2 py-1 bg-white font-semibold"
+                      className="w-full border border-indigo-300 rounded px-2 py-1 bg-white font-semibold"
                     >
                       {["RH2", "RH3", "RH4", "RH5", "RH6", "RH7"].map((s) => (
                         <option key={s} value={s}>
-                          Spindle {s}
+                          {s}
                         </option>
                       ))}
                     </select>
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] font-bold text-indigo-950">SMC (Auto/Manual)</span>
                     <input
                       type="number"
-                      step="0.5"
+                      step="0.1"
+                      value={editingRecord.incomingViscoQc.smc ?? ""}
+                      onChange={(e) =>
+                        setEditingRecord({
+                          ...editingRecord,
+                          incomingViscoQc: {
+                            ...editingRecord.incomingViscoQc!,
+                            smc: e.target.value === "" ? null : Number(e.target.value),
+                          },
+                        })
+                      }
+                      placeholder="e.g. 20"
+                      className="w-full border border-indigo-300 rounded px-2 py-1 bg-white font-mono"
+                    />
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] font-bold text-indigo-950">Measuring Cup</span>
+                    <select
+                      value={editingRecord.incomingViscoQc.cup || "200 mL (70 mm groove)"}
+                      onChange={(e) =>
+                        setEditingRecord({
+                          ...editingRecord,
+                          incomingViscoQc: {
+                            ...editingRecord.incomingViscoQc!,
+                            cup: e.target.value,
+                          },
+                        })
+                      }
+                      className="w-full border border-indigo-300 rounded px-2 py-1 bg-white font-semibold"
+                    >
+                      <option value="200 mL (70 mm groove)">200 mL (70 mm groove)</option>
+                      <option value="250 mL Beaker">250 mL Beaker</option>
+                      <option value="600 mL + Guard R">600 mL + Guard R</option>
+                    </select>
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] font-bold text-indigo-950">Temp (°C)</span>
+                    <input
+                      type="number"
+                      step="0.1"
                       value={editingRecord.incomingViscoQc.tempC ?? ""}
                       onChange={(e) =>
                         setEditingRecord({
@@ -1584,11 +2287,33 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                           },
                         })
                       }
-                      placeholder="°C"
-                      className="w-20 border border-indigo-300 rounded px-2 py-1 bg-white font-mono"
+                      placeholder="25"
+                      className="w-full border border-indigo-300 rounded px-2 py-1 bg-white font-mono"
                     />
-                  </div>
+                  </label>
+                  <label className="space-y-0.5">
+                    <span className="text-[10px] font-bold text-indigo-950">Test Date/Time</span>
+                    <input
+                      type="text"
+                      value={editingRecord.incomingViscoQc.capturedAt || ""}
+                      onChange={(e) => {
+                        const cap = e.target.value;
+                        const age = computePreGelAgeHours(editingRecord.preGelMadeDate, cap);
+                        setEditingRecord({
+                          ...editingRecord,
+                          preGelAgeHours: age ?? editingRecord.preGelAgeHours ?? null,
+                          incomingViscoQc: {
+                            ...editingRecord.incomingViscoQc!,
+                            capturedAt: cap,
+                          },
+                        });
+                      }}
+                      placeholder="Auto from ViscoQC"
+                      className="w-full border border-indigo-300 rounded px-2 py-1 bg-white font-mono text-[11px]"
+                    />
+                  </label>
                 </div>
+
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                   {editingRecord.incomingViscoQc.points.map((pt) => (
                     <div key={pt.rpm} className="bg-white border border-indigo-200 rounded-lg p-2 space-y-1">
@@ -1611,6 +2336,126 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                       />
                     </div>
                   ))}
+                </div>
+
+                <label className="block space-y-1">
+                  <span className="text-[10px] font-bold text-indigo-950">ViscoQC / Gel Appearance Notes</span>
+                  <input
+                    type="text"
+                    value={editingRecord.incomingViscoQc.notes || ""}
+                    onChange={(e) =>
+                      setEditingRecord({
+                        ...editingRecord,
+                        incomingViscoQc: {
+                          ...editingRecord.incomingViscoQc!,
+                          notes: e.target.value,
+                        },
+                      })
+                    }
+                    placeholder="e.g. Smooth translucent 8% WBS pre-gel, no lumps, zero water separation"
+                    className="w-full border border-indigo-200 rounded px-2 py-1 bg-white text-[11px]"
+                  />
+                </label>
+
+                    {(editingRecord.incomingViscoQc.extraFields ||
+                  editingRecord.incomingViscoQc.rawStreamText) && (
+                  <details className="bg-white border border-indigo-200 rounded-lg overflow-hidden text-[11px]">
+                    <summary className="px-3 py-1.5 bg-indigo-100/70 font-bold text-indigo-950 cursor-pointer">
+                      Saved ViscoQC Export Metadata &amp; Exact Raw Serial Log (
+                      {editingRecord.incomingViscoQc.extraFields
+                        ? `${Object.keys(editingRecord.incomingViscoQc.extraFields).length} live fields`
+                        : "Raw"}
+                      {editingRecord.incomingViscoQc.rawStreamText
+                        ? ` · ${editingRecord.incomingViscoQc.rawStreamText.length.toLocaleString()} chars`
+                        : ""}
+                      )
+                    </summary>
+                    <div className="p-2.5 space-y-2">
+                      {editingRecord.incomingViscoQc.extraFields && (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[10px]">
+                          {Object.entries(editingRecord.incomingViscoQc.extraFields).map(([k, v]) => (
+                            <div key={k} className="bg-slate-50 border border-slate-200 rounded px-2 py-1">
+                              <div className="text-slate-500 font-semibold truncate">{k}</div>
+                              <div className="font-mono font-bold text-slate-900 truncate" title={v}>
+                                {v}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {editingRecord.incomingViscoQc.rawStreamText && (
+                        <pre className="p-2.5 rounded bg-slate-950 text-emerald-200 font-mono text-[10px] max-h-56 overflow-auto whitespace-pre-wrap">
+                          {editingRecord.incomingViscoQc.rawStreamText}
+                        </pre>
+                      )}
+                    </div>
+                  </details>
+                )}
+
+                {/* Historical / Time-Series Scans Management */}
+                <div className="bg-white border border-indigo-200 rounded-lg p-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span className="font-bold text-indigo-950 flex items-center gap-1.5">
+                      <History className="w-3.5 h-3.5 text-indigo-700" />
+                      Time-Series / Future Scan History ({editingRecord.viscoHistory?.length || 0} saved)
+                    </span>
+                    <button
+                      type="button"
+                      disabled={!editingRecord.incomingViscoQc.points.some((p) => p.viscMpas != null)}
+                      onClick={() => {
+                        const cur = editingRecord.incomingViscoQc!;
+                        setEditingRecord({
+                          ...editingRecord,
+                          viscoHistory: [...(editingRecord.viscoHistory || []), cur],
+                          incomingViscoQc: createEmptyViscoQcScan(
+                            cur.spindle,
+                            "Follow-up / Future Scan"
+                          ),
+                        });
+                        setStatusMsg("Archived current scan into History Log — ready to record or pull next reading!");
+                      }}
+                      className="px-2.5 py-1 rounded bg-indigo-100 hover:bg-indigo-200 text-indigo-950 font-bold text-[10.5px] cursor-pointer disabled:opacity-40"
+                    >
+                      + Archive Current Scan &amp; Start New Reading
+                    </button>
+                  </div>
+                  {(editingRecord.viscoHistory?.length || 0) > 0 ? (
+                    <div className="space-y-1">
+                      {editingRecord.viscoHistory!.map((hs, idx) => {
+                        const h10 = hs.points.find((p) => p.rpm === 10)?.viscMpas;
+                        const h100 = hs.points.find((p) => p.rpm === 100)?.viscMpas;
+                        return (
+                          <div
+                            key={`${hs.capturedAt || idx}-${idx}`}
+                            className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded px-2.5 py-1 font-mono text-[10.5px]"
+                          >
+                            <span>
+                              #{idx + 1} · {hs.capturedAt || hs.measuredAt || "Archived"} · {hs.spindle} ({hs.tempC ?? 25}°C) ·{" "}
+                              <strong>
+                                {h10 ?? "—"} → {h100 ?? "—"} mPa·s
+                              </strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingRecord({
+                                  ...editingRecord,
+                                  viscoHistory: (editingRecord.viscoHistory || []).filter((_, i) => i !== idx),
+                                })
+                              }
+                              className="text-red-600 hover:text-red-800 cursor-pointer font-sans font-semibold"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="text-[10px] text-slate-500">
+                      Pulling a new USB scan automatically archives the previous scan here so every future reading appears on the Multi-Color Deviation Graph.
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1799,12 +2644,41 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
         onClose={() => setViscoUsbOpen(false)}
         mode="raw-materials"
         defaultTarget="incomingViscoQc"
+        defaultDensity={editingRecord?.measuredSg ?? null}
         onApplyImport={(payload) => {
-          setEditingRecord((prev) =>
-            prev ? { ...prev, incomingViscoQc: payload.scan } : prev
-          );
+          setEditingRecord((prev) => {
+            if (!prev) return prev;
+            const autoAge = computePreGelAgeHours(
+              prev.preGelMadeDate,
+              payload.scan.capturedAt
+            );
+            const existingHasPts = Boolean(
+              prev.incomingViscoQc?.points?.some((p) => p.viscMpas != null)
+            );
+            const isDifferentScan =
+              existingHasPts &&
+              (prev.incomingViscoQc?.capturedAt !== payload.scan.capturedAt ||
+                prev.incomingViscoQc?.sampleUid !== payload.scan.sampleUid);
+            const nextHistory = isDifferentScan
+              ? [...(prev.viscoHistory || []), prev.incomingViscoQc!]
+              : prev.viscoHistory || [];
+            return {
+              ...prev,
+              incomingViscoQc: payload.scan,
+              viscoHistory: nextHistory,
+              preGelAgeHours: autoAge ?? prev.preGelAgeHours ?? null,
+              measuredSg:
+                prev.measuredSg != null
+                  ? prev.measuredSg
+                  : payload.scan.sampleDensityGcm3 ?? null,
+            };
+          });
           setStatusMsg(
-            `Pulled ${payload.run.points.length} point(s) from Anton Paar ${payload.run.deviceType} (S/N ${payload.run.deviceSerial}) @ ${payload.manualTempC} °C.`
+            `Pulled ${payload.run.points.length} point(s) from Anton Paar ${payload.run.deviceType} (S/N ${payload.run.deviceSerial}) · Spindle ${payload.scan.spindle}${
+              payload.scan.smc != null ? ` (SMC ${payload.scan.smc})` : ""
+            } · ${payload.manualTempC} °C${
+              payload.scan.capturedAt ? ` · ${payload.scan.capturedAt}` : ""
+            }.`
           );
         }}
       />

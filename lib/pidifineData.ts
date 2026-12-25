@@ -648,7 +648,7 @@ export function evaluatePidifineRecipe(
   talcGrade: "2um" | "2050n",
   coHumectantType: "PPG 725" | "Glycerol",
   paintSystem: "water" | "universal",
-  options?: { preDispersedBase?: boolean; lowTintMode?: boolean; lowTintPasteWt?: number }
+  options?: { preDispersedBase?: boolean; lowTintMode?: boolean; lowTintPasteWt?: number; pasteSgOverride?: number | null }
 ): PidifineEvaluation {
   const safeSolidsPct = Math.max(assumedPigmentPct, assumedSolidsPct);
   const nonPigSolidFrac = (safeSolidsPct - assumedPigmentPct) / 100;
@@ -703,15 +703,25 @@ export function evaluatePidifineRecipe(
   // Estimate total surfactant/dispersant load (assume ~60% of Pidifine non-pig solids is surfactant)
   const totalDispersantEstimatePct = weights.deltaS5225 + inheritedSolidsPct * 0.6;
 
-  // Approximate final batch SG
+  // Exact additive specific-volume SG across every formulation component (all g/cm³ = g/mL)
+  const pasteSg = options?.pasteSgOverride && options.pasteSgOverride > 0 ? options.pasteSgOverride : spec.midDensity;
+  const coHumSg = coHumectantType === "PPG 725" ? 1.005 : 1.261;
   const invSg =
-    weights.pasteWt / 100 / spec.midDensity +
+    weights.pasteWt / 100 / pasteSg +
     weights.talc / 100 / DENSITIES.talc2um +
     weights.kaolin / 100 / DENSITIES.kaolin +
     weights.bentoneWbs / 100 / DENSITIES.bentoneWbs +
-    (addedHumectantPct + weights.deltaS5225) / 100 / DENSITIES.peg400 +
+    weights.hec / 100 / 1.35 +
+    weights.deltaS5225 / 100 / 1.08 +
+    weights.naoh25 / 100 / 1.275 +
+    weights.peg400 / 100 / DENSITIES.peg400 +
+    weights.coHumectant / 100 / coHumSg +
+    weights.defoamer / 100 / 0.92 +
+    weights.biocide / 100 / 1.03 +
     Math.max(0, freeWaterAddedPct) / 100 / 1.0;
-  const estDensity = invSg > 0 ? Number((1 / invSg).toFixed(2)) : 1.15;
+  const totalMassFrac =
+    (totalNonWaterCheck + Math.max(0, freeWaterAddedPct)) / 100;
+  const estDensity = invSg > 0 ? Number((totalMassFrac / invSg).toFixed(3)) : 1.15;
 
   const checks: CheckResult[] = [];
 
