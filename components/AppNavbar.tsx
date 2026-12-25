@@ -13,6 +13,7 @@ import {
   Flame,
   FlaskConical,
   FolderOpen,
+  Gauge,
   HelpCircle,
   Home,
   Layers,
@@ -39,6 +40,8 @@ export type NavSection =
   | "mixing"
   | "solvent-mc"
   | "thickeners"
+  | "defoamers"
+  | "viscoqc-300"
   | "rulebook"
   | "qc"
   | "lab-guide"
@@ -62,9 +65,8 @@ export default function AppNavbar({
   qcCountOverride,
   onHomeTabSelect,
   onLabGuideTabSelect,
-  onPatentTabSelect,
 }: AppNavbarProps) {
-  const [openMenu, setOpenMenu] = useState<"studios" | "more" | "refs" | null>(null);
+  const [openMenu, setOpenMenu] = useState<"studios" | "pidifine" | "more" | "refs" | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [storedCount, setStoredCount] = useState<number>(0);
   const navRef = useRef<HTMLDivElement | null>(null);
@@ -179,8 +181,6 @@ export default function AppNavbar({
           className="hidden lg:flex w-full flex-wrap items-center justify-between gap-1 bg-slate-800 p-1 rounded-lg relative"
         >
           <div className="flex flex-wrap items-center gap-1">
-            {renderHomeNav("rulebook", "rulebook", "Rulebook & COAs", BookOpen)}
-
             <Link
               href="/"
               onClick={() => setOpenMenu(null)}
@@ -190,29 +190,67 @@ export default function AppNavbar({
               Home
             </Link>
 
-            <Link
-              href="/pidifine-extender"
-              onClick={() => setOpenMenu(null)}
-              className={pillClass(
-                activeSection === "pidifine-extender",
-                "text-emerald-200 hover:text-white hover:bg-emerald-700/60"
-              )}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              Pidifine + Ext. Base
-            </Link>
+            {/* Pidifine Machine MC Dropdown (Pidifine + Extender Base, 1% Pigment Paste, Pidifine Studio) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setOpenMenu((m) => (m === "pidifine" ? null : "pidifine"))}
+                className={pillClass(
+                  activeSection === "pidifine-extender" ||
+                    activeSection === "pidifine-1pct" ||
+                    activeSection === "pidifine-studio",
+                  "text-emerald-200 hover:text-white hover:bg-emerald-700/60"
+                )}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                Pidifine Machine MC
+                <ChevronDown className="w-3 h-3 opacity-80" />
+              </button>
 
-            <Link
-              href="/pidifine-1pct"
-              onClick={() => setOpenMenu(null)}
-              className={pillClass(
-                activeSection === "pidifine-1pct",
-                "text-emerald-200 hover:text-white hover:bg-emerald-700/60"
+              {openMenu === "pidifine" && (
+                <div className="absolute left-0 mt-1.5 w-64 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
+                  <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
+                    Pidifine Machine Colorants
+                  </div>
+                  <Link
+                    href="/pidifine-extender"
+                    onClick={() => setOpenMenu(null)}
+                    className={`px-3 py-2 hover:bg-emerald-50 flex items-center gap-2 font-semibold ${
+                      activeSection === "pidifine-extender"
+                        ? "bg-emerald-50 text-emerald-900"
+                        : "text-slate-800"
+                    }`}
+                  >
+                    <Layers className="w-3.5 h-3.5 text-emerald-600" />
+                    Pidifine + Extender Base
+                  </Link>
+                  <Link
+                    href="/pidifine-1pct"
+                    onClick={() => setOpenMenu(null)}
+                    className={`px-3 py-2 hover:bg-emerald-50 flex items-center gap-2 font-semibold ${
+                      activeSection === "pidifine-1pct"
+                        ? "bg-emerald-50 text-emerald-900"
+                        : "text-slate-800"
+                    }`}
+                  >
+                    <Droplets className="w-3.5 h-3.5 text-emerald-600" />
+                    Pidifine 1% Pigment Paste
+                  </Link>
+                  <Link
+                    href="/pidifine-studio"
+                    onClick={() => setOpenMenu(null)}
+                    className={`px-3 py-2 hover:bg-emerald-50 flex items-center gap-2 font-semibold ${
+                      activeSection === "pidifine-studio"
+                        ? "bg-emerald-50 text-emerald-900"
+                        : "text-slate-800"
+                    }`}
+                  >
+                    <FlaskConical className="w-3.5 h-3.5 text-emerald-600" />
+                    Pidifine Studio
+                  </Link>
+                </div>
               )}
-            >
-              <Droplets className="w-3.5 h-3.5" />
-              Pidifine 1% Pigment Paste
-            </Link>
+            </div>
 
             <Link
               href="/viscosity-guide"
@@ -264,27 +302,29 @@ export default function AppNavbar({
           </div>
 
           <div className="flex flex-wrap items-center gap-1">
-          {/* Studios & Two-Base Dropdown (Formulator Studio, Pidifine Studio, Own Two-Base) */}
+          {/* Direct MC Raw Pigment Grind Dropdown */}
           <div className="relative">
             <button
               type="button"
               onClick={() => setOpenMenu((m) => (m === "studios" ? null : "studios"))}
               className={pillClass(
                 activeSection === "studio" ||
-                  activeSection === "pidifine-studio" ||
+                  activeSection === "rulebook" ||
+                  activeSection === "mixing" ||
+                  activeSection === "formulations" ||
                   activeSection === "two-base",
                 "text-teal-200 hover:text-white hover:bg-slate-700"
               )}
             >
               <FlaskConical className="w-3.5 h-3.5" />
-              Other Studios
+              Direct MC Raw Pigment Grind
               <ChevronDown className="w-3 h-3 opacity-80" />
             </button>
 
             {openMenu === "studios" && (
-              <div className="absolute right-0 mt-1.5 w-60 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
+              <div className="absolute right-0 mt-1.5 w-64 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
                 <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Studios &amp; Two-Base System
+                  Direct MC · Raw Pigment Grind
                 </div>
                 {onHomeTabSelect ? (
                   <button
@@ -313,57 +353,17 @@ export default function AppNavbar({
                   </Link>
                 )}
                 <Link
-                  href="/pidifine-studio"
+                  href="/mixing"
                   onClick={() => setOpenMenu(null)}
                   className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-semibold ${
-                    activeSection === "pidifine-studio"
-                      ? "bg-emerald-50 text-emerald-900"
-                      : "text-emerald-900"
+                    activeSection === "mixing"
+                      ? "bg-amber-50 text-amber-900"
+                      : "text-amber-900"
                   }`}
                 >
-                  <FlaskConical className="w-3.5 h-3.5 text-emerald-600" />
-                  Pidifine Studio
+                  <FlaskConical className="w-3.5 h-3.5 text-amber-600" />
+                  Mixing &amp; Grinding (0→100)
                 </Link>
-                <Link
-                  href="/two-base"
-                  onClick={() => setOpenMenu(null)}
-                  className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-semibold ${
-                    activeSection === "two-base" ? "bg-teal-50 text-teal-900" : "text-teal-900"
-                  }`}
-                >
-                  <Layers className="w-3.5 h-3.5 text-teal-600" />
-                  Own Two-Base
-                </Link>
-              </div>
-            )}
-          </div>
-
-          {/* More Dropdown (Formulations, Mixing, QC, Thickeners, Solvent MC, Lab Guide) */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setOpenMenu((m) => (m === "more" ? null : "more"))}
-              className={pillClass(
-                activeSection === "formulations" ||
-                  activeSection === "mixing" ||
-                  activeSection === "qc" ||
-                  activeSection === "solvent-mc" ||
-                  activeSection === "thickeners" ||
-                  activeSection === "lab-guide" ||
-                  activeSection === "non-ionic",
-                "text-amber-300 hover:text-white hover:bg-slate-700"
-              )}
-            >
-              <MoreHorizontal className="w-3.5 h-3.5" />
-              More
-              <ChevronDown className="w-3 h-3 opacity-80" />
-            </button>
-
-            {openMenu === "more" && (
-              <div className="absolute right-0 mt-1.5 w-68 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
-                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Formulations, QC &amp; Systems
-                </div>
                 <Link
                   href="/formulations"
                   onClick={() => setOpenMenu(null)}
@@ -377,17 +377,71 @@ export default function AppNavbar({
                   Formulations (All Patents)
                 </Link>
                 <Link
-                  href="/mixing"
+                  href="/two-base"
                   onClick={() => setOpenMenu(null)}
                   className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-semibold ${
-                    activeSection === "mixing"
-                      ? "bg-amber-50 text-amber-900"
-                      : "text-amber-900"
+                    activeSection === "two-base" ? "bg-teal-50 text-teal-900" : "text-teal-900"
                   }`}
                 >
-                  <FlaskConical className="w-3.5 h-3.5 text-amber-600" />
-                  Mixing &amp; Grinding (0→100)
+                  <Layers className="w-3.5 h-3.5 text-teal-600" />
+                  Own Two-Base
                 </Link>
+                {onHomeTabSelect ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onHomeTabSelect("rulebook");
+                      setOpenMenu(null);
+                    }}
+                    className={`w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-semibold cursor-pointer ${
+                      activeSection === "rulebook" ? "bg-teal-50 text-teal-900" : "text-slate-700"
+                    }`}
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-teal-600" />
+                    Rulebook &amp; COAs
+                  </button>
+                ) : (
+                  <Link
+                    href="/studio?tab=rulebook"
+                    onClick={() => setOpenMenu(null)}
+                    className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-semibold ${
+                      activeSection === "rulebook" ? "bg-teal-50 text-teal-900" : "text-slate-700"
+                    }`}
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-teal-600" />
+                    Rulebook &amp; COAs
+                  </Link>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* More Dropdown (QC, Thickeners, Defoamers, ViscoQC, Solvent MC, Lab Guide) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setOpenMenu((m) => (m === "more" ? null : "more"))}
+              className={pillClass(
+                activeSection === "qc" ||
+                  activeSection === "solvent-mc" ||
+                  activeSection === "thickeners" ||
+                  activeSection === "defoamers" ||
+                  activeSection === "viscoqc-300" ||
+                  activeSection === "lab-guide" ||
+                  activeSection === "non-ionic",
+                "text-amber-300 hover:text-white hover:bg-slate-700"
+              )}
+            >
+              <MoreHorizontal className="w-3.5 h-3.5" />
+              More
+              <ChevronDown className="w-3 h-3 opacity-80" />
+            </button>
+
+            {openMenu === "more" && (
+              <div className="absolute right-0 mt-1.5 w-68 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
+                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                  Lab QC, Materials &amp; Guides
+                </div>
                 {onHomeTabSelect ? (
                   <button
                     type="button"
@@ -433,6 +487,26 @@ export default function AppNavbar({
                 >
                   <Beaker className="w-3.5 h-3.5 text-sky-600" />
                   Thickeners (Water vs. Solvent)
+                </Link>
+                <Link
+                  href="/defoamers"
+                  onClick={() => setOpenMenu(null)}
+                  className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-medium ${
+                    activeSection === "defoamers" ? "bg-indigo-50 text-indigo-900 font-semibold" : ""
+                  }`}
+                >
+                  <Droplets className="w-3.5 h-3.5 text-indigo-600" />
+                  Defoamers (Water vs. Solvent)
+                </Link>
+                <Link
+                  href="/viscoqc-300"
+                  onClick={() => setOpenMenu(null)}
+                  className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-medium ${
+                    activeSection === "viscoqc-300" ? "bg-emerald-50 text-emerald-900 font-semibold" : ""
+                  }`}
+                >
+                  <Gauge className="w-3.5 h-3.5 text-emerald-600" />
+                  ViscoQC 300, Spindles &amp; Krebs (KU)
                 </Link>
                 <Link
                   href="/solvent-mc"
@@ -546,59 +620,44 @@ export default function AppNavbar({
             </button>
 
             {openMenu === "refs" && (
-              <div className="absolute right-0 mt-1.5 w-64 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
+              <div className="absolute right-0 mt-1.5 w-72 bg-white text-slate-900 rounded-xl shadow-xl border border-slate-200 py-1.5 z-50 text-xs">
                 <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                  Patent Book (Tables &amp; Takeaways)
+                  Patents, Viscosity &amp; PDFs
                 </div>
-                {(
-                  [
-                    ["akzo", "Akzo Nobel (Two-Base w/ & w/o PPG)"],
-                    ["valspar", "Valspar (11-Colorant POS Array)"],
-                    ["lorama", "Lorama (Intermediate 23A)"],
-                    ["glidden", "Glidden (Particle Size & PVC)"],
-                    ["industry", "Suppliers (Delta / BYK / Elementis / Evonik)"],
-                  ] as const
-                ).map(([tabKey, label]) =>
-                  onPatentTabSelect ? (
-                    <button
-                      key={tabKey}
-                      onClick={() => {
-                        onPatentTabSelect(tabKey);
-                        setOpenMenu(null);
-                      }}
-                      className="w-full text-left px-3 py-1.5 hover:bg-slate-100 flex items-center gap-2 font-medium cursor-pointer"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                      <span className="truncate">{label}</span>
-                    </button>
-                  ) : (
-                    <Link
-                      key={tabKey}
-                      href={`/patent-book?tab=${tabKey}`}
-                      onClick={() => setOpenMenu(null)}
-                      className="px-3 py-1.5 hover:bg-slate-100 flex items-center gap-2 font-medium"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                      <span className="truncate">{label}</span>
-                    </Link>
-                  )
-                )}
-                <div className="my-1 border-t border-slate-100" />
+                <Link
+                  href="/patent-book?tab=akzo"
+                  onClick={() => setOpenMenu(null)}
+                  className="px-3 py-2 hover:bg-emerald-50 flex items-start gap-2"
+                >
+                  <BookOpen className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold text-emerald-950">Formulation Guide (Patents &amp; Suppliers)</div>
+                    <div className="text-[10px] text-slate-500 font-medium">
+                      Akzo Nobel · Valspar · Lorama · Glidden · Suppliers
+                    </div>
+                  </div>
+                </Link>
                 <Link
                   href="/viscosity-docs"
                   onClick={() => setOpenMenu(null)}
-                  className="px-3 py-2 hover:bg-teal-50 flex items-center gap-2 font-bold text-teal-900"
+                  className="px-3 py-2 hover:bg-teal-50 flex items-start gap-2"
                 >
-                  <BookOpen className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                  <span>Viscosity &amp; Dispenser Study Guide (8 PDFs)</span>
+                  <BookOpen className="w-3.5 h-3.5 text-teal-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="font-bold text-teal-900">Viscosity &amp; Dispenser Study Guide (8 PDFs)</div>
+                    <div className="text-[10px] text-slate-500 font-medium">
+                      Akzo · Valspar · Sherwin · R&amp;H · Glidden · COROB · SANTINT · ViscoQC
+                    </div>
+                  </div>
                 </Link>
+                <div className="my-1 border-t border-slate-100" />
                 <Link
                   href="/pdfs"
                   onClick={() => setOpenMenu(null)}
                   className="px-3 py-2 hover:bg-sky-50 flex items-center gap-2 font-bold text-sky-900"
                 >
                   <FileText className="w-3.5 h-3.5 text-sky-600" />
-                  PDF Library &amp; Source Docs (35)
+                  PDF Library &amp; Source Docs (65)
                 </Link>
               </div>
             )}
@@ -611,27 +670,12 @@ export default function AppNavbar({
       {mobileOpen && (
         <div className="lg:hidden border-t border-slate-800 bg-slate-900 px-3 py-3 space-y-3 max-h-[80vh] overflow-y-auto">
           <div className="space-y-1">
-            {renderHomeNav("rulebook", "rulebook", "Rulebook & COAs", BookOpen, true)}
             <Link
               href="/"
               onClick={() => setMobileOpen(false)}
               className={mobileLinkClass(activeSection === "home")}
             >
               <Home className="w-4 h-4 shrink-0" /> Home
-            </Link>
-            <Link
-              href="/pidifine-extender"
-              onClick={() => setMobileOpen(false)}
-              className={mobileLinkClass(activeSection === "pidifine-extender")}
-            >
-              <Layers className="w-4 h-4 shrink-0 text-emerald-300" /> Pidifine + Extender Base
-            </Link>
-            <Link
-              href="/pidifine-1pct"
-              onClick={() => setMobileOpen(false)}
-              className={mobileLinkClass(activeSection === "pidifine-1pct")}
-            >
-              <Droplets className="w-4 h-4 shrink-0 text-emerald-300" /> Pidifine 1% Pigment Paste
             </Link>
             <Link
               href="/viscosity-guide"
@@ -664,10 +708,23 @@ export default function AppNavbar({
           </div>
 
           <div className="border-t border-slate-800 pt-2.5 space-y-1">
-            <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Other Studios &amp; Two-Base System
+            <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+              Pidifine Machine MC
             </div>
-            {renderHomeNav("studio", "studio", "Formulator Studio", FlaskConical, true)}
+            <Link
+              href="/pidifine-extender"
+              onClick={() => setMobileOpen(false)}
+              className={mobileLinkClass(activeSection === "pidifine-extender")}
+            >
+              <Layers className="w-4 h-4 shrink-0 text-emerald-300" /> Pidifine + Extender Base
+            </Link>
+            <Link
+              href="/pidifine-1pct"
+              onClick={() => setMobileOpen(false)}
+              className={mobileLinkClass(activeSection === "pidifine-1pct")}
+            >
+              <Droplets className="w-4 h-4 shrink-0 text-emerald-300" /> Pidifine 1% Pigment Paste
+            </Link>
             <Link
               href="/pidifine-studio"
               onClick={() => setMobileOpen(false)}
@@ -675,19 +732,20 @@ export default function AppNavbar({
             >
               <FlaskConical className="w-4 h-4 shrink-0 text-emerald-300" /> Pidifine Studio
             </Link>
-            <Link
-              href="/two-base"
-              onClick={() => setMobileOpen(false)}
-              className={mobileLinkClass(activeSection === "two-base")}
-            >
-              <Layers className="w-4 h-4 shrink-0 text-teal-300" /> Own Two-Base System
-            </Link>
           </div>
 
           <div className="border-t border-slate-800 pt-2.5 space-y-1">
             <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              More — Formulations, QC, Thickeners &amp; Lab Guide
+              Direct MC Raw Pigment Grind
             </div>
+            {renderHomeNav("studio", "studio", "Formulator Studio", FlaskConical, true)}
+            <Link
+              href="/mixing"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800"
+            >
+              <FlaskConical className="w-3.5 h-3.5 shrink-0" /> Mixing &amp; Grinding (0→100)
+            </Link>
             <Link
               href="/formulations"
               onClick={() => setMobileOpen(false)}
@@ -696,12 +754,19 @@ export default function AppNavbar({
               <Layers className="w-3.5 h-3.5 shrink-0" /> Formulations (All Patents)
             </Link>
             <Link
-              href="/mixing"
+              href="/two-base"
               onClick={() => setMobileOpen(false)}
-              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-amber-200 hover:bg-slate-800"
+              className={mobileLinkClass(activeSection === "two-base")}
             >
-              <FlaskConical className="w-3.5 h-3.5 shrink-0" /> Mixing &amp; Grinding (0→100)
+              <Layers className="w-4 h-4 shrink-0 text-teal-300" /> Own Two-Base System
             </Link>
+            {renderHomeNav("rulebook", "rulebook", "Rulebook & COAs", BookOpen, true)}
+          </div>
+
+          <div className="border-t border-slate-800 pt-2.5 space-y-1">
+            <div className="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              More — QC, Thickeners &amp; Lab Guide
+            </div>
             {renderHomeNav("qc", "qc", `Lab QC & Log (${qcCount})`, ClipboardCheck, true)}
             <Link
               href="/thickeners"
@@ -709,6 +774,20 @@ export default function AppNavbar({
               className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-sky-200 hover:bg-slate-800"
             >
               <Beaker className="w-3.5 h-3.5 shrink-0" /> Thickeners (Water vs. Solvent)
+            </Link>
+            <Link
+              href="/defoamers"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-indigo-200 hover:bg-slate-800"
+            >
+              <Droplets className="w-3.5 h-3.5 shrink-0" /> Defoamers (Water vs. Solvent)
+            </Link>
+            <Link
+              href="/viscoqc-300"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-emerald-200 hover:bg-slate-800"
+            >
+              <Gauge className="w-3.5 h-3.5 shrink-0" /> ViscoQC 300, Spindles &amp; Krebs (KU)
             </Link>
             <Link
               href="/solvent-mc"
@@ -761,11 +840,11 @@ export default function AppNavbar({
               Patents &amp; PDF Library
             </div>
             <Link
-              href="/patent-book"
+              href="/patent-book?tab=akzo"
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-teal-200 hover:bg-slate-800"
             >
-              <BookOpen className="w-3.5 h-3.5 shrink-0" /> Patent Book (Akzo, Valspar, Lorama, Glidden)
+              <BookOpen className="w-3.5 h-3.5 shrink-0" /> Formulation Guide (Akzo, Valspar, Lorama, Glidden, Suppliers)
             </Link>
             <Link
               href="/viscosity-docs"
@@ -779,7 +858,7 @@ export default function AppNavbar({
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-sky-300 hover:bg-slate-800"
             >
-              <FileText className="w-3.5 h-3.5 shrink-0" /> PDF Library &amp; Source Docs (35)
+              <FileText className="w-3.5 h-3.5 shrink-0" /> PDF Library &amp; Source Docs (65)
             </Link>
           </div>
         </div>

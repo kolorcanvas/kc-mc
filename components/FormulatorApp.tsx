@@ -14,6 +14,7 @@ import RefFormulaCard from "./RefFormulaCard";
 import RulebookTab from "./RulebookTab";
 import QcTrialLogTab, { SavedBatch } from "./QcTrialLogTab";
 import AppNavbar from "./AppNavbar";
+import RawGrindDefoamerGuideCard from "./RawGrindDefoamerGuideCard";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -1127,6 +1128,9 @@ export default function FormulatorApp() {
                 })()}
               </section>
             </div>
+
+            {/* Defoamer Quick-Pick & Bead-Mill Reference (Formulator Studio) */}
+            <RawGrindDefoamerGuideCard defaultOpen={false} />
 
             {/* Multi-Source Full Reference Formulations */}
             <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">

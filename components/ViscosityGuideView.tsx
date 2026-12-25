@@ -1598,6 +1598,33 @@ export default function ViscosityGuideView() {
                     </tbody>
                   </table>
                 </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                  <div className="bg-white border border-sky-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-sky-950">
+                      Brookfield AMETEK 1:1 Translation (From Your Brookfield Spindle Chart)
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      <strong>Exact 1:1 Spring &amp; Span Match:</strong> Your ViscoQC 300-<strong>R</strong> spindles{" "}
+                      <strong>RH2 – RH7</strong> match Brookfield <strong>RV-2 – RV-7</strong> 1-for-1 (both run{" "}
+                      <code>0.5–100 rpm</code>: Delta&apos;s <strong>SP3 = RH3</strong> <code>100–200K mPa·s</code> &amp;{" "}
+                      <strong>SP4 = RH4</strong> <code>200–400K mPa·s</code>).{" "}
+                      <em>Watch out for LV vs HA/HB:</em> Brookfield <strong>LV (#61–64, 0.3–60 rpm)</strong> uses a ~10&times; softer spring, while{" "}
+                      <strong>HA = 2&times; RV</strong> and <strong>HB / ViscoQC-H = 8&times; RV</strong>!
+                    </p>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-slate-900">
+                      Why Your ViscoQC Export Prints <code>SRC: 0</code> &amp; <code>YMC: 0</code> (Anton Paar PDL Footnotes)
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      Per Anton Paar PDL pp. 71–76: <strong>SRC = ---</strong> (<em>Shear Rate Constant — not available for relative disc measuring systems</em>) and{" "}
+                      <strong>YMC = ---</strong> (<em>Yield Multiplier Constant — only for vane spindles &amp; V-Curve</em>). Also note{" "}
+                      <strong>AISI 316L stainless steel</strong> spindles (<code>1.4404</code>), default <code>SCF = 1</code>, and{" "}
+                      <strong>RH2 minimum <code>100 mPa·s</code> at <code>&gt; 40 rpm</code></strong> to avoid turbulent flow!
+                    </p>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -2040,6 +2067,33 @@ export default function ViscosityGuideView() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                  <div className="bg-white border border-sky-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-sky-950">
+                      Brookfield AMETEK 1:1 Translation (From Your Brookfield Spindle Chart)
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      <strong>Exact 1:1 Spring &amp; Span Match:</strong> Your ViscoQC 300-<strong>R</strong> spindles{" "}
+                      <strong>RH2 – RH7</strong> match Brookfield <strong>RV-2 – RV-7</strong> 1-for-1 (both run{" "}
+                      <code>0.5–100 rpm</code>: Delta&apos;s <strong>SP3 = RH3</strong> <code>100–200K mPa·s</code> &amp;{" "}
+                      <strong>SP4 = RH4</strong> <code>200–400K mPa·s</code>).{" "}
+                      <em>Watch out for LV vs HA/HB:</em> Brookfield <strong>LV (#61–64, 0.3–60 rpm)</strong> uses a ~10&times; softer spring, while{" "}
+                      <strong>HA = 2&times; RV</strong> and <strong>HB / ViscoQC-H = 8&times; RV</strong>!
+                    </p>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-slate-900">
+                      Why Your ViscoQC Export Prints <code>SRC: 0</code> &amp; <code>YMC: 0</code> (Anton Paar PDL Footnotes)
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      Per Anton Paar PDL pp. 71–76: <strong>SRC = ---</strong> (<em>Shear Rate Constant — not available for relative disc measuring systems</em>) and{" "}
+                      <strong>YMC = ---</strong> (<em>Yield Multiplier Constant — only for vane spindles &amp; V-Curve</em>). Also note{" "}
+                      <strong>AISI 316L stainless steel</strong> spindles (<code>1.4404</code>), default <code>SCF = 1</code>, and{" "}
+                      <strong>RH2 minimum <code>100 mPa·s</code> at <code>&gt; 40 rpm</code></strong> to avoid turbulent flow!
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2961,6 +3015,22 @@ export default function ViscosityGuideView() {
                     Instruction Manual PDF <ExternalLink className="w-2.5 h-2.5" />
                   </a>
                   <a
+                    href={encodeURI("/PDFs/viscoqc 300/Spindle data.pdf")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-teal-700 hover:bg-teal-600 text-white font-bold px-2 py-0.5 rounded inline-flex items-center gap-1"
+                  >
+                    Spindle PDL (pp. 71–76) <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                  <a
+                    href={encodeURI("/PDFs/viscoqc 300/Brookfield spindle.pdf")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="bg-indigo-700 hover:bg-indigo-600 text-white font-bold px-2 py-0.5 rounded inline-flex items-center gap-1"
+                  >
+                    Brookfield Chart PDF <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                  <a
                     href={encodeURI("/PDFs/viscoqc 300/C78IP001EN-L_Brochure_ViscoQC_Series_screen.pdf")}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -3025,55 +3095,55 @@ export default function ViscosityGuideView() {
                           "bg-slate-50/70 text-slate-600",
                         ],
                         [
-                          "RH2",
+                          "RH2 (190053)",
                           "✅ Included",
-                          "Thin Flat Disc Ø ~46.93 mm × 1.65 mm thick (shaft Ø ~3.2 mm)",
-                          "100 – 80,000 mPa·s (SMC 4.0 on R)",
-                          "Guard R REQUIRED (on R)",
-                          "Use ONLY in 600 mL beaker for thin 1% ready base (<15% Tq on RH3) or low-visc. top bleed checks.",
+                          "Disc Ø 46.93 mm × 1.6 mm (140 mm shaft · tip 26.97 mm below disc · groove @ 49.23 mm) ↔ Brookfield RV-2",
+                          "100 – 80,000 mPa·s (SMC 4.0 on R · ≥100 mPa·s @ >40 rpm to avoid turbulence!)",
+                          "Guard R (191718) REQUIRED on R",
+                          "Use ONLY in 600 mL beaker for thin 1% ready base (<15% Tq on RH3); do NOT run <100 mPa·s above 40 rpm.",
                           "",
                         ],
                         [
-                          "RH3",
+                          "RH3 (190054)",
                           "✅ Included",
-                          "Thin Flat Disc Ø ~34.69 mm × 1.65 mm thick (shaft Ø ~3.2 mm)",
-                          "100 – 200,000 mPa·s (SMC 10.0 on R)",
+                          "Disc Ø 34.69 mm × 1.6 mm (140 mm shaft · tip 26.97 mm below disc · groove @ 49.23 mm) ↔ Brookfield RV-3 (SP3)",
+                          "100 (@100 rpm) – 200,000 (@0.5 rpm) mPa·s · 100 rpm max 1,000 mPa·s (SMC 10.0 on R)",
                           "Guard optional (no sig. effect)",
-                          "PRIMARY spindle for ALL 12 25% Ready Bases + organic POS pastes (25–85% Tq cleanly).",
+                          "PRIMARY spindle for ALL 12 25% Ready Bases + organic POS pastes + Delta SP3 refs (10–100% Tq).",
                           "bg-emerald-50/40",
                         ],
                         [
-                          "RH4",
+                          "RH4 (190055)",
                           "✅ Included",
-                          "Thin Flat Disc Ø ~27.30 mm × 1.65 mm thick (shaft Ø ~3.2 mm)",
-                          "200 – 400,000 mPa·s (SMC 20.0 on R)",
+                          "Disc Ø 27.30 mm × 1.6 mm (140 mm shaft · tip 26.97 mm below disc · groove @ 49.23 mm) ↔ Brookfield RV-4 (SP4)",
+                          "200 (@100 rpm) – 400,000 (@0.5 rpm) mPa·s · 100 rpm max 2,000 mPa·s (SMC 20.0 on R)",
                           "Guard optional (no sig. effect)",
-                          "PRIMARY for 40% Talc Drums, AP Deep Blue (17.4–45.7% Tq), Oxides & Yellows; safe in 250 mL (~65 mm ID) decant cups!",
+                          "PRIMARY for 40% Talc Drums, AP Deep Blue (17.4–45.7% Tq), Oxides, Yellows & Delta SP4 refs; safe in 250 mL (~65 mm ID) cup!",
                           "bg-emerald-50/40",
                         ],
                         [
-                          "RH5",
+                          "RH5 (190056)",
                           "✅ Included",
-                          "Small Disc Ø ~21.14 mm × 1.65 mm thick (shaft Ø ~3.2 mm)",
-                          "400 – 800,000 mPa·s (SMC 40.0 on R)",
+                          "Disc Ø 21.14 mm × 1.6 mm (140 mm shaft · tip 26.97 mm below disc · groove @ 49.23 mm) ↔ Brookfield RV-5",
+                          "400 (@100 rpm) – 800,000 (@0.5 rpm) mPa·s · 100 rpm max 4,000 mPa·s (SMC 40.0 on R)",
                           "Guard optional (no sig. effect)",
                           "Heavy 60% Talc concentrates, thick bottom-30% decant tests, or cold <20 °C high-body pastes.",
                           "",
                         ],
                         [
-                          "RH6",
+                          "RH6 (190057)",
                           "✅ Included",
-                          "Mini Disc Ø ~14.62 mm × 1.57 mm thick (shaft Ø ~3.2 mm)",
-                          "1,000 – 2,000,000 mPa·s (SMC 100.0 on R)",
+                          "Mini Disc Ø 14.62 mm × 1.6 mm (140 mm shaft · tip 30.17 mm below disc · groove @ 49.23 mm) ↔ Brookfield RV-6",
+                          "1,000 (@100 rpm) – 2,000,000 (@0.5 rpm) mPa·s · 100 rpm max 10,000 mPa·s (SMC 100.0 on R)",
                           "Guard optional (no sig. effect)",
-                          "Very thick pastes or 5% AEROSIL® R 805 in PEG 400 gels (~60,000 mPa·s).",
+                          "Very thick pastes, 8% WBS Pre-Gel (31,000→3,269 mPa·s), or 5% AEROSIL® R 805 in PEG 400 gels.",
                           "",
                         ],
                         [
-                          "RH7",
+                          "RH7 (190248)",
                           "✅ Included",
-                          "Straight Cylindrical Rod Ø ~3.18 mm (no disc · ~133 mm overall length)",
-                          "4,000 – 8,000,000 mPa·s (SMC 400.0 on R)",
+                          "Straight Rod Ø 3.176 mm (no disc · 140 mm shaft · groove @ 50.37 / 55.17 mm) ↔ Brookfield RV-7",
+                          "4,000 (@100 rpm) – 8,000,000 (@0.5 rpm) mPa·s · 100 rpm max 40,000 mPa·s (SMC 400.0 on R)",
                           "Guard optional (do NOT calibrate w/ RH7, p. 20)",
                           "Ultra-stiff putties / AEROSIL gels only; too small surface area for thin POS colorants.",
                           "",
@@ -3090,6 +3160,33 @@ export default function ViscosityGuideView() {
                       ))}
                     </tbody>
                   </table>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                  <div className="bg-white border border-sky-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-sky-950">
+                      Brookfield AMETEK 1:1 Translation (From Your Brookfield Spindle Chart)
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      <strong>Exact 1:1 Spring &amp; Span Match:</strong> Your ViscoQC 300-<strong>R</strong> spindles{" "}
+                      <strong>RH2 – RH7</strong> match Brookfield <strong>RV-2 – RV-7</strong> 1-for-1 (both run{" "}
+                      <code>0.5–100 rpm</code>: Delta&apos;s <strong>SP3 = RH3</strong> <code>100–200K mPa·s</code> &amp;{" "}
+                      <strong>SP4 = RH4</strong> <code>200–400K mPa·s</code>).{" "}
+                      <em>Watch out for LV vs HA/HB:</em> Brookfield <strong>LV (#61–64, 0.3–60 rpm)</strong> uses a ~10&times; softer spring, while{" "}
+                      <strong>HA = 2&times; RV</strong> and <strong>HB / ViscoQC-H = 8&times; RV</strong>!
+                    </p>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-slate-900">
+                      Why Your ViscoQC Export Prints <code>SRC: 0</code> &amp; <code>YMC: 0</code> (Anton Paar PDL Footnotes)
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      Per Anton Paar PDL pp. 71–76: <strong>SRC = ---</strong> (<em>Shear Rate Constant — not available for relative disc measuring systems</em>) and{" "}
+                      <strong>YMC = ---</strong> (<em>Yield Multiplier Constant — only for vane spindles &amp; V-Curve</em>). Also note{" "}
+                      <strong>AISI 316L stainless steel</strong> spindles (<code>1.4404</code>), default <code>SCF = 1</code>, and{" "}
+                      <strong>RH2 minimum <code>100 mPa·s</code> at <code>&gt; 40 rpm</code></strong> to avoid turbulent flow!
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
@@ -3784,6 +3881,33 @@ export default function ViscosityGuideView() {
                       </tr>
                     </tbody>
                   </table>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-[11px]">
+                  <div className="bg-white border border-sky-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-sky-950">
+                      Brookfield AMETEK 1:1 Translation (From Your Brookfield Spindle Chart)
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      <strong>Exact 1:1 Spring &amp; Span Match:</strong> Your ViscoQC 300-<strong>R</strong> spindles{" "}
+                      <strong>RH2 – RH7</strong> match Brookfield <strong>RV-2 – RV-7</strong> 1-for-1 (both run{" "}
+                      <code>0.5–100 rpm</code>: Delta&apos;s <strong>SP3 = RH3</strong> <code>100–200K mPa·s</code> &amp;{" "}
+                      <strong>SP4 = RH4</strong> <code>200–400K mPa·s</code>).{" "}
+                      <em>Watch out for LV vs HA/HB:</em> Brookfield <strong>LV (#61–64, 0.3–60 rpm)</strong> uses a ~10&times; softer spring, while{" "}
+                      <strong>HA = 2&times; RV</strong> and <strong>HB / ViscoQC-H = 8&times; RV</strong>!
+                    </p>
+                  </div>
+                  <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
+                    <div className="font-bold text-slate-900">
+                      Why Your ViscoQC Export Prints <code>SRC: 0</code> &amp; <code>YMC: 0</code> (Anton Paar PDL Footnotes)
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">
+                      Per Anton Paar PDL pp. 71–76: <strong>SRC = ---</strong> (<em>Shear Rate Constant — not available for relative disc measuring systems</em>) and{" "}
+                      <strong>YMC = ---</strong> (<em>Yield Multiplier Constant — only for vane spindles &amp; V-Curve</em>). Also note{" "}
+                      <strong>AISI 316L stainless steel</strong> spindles (<code>1.4404</code>), default <code>SCF = 1</code>, and{" "}
+                      <strong>RH2 minimum <code>100 mPa·s</code> at <code>&gt; 40 rpm</code></strong> to avoid turbulent flow!
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

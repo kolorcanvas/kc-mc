@@ -20,6 +20,7 @@ import AppNavbar from "./AppNavbar";
 import HumectantGuidePanel from "./HumectantGuidePanel";
 import SettlementGuidePanel from "./SettlementGuidePanel";
 import SurfactantTitrationPanel from "./SurfactantTitrationPanel";
+import ZeroHecDeepDivePanel from "./ZeroHecDeepDivePanel";
 
 const TAB_ORDER: ViscosityDocTabId[] = [
   "akzo",
@@ -376,89 +377,7 @@ export default function ViscosityDocsView() {
       )}
 
       {/* Large Prominent Feature Panel: Why Strictly 0% HEC (shown wherever zeroHecDeepDive is set, e.g. AkzoNobel) */}
-      {guide.zeroHecDeepDive && (
-        <div
-          id="zero-hec-rule"
-          className="overflow-hidden rounded-2xl border-2 border-rose-300 bg-white shadow-md"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-rose-950 px-5 py-4 text-white">
-            <div className="space-y-0.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-rose-200">
-                {guide.zeroHecDeepDive.eyebrow}
-              </p>
-              <h2 className="text-base font-extrabold tracking-tight sm:text-lg">
-                {guide.zeroHecDeepDive.title}
-              </h2>
-            </div>
-            <span className="rounded-full border border-rose-400/50 bg-rose-900 px-3 py-1 font-mono text-xs font-bold text-rose-100">
-              MANDATORY: 0% HEC · BENTONE WBS ONLY
-            </span>
-          </div>
-
-          <div className="p-5 sm:p-6 space-y-5">
-            <p className="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-xs leading-relaxed text-rose-950 sm:text-sm">
-              {guide.zeroHecDeepDive.summary}
-            </p>
-
-            {/* Side-by-Side Comparison: Bentone WBS Clay vs HEC Polymer */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50/60 p-4 space-y-2.5">
-                <div className="text-xs font-extrabold text-emerald-950 sm:text-sm">
-                  {guide.zeroHecDeepDive.goodLabel}
-                </div>
-                <ul className="list-disc pl-5 space-y-1.5 text-xs leading-relaxed text-emerald-950">
-                  {guide.zeroHecDeepDive.goodPoints.map((pt, i) => (
-                    <li key={i}>{pt}</li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="rounded-xl border-2 border-rose-300 bg-rose-50/60 p-4 space-y-2.5">
-                <div className="text-xs font-extrabold text-rose-950 sm:text-sm">
-                  {guide.zeroHecDeepDive.badLabel}
-                </div>
-                <ul className="list-disc pl-5 space-y-1.5 text-xs leading-relaxed text-rose-950">
-                  {guide.zeroHecDeepDive.badPoints.map((pt, i) => (
-                    <li key={i}>{pt}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            {/* 5 Detailed Reason Cards */}
-            <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-              {guide.zeroHecDeepDive.reasons.map((item, idx) => (
-                <div
-                  key={idx}
-                  className={`rounded-xl border border-slate-200 bg-slate-50/80 p-4 space-y-2 ${
-                    idx === 4 ? "lg:col-span-2" : ""
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-bold text-slate-900 sm:text-sm">
-                      {item.title}
-                    </h3>
-                    <span className="rounded bg-slate-200 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-700">
-                      {item.source}
-                    </span>
-                  </div>
-                  <p className="text-xs leading-relaxed text-slate-700">
-                    {item.explanation}
-                  </p>
-                  <p className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs leading-relaxed text-rose-900">
-                    <strong>What happens in your shop / machine:</strong>{" "}
-                    {item.shopImpact}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-xl border-2 border-teal-300 bg-teal-950 px-4 py-3 text-xs font-semibold leading-relaxed text-teal-50 sm:text-sm">
-              {guide.zeroHecDeepDive.ruleFooter}
-            </div>
-          </div>
-        </div>
-      )}
+      {guide.zeroHecDeepDive && <ZeroHecDeepDivePanel data={guide.zeroHecDeepDive} />}
 
       {/* Large Prominent Feature Panel on AkzoNobel Tab: Humectant Dosage Finder */}
       {activeTab === "akzo" && (

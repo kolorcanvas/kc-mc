@@ -1407,6 +1407,8 @@ export const VISCOSITY_DOC_GUIDES: Record<ViscosityDocTabId, ViscosityDocGuide> 
     ],
     pdfs: [
       { label: "Open Instruction Manual (40 pp.)", href: "/PDFs/viscoqc 300/C78IB007EN-B_ViscoQC300__InstrManual.pdf", note: "Complete SOP, Table 12 guards & Error codes" },
+      { label: "Open Spindle Data PDL (pp. 71–76)", href: "/PDFs/viscoqc 300/Spindle data.pdf", note: "Exact RH2–RH7 Mat. Nos., Ø mm, SMC, SRC/YMC & Min/Max Pa·s" },
+      { label: "Open Brookfield Spindle Chart", href: "/PDFs/viscoqc 300/Brookfield spindle.pdf", note: "1:1 RV-2..RV-7 ↔ RH2–RH7 & LV/HA/HB spring mapping" },
       { label: "Open ViscoQC Series Brochure", href: "/PDFs/viscoqc 300/C78IP001EN-L_Brochure_ViscoQC_Series_screen.pdf", note: "L/R/H spring torques & software overview" },
       { label: "Open Annotated 200 mL Cup Photo", href: "/PDFs/viscoqc 300/cup_200ml_annotated.png", note: "Your 250 mL cup dimensions (70 mm fill)" },
     ],
@@ -1465,6 +1467,14 @@ export const VISCOSITY_DOC_GUIDES: Record<ViscosityDocTabId, ViscosityDocGuide> 
             "Watch 'Vis. mPa·s' ONLY — Dynamic Viscosity (mPa·s) is 100% accurate even without entering batch SG!",
           watchout:
             "Only 'mm²/s' (Kinematic) depends on Density (mPa·s ÷ SG). Never confuse mm²/s with mPa·s!",
+        },
+        {
+          patentMetric: "Brookfield RV-2..RV-7 & SRC=--- / YMC=--- Translation (PDL pp. 71–76)",
+          viscoqcSetup: "Brookfield RV-2..RV-7 === Anton Paar RH2..RH7 (identical cP/mPa·s spans on ViscoQC 300-R)",
+          targetInYourCup:
+            "Delta 'SP3' = your RH3 (100–200K mPa·s, SMC 10) · Delta 'SP4' = your RH4 (200–400K mPa·s, SMC 20). RH2–RH7 print SRC=--- & YMC=--- because relative disc spindles have no shear-rate constant or vane yield constant.",
+          watchout:
+            "Patents using Brookfield LV (#61–64) use a 10× softer LV spring — match Viscosity mPa·s & keep RH3/RH4 torque inside 15–85% rather than copying spindle number blindly.",
         },
       ],
     },

@@ -152,7 +152,7 @@ export default function PatentBookView() {
             ))}
           </div>
           <span className="text-[11px] text-slate-500 px-2">
-            Open any Patent PDF or click dropdown in top bar
+            Formulation Guide · Switch any of the 5 Patent &amp; Supplier tabs
           </span>
         </div>
         {/* === AKZO NOBEL TWO-BASE PATENT === */}

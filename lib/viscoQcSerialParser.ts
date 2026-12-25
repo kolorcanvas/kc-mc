@@ -130,13 +130,24 @@ export interface ViscoQcParsedRun {
   rawRunText: string;
 }
 
-const SPINDLE_SMC_TABLE: Array<{ spindle: ViscoQcScan["spindle"]; smc: number }> = [
-  { spindle: "RH2", smc: 4 },
-  { spindle: "RH3", smc: 10 },
-  { spindle: "RH4", smc: 20 },
-  { spindle: "RH5", smc: 40 },
-  { spindle: "RH6", smc: 100 },
-  { spindle: "RH7", smc: 400 },
+export interface ViscoQcSpindleSpec {
+  spindle: ViscoQcScan["spindle"];
+  smc: number;
+  matNo: string;
+  discDiamMm: number;
+  minRpm100Mpas: number; // Official Anton Paar ViscoQC 300-R 10% Tq @ 100 rpm floor (mPa·s)
+  maxRpm100Mpas: number; // Official ViscoQC 300-R 100% Tq @ 100 rpm ceiling (mPa·s)
+  maxRpm05Pas: number; // Official ViscoQC 300-R max @ 0.5 rpm (Pa·s)
+  brookfieldEq: string;
+}
+
+export const SPINDLE_SMC_TABLE: ReadonlyArray<ViscoQcSpindleSpec> = [
+  { spindle: "RH2", smc: 4, matNo: "190053", discDiamMm: 46.93, minRpm100Mpas: 100, maxRpm100Mpas: 400, maxRpm05Pas: 80, brookfieldEq: "RV-2" },
+  { spindle: "RH3", smc: 10, matNo: "190054", discDiamMm: 34.69, minRpm100Mpas: 100, maxRpm100Mpas: 1000, maxRpm05Pas: 200, brookfieldEq: "RV-3" },
+  { spindle: "RH4", smc: 20, matNo: "190055", discDiamMm: 27.3, minRpm100Mpas: 200, maxRpm100Mpas: 2000, maxRpm05Pas: 400, brookfieldEq: "RV-4" },
+  { spindle: "RH5", smc: 40, matNo: "190056", discDiamMm: 21.14, minRpm100Mpas: 400, maxRpm100Mpas: 4000, maxRpm05Pas: 800, brookfieldEq: "RV-5" },
+  { spindle: "RH6", smc: 100, matNo: "190057", discDiamMm: 14.62, minRpm100Mpas: 1000, maxRpm100Mpas: 10000, maxRpm05Pas: 2000, brookfieldEq: "RV-6" },
+  { spindle: "RH7", smc: 400, matNo: "190248", discDiamMm: 3.176, minRpm100Mpas: 4000, maxRpm100Mpas: 40000, maxRpm05Pas: 8000, brookfieldEq: "RV-7" },
 ];
 
 export function getDefaultSmcForSpindle(spindle?: string | null): number {
@@ -282,11 +293,20 @@ export function computeViscoQcDerivatives(
       ? Math.min(141, Math.max(40, Math.round(38 + 41 * Math.log10(Math.max(60, vis30ForKu) / 140))))
       : null;
 
-  // Spindle recommendation using 15-85% optimal torque window
+  // Spindle recommendation using Anton Paar PDL 10–100% torque & RH2 >40 rpm turbulent floor
   let recommendedSpindle: string | null = null;
-  if (minTorquePct != null && maxTorquePct != null) {
+  const curSpec = SPINDLE_SMC_TABLE.find((s) => s.spindle === options.spindle);
+  const rh2TurbulentRisk =
+    options.spindle === "RH2" &&
+    validVisc.some((p) => p.rpm > 40 && p.visc < 100);
+
+  if (rh2TurbulentRisk) {
+    recommendedSpindle = "RH2 < 100 mPa·s @ > 40 rpm (Turbulent flow limit — PDL p. 71)";
+  } else if (minTorquePct != null && maxTorquePct != null) {
     if (minTorquePct >= 15 && maxTorquePct <= 88) {
-      recommendedSpindle = `${options.spindle || `SMC ${smcVal}`} Optimal (15–88% Tq)`;
+      recommendedSpindle = `${options.spindle || `SMC ${smcVal}`} (${
+        curSpec ? curSpec.brookfieldEq : "RV eq."
+      }) Optimal (15–88% Tq)`;
     } else if (v10 != null && v100 != null) {
       const best = SPINDLE_SMC_TABLE.find((cand) => {
         const t10 = (v10 * 10) / (100 * cand.smc * scfVal);
@@ -294,7 +314,7 @@ export function computeViscoQcDerivatives(
         return t10 >= 12 && t100 <= 90;
       });
       recommendedSpindle = best
-        ? `Switch to ${best.spindle} (SMC ${best.smc})`
+        ? `Switch to ${best.spindle} (${best.brookfieldEq}, SMC ${best.smc})`
         : maxTorquePct > 88
         ? "Needs larger SMC spindle (e.g. RH6/RH7)"
         : "Needs smaller SMC spindle (e.g. RH2/RH3)";

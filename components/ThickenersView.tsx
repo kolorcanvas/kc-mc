@@ -1,8 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import AppNavbar from "./AppNavbar";
+import ZeroHecDeepDivePanel from "./ZeroHecDeepDivePanel";
+import { VISCOSITY_DOC_GUIDES } from "@/lib/viscosityDocsData";
 import {
+  CLAY_AND_HEC_QUICK_MATRIX,
   SOLVENT_BASED_THICKENERS,
   THICKENER_DECISION_MATRIX,
   ThickenerEntry,
@@ -17,7 +21,7 @@ import {
   Layers,
 } from "lucide-react";
 
-type SectionFilter = "ALL" | "WATER" | "SOLVENT";
+type SectionFilter = "ALL" | "ZERO_HEC" | "WATER" | "SOLVENT";
 
 export default function ThickenersView() {
   const [filter, setFilter] = useState<SectionFilter>("ALL");
@@ -135,19 +139,21 @@ export default function ThickenersView() {
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
                 Compiled exclusively from your{" "}
                 <span className="font-mono text-teal-200">Raw Materials/thickners</span> sheets,
-                Delta formulations, and 5 POS patents: <strong>HEC &amp; Bentone® WBS</strong> lead
-                water-based systems, <strong>Attagel® 50</strong> bridges both water and organic
-                systems, and <strong>AEROSIL® 200 / R 805 &amp; Bentone® 27</strong> run solventborne
-                &amp; polar PEG 400 systems.
+                Delta formulations, and 5 POS patents: <strong>Bentone® WBS (0% HEC!)</strong> &amp;{" "}
+                <strong>Attagel® 50</strong> power water-glycol Universal colorants (compatible with both waterborne
+                &amp; solvent alkyd paints), <strong>HEC must stay strictly 0%</strong> per{" "}
+                <strong>AkzoNobel EP 2 716 721 A1</strong>, and <strong>AEROSIL® 200 / R 805 &amp; Bentone® 27</strong>{" "}
+                run dedicated <Link href="/solvent-mc" className="underline text-amber-300 font-semibold">Solvent MC</Link> &amp; polar resin systems.
               </p>
             </div>
 
             <div className="flex flex-wrap gap-1.5 bg-slate-800/80 p-1 rounded-xl border border-slate-700">
               {(
                 [
-                  { id: "ALL", label: "Show Both Parts" },
-                  { id: "WATER", label: "1. Water-Based Only" },
-                  { id: "SOLVENT", label: "2. Solvent-Based Only" },
+                  { id: "ALL", label: "Show Everything" },
+                  { id: "ZERO_HEC", label: "0% HEC Rule (AkzoNobel)" },
+                  { id: "WATER", label: "1. Water & Universal" },
+                  { id: "SOLVENT", label: "2. Solvent & Polar" },
                 ] as const
               ).map((t) => (
                 <button
@@ -169,35 +175,101 @@ export default function ThickenersView() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div className="bg-sky-950/60 border border-sky-400/30 rounded-xl p-3">
               <div className="font-bold text-sky-200 flex items-center gap-1.5">
-                <Droplets className="w-4 h-4" /> Water-Based Thickeners
+                <Droplets className="w-4 h-4" /> Water-Glycol Universal (0% HEC!)
               </div>
               <p className="text-[11px] text-slate-200 mt-1">
-                <strong>Bentone® WBS</strong> (8% pre-gel or sheared in water) +{" "}
-                <strong>HEC (Natrosol 250 HBR ≤ 0.2–0.5%)</strong> +{" "}
-                <strong>Optigel® SH / Bentone® EW / Laponite® RD</strong>.
+                <strong>Bentone® WBS</strong> (8% DM-water Pre-Gel ≥ 48 h) +{" "}
+                <strong>Optigel® SH / Bentone® EW / Laponite® RD</strong>. Enforce{" "}
+                <strong>0% HEC</strong> per Akzo EP 2 716 721 A1 (no valve wear or alkyd clumps).
               </p>
             </div>
             <div className="bg-purple-950/60 border border-purple-400/30 rounded-xl p-3">
               <div className="font-bold text-purple-200 flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" /> Dual Bridge (Both Systems)
+                <CheckCircle2 className="w-4 h-4" /> Attagel® 50 Dual Universal
               </div>
               <p className="text-[11px] text-slate-200 mt-1">
-                <strong>Attagel® 50</strong> forms gels in ionic/non-ionic water solutions AND thickens
-                organic/solvent liquid systems when paired with a surfactant.
+                <strong>Attagel® 50</strong> (used at ~1.4–2.2% in{" "}
+                <strong>AkzoNobel US 2015/0291821 A1</strong>) hydrates in water/glycol universal tints
+                AND thickens organic liquids via surfactants.
               </p>
             </div>
             <div className="bg-orange-950/60 border border-orange-400/30 rounded-xl p-3">
               <div className="font-bold text-orange-200 flex items-center gap-1.5">
-                <Flame className="w-4 h-4" /> Solvent-Based Thickeners
+                <Flame className="w-4 h-4" /> Solvent-Based (/solvent-mc)
               </div>
               <p className="text-[11px] text-slate-200 mt-1">
-                <strong>AEROSIL® 200</strong> (White Spirit/Alkyd — <em>NOT aqueous!</em>) ·{" "}
-                <strong>AEROSIL® R 805</strong> (PEG 400 &amp; polar clear) ·{" "}
-                <strong>Bentone® 27</strong> (Solvesso/MPA/universal).
+                <strong>Bentone® 27</strong> (organophilic clay for Solvesso/MPA/ADD-6245 + polar activator —{" "}
+                <em>not plain water</em>) · <strong>AEROSIL® 200</strong> (White Spirit/Alkyd) ·{" "}
+                <strong>AEROSIL® R 805</strong> (PEG 400).
               </p>
             </div>
           </div>
         </section>
+
+        {/* CLAY & HEC QUICK COMPARISON MATRIX */}
+        <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <div className="px-4 sm:px-5 py-3 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="text-sm font-bold">
+                Quick Head-Start: Bentone® WBS vs. Attagel® 50 vs. Bentone® 27 vs. HEC (Natrosol)
+              </div>
+              <div className="text-[11px] text-indigo-200">
+                Which clay or polymer goes into Universal Water-Glycol Colorants vs. Pure Solvent Colorants (/solvent-mc)
+              </div>
+            </div>
+            <Link
+              href="/solvent-mc"
+              className="text-[11px] font-bold bg-indigo-800 hover:bg-indigo-700 border border-indigo-600 text-white px-2.5 py-1 rounded-lg"
+            >
+              Open Pure Solvent MC Studio →
+            </Link>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[920px] text-xs">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                  <th className="py-2.5 px-4 font-semibold">Thickener / Clay</th>
+                  <th className="py-2.5 px-3 font-semibold">Chemistry &amp; Particle Size</th>
+                  <th className="py-2.5 px-3 font-semibold">Hydration / Dispersion Medium</th>
+                  <th className="py-2.5 px-3 font-semibold">Universal Water + Alkyd?</th>
+                  <th className="py-2.5 px-3 font-semibold">Patent / Lab Dose</th>
+                  <th className="py-2.5 px-4 font-semibold">Patent &amp; PDF References</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 align-top">
+                {CLAY_AND_HEC_QUICK_MATRIX.map((row) => (
+                  <tr
+                    key={row.thickener}
+                    className={
+                      row.thickener.includes("HEC")
+                        ? "bg-rose-50/45"
+                        : row.thickener.includes("BENTONE® 27")
+                        ? "bg-amber-50/35"
+                        : "hover:bg-slate-50"
+                    }
+                  >
+                    <td className="py-2.5 px-4 font-bold text-slate-900">{row.thickener}</td>
+                    <td className="py-2.5 px-3 text-slate-700">{row.chemistry}</td>
+                    <td className="py-2.5 px-3 text-slate-700">{row.hydrationMedium}</td>
+                    <td className="py-2.5 px-3 font-semibold text-slate-900">{row.universalCompatible}</td>
+                    <td className="py-2.5 px-3 font-mono text-[11px] text-slate-800">{row.typicalDoseAndSpec}</td>
+                    <td className="py-2.5 px-4 text-[11px] text-teal-900 font-medium">{row.patentAndProjectRef}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {/* MANDATORY 0% HEC PATENT DEEP DIVE (GRABBED FROM AKZONOBEL VISCOSITY DOCS) */}
+        {(filter === "ALL" || filter === "ZERO_HEC") && VISCOSITY_DOC_GUIDES.akzo.zeroHecDeepDive && (
+          <section className="space-y-2">
+            <ZeroHecDeepDivePanel
+              data={VISCOSITY_DOC_GUIDES.akzo.zeroHecDeepDive}
+              showPatentLinks
+            />
+          </section>
+        )}
 
         {/* PART 1: WATER-BASED THICKENERS */}
         {(filter === "ALL" || filter === "WATER") && (

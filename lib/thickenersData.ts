@@ -24,24 +24,72 @@ export interface ThickenerDecisionRow {
   reference: string;
 }
 
+export interface ClayQuickCompareRow {
+  thickener: string;
+  chemistry: string;
+  hydrationMedium: string;
+  universalCompatible: string;
+  typicalDoseAndSpec: string;
+  patentAndProjectRef: string;
+}
+
+export const CLAY_AND_HEC_QUICK_MATRIX: ClayQuickCompareRow[] = [
+  {
+    thickener: "BENTONE® WBS (Smectite Clay)",
+    chemistry: "Beneficiated Smectite Clay · SG 2.5 · Wet 8% Gel < 0.2 µm platelets (dry 98% < 53 µm)",
+    hydrationMedium: "Water / Water-Glycol (MUST pre-hydrate as 8% DM-water Pre-Gel ≥ 48 h)",
+    universalCompatible: "✅ YES — Water-Glycol Universal (tints Waterborne Latex + Solvent Alkyd cleanly)",
+    typicalDoseAndSpec: "1.6% in 40% Talc 2 µm Base (MC-BASE-40-2UM) · 0.2–1.0% in finished tints · +11.6–22.7% 24 h gel rebuild",
+    patentAndProjectRef: "BENTONE_WBS.pdf · AkzoNobel EP 2 716 721 A1 ¶0042–0044 · Delta Universal · 40% Talc Extender",
+  },
+  {
+    thickener: "ATTAGEL® 50 (Attapulgite Clay)",
+    chemistry: "Hydrated Magnesium Aluminum Silicate · SG 2.4 · 86% solids · Wet shear < 0.1 µm needles (dry 9 µm)",
+    hydrationMedium: "Water (including high-salt/ionic pastes) OR organic liquid via surfactant + high shear",
+    universalCompatible: "✅ YES — Dual Bridge (Water-Glycol Universal + surfactant-aided organic systems)",
+    typicalDoseAndSpec: "6.73% in Akzo Ex. 1 Extender Base → ~1.4–2.29% in final Universal POS colorants",
+    patentAndProjectRef: "Attagel+50_TDS_30329508_EN.pdf · AkzoNobel US 2015/0291821 A1 (Ex. 1–9) · Delta Tip 1",
+  },
+  {
+    thickener: "BENTONE® 27 (Organophilic Clay)",
+    chemistry: "Organically modified Hectorite Clay · SG 1.80 · Moisture ≤ 3%",
+    hydrationMedium: "Pure Solvent / Medium-High Polarity Resin (Solvesso 100 / MPA / Ester / PAG) + Polar Activator — does NOT hydrate in plain water",
+    universalCompatible: "⚠️ Solvent MC (/solvent-mc) & ADD-6245/PEG 300 ONLY (NOT for plain water/Talc extender!)",
+    typicalDoseAndSpec: "1.0% in Solvesso 100 / MPA alkyd-aldehyde MC · 0.3–0.4% in ADD-6245 PEG 300 oxides",
+    patentAndProjectRef: "Bentone-27.pdf · industrial-solvent-MC.pdf (#1) · Solvent based MC.pdf (#2) · low-voc-add-6245.pdf",
+  },
+  {
+    thickener: "HEC (Hydroxyethyl Cellulose · Natrosol™ 250 HBR)",
+    chemistry: "Non-ionic Cellulosic Organic Polymer (long-chain sugar backbone)",
+    hydrationMedium: "Water-Based Only (cannot dissolve in mineral spirits or solvent alkyd paints)",
+    universalCompatible: "❌ NO (0% MANDATORY for Universal POS & SANTINT A3-Max 0.015 ml valves!)",
+    typicalDoseAndSpec: "0% for Akzo-spec / Universal / A3-Max · (Legacy Delta closed waterborne-only sheets used 0.15–0.20%)",
+    patentAndProjectRef: "AkzoNobel EP 2 716 721 A1 ¶0042 (10,000 s⁻¹ pump wear) & ¶0044 (zero organic/cellulosic rule)",
+  },
+];
+
 export const WATER_BASED_THICKENERS: ThickenerEntry[] = [
   {
     id: "hec-natrosol",
-    name: "HEC (Hydroxyethyl Cellulose · e.g. Natrosol™ 250 HBR)",
+    name: "HEC (Hydroxyethyl Cellulose · e.g. Natrosol™ 250 HBR) — 0% Rule for Universal / A3-Max",
     supplier: "Ashland / Generic Cellulosic",
     medium: "WATER",
-    mediumBadge: "WATER-BASED ONLY",
-    chemistryAndSpecs: "Non-ionic water-soluble cellulosic polymer thickener",
-    dosageInMc: "0.15–0.20 wt% typical · 0.50 wt% HARD MAX",
+    mediumBadge: "⚠️ WATER-ONLY · 0% FOR UNIVERSAL / A3-MAX",
+    chemistryAndSpecs: "Non-ionic water-soluble organic cellulosic polymer thickener",
+    dosageInMc: "0.00% for Universal & A3-Max · (Legacy Delta water-only ref: 0.15–0.20%)",
     whereUsedInProject:
-      "Universal colorants with DELTA-S 5225.pdf (0.20% in PB15:3, PG7, PY74, PBk7) · Colorants Universal PPTX (P5: 0.20%, P8: 0.15%)",
+      "AkzoNobel EP 2 716 721 A1 ¶0042 & ¶0044 (bans organic cellulosics!) · Legacy waterborne-only refs: Universal colorants with DELTA-S 5225.pdf (0.20%) & Colorants Universal PPTX (P5: 0.20%, P8: 0.15%)",
     pigmentTarget:
-      "Organic & Carbon Black water-based colorants (where clay/extender alone gives too low KU viscosity)",
+      "Closed in-plant water-only mixes if emergency body is needed — NEVER Universal POS or 0.015 ml SANTINT A3-Max",
     incorporationAndTips:
-      "Pre-hydrate under agitation in DM water before adding pigment/talc; adjust pH carefully (alkaline pH accelerates HEC hydration).",
+      "If ever used in a closed non-universal waterborne batch, pre-hydrate in DM water before pigments; NEVER exceed 0.20%. Prefer 0% HEC + Bentone WBS / Attagel 50.",
     warningOrLimit:
-      "Cannot be used for solventborne alkyd paints (Akzo Nobel warns organic thickeners clash in alkyd bases & raise high-shear viscosity). Keep ≤ 0.5% max.",
+      "AKZO EP 2 716 721 A1 ¶0042 & ¶0044: Even when ViscoQC 100 rpm looks normal, HEC stays > 0.8–1.0 Pa·s at 10,000 s⁻¹ valve exit (wearing A3-Max 0.015 ml seals), precipitates as gel lumps in alkyd paints, traps micro-air, skins tips, and loses > -20% viscosity via bacteria/enzymes.",
     pdfLinks: [
+      {
+        label: "Akzo EP 2 716 721 A1 (0% HEC)",
+        path: "/PDFs/Must Read patents/EP2716721A1-Extender for colorants.pdf",
+      },
       {
         label: "Delta Universal Sheet",
         path: "/PDFs/delta/Universal colorants with DELTA-S 5225.pdf",
@@ -54,25 +102,29 @@ export const WATER_BASED_THICKENERS: ThickenerEntry[] = [
   },
   {
     id: "bentone-wbs",
-    name: "BENTONE® WBS",
+    name: "BENTONE® WBS (Pure White Smectite Clay + 8% Pre-Gel)",
     supplier: "Elementis Specialties",
     medium: "WATER",
-    mediumBadge: "WATER-BASED (UNIVERSAL-SAFE)",
+    mediumBadge: "WATER & UNIVERSAL POS WINNER",
     chemistryAndSpecs:
-      "Beneficiated smectite clay · 100% active · SG ~2.5 · 98% < 53 µm (must mill < 10 µm)",
-    dosageInMc: "0.2–1.0 wt% in colorants · 2.5 wt% in Master Extender Base",
+      "Beneficiated smectite clay · 100% active · SG ~2.5 · Dry 98% < 53 µm → Wet 8% Gel < 0.2 µm exfoliated platelets",
+    dosageInMc: "1.6% inside 40% Talc 2 µm Base · 0.2–1.0 wt% in finished colorants · 0% HEC!",
     whereUsedInProject:
-      "BENTONE_WBS.pdf · Universal colorants with DELTA-S 5225.pdf (1.0% in PR101/PY42) · Colorants Universal PPTX (P6: 0.2%)",
+      "BENTONE_WBS.pdf · AkzoNobel EP 2 716 721 A1 (¶0042–0044) · MC-BASE-40-2UM (83 MCB 7.0) · Universal colorants with DELTA-S 5225.pdf (1.0% PR101/PY42)",
     pigmentTarget:
-      "Heavy iron oxides (PR101, PY42), TiO₂ (PW6), & Universal waterborne colorants without alkyd clash",
+      "Water-glycol Universal Machine Colorants (waterborne + solvent alkyd safe): Heavy oxides (PR101, PY42, PW6) & 40% Talc 2 µm Extender Base",
     incorporationAndTips:
-      "Make an 8% pre-gel in plain DM water (10 min HSD) OR shear powder into water first before surfactants/glycols. Wet with 5–10% DELTA-S 5225 on clay weight.",
+      "MANDATORY: Make an 8% Pre-Gel in pure DM water (< 10 ppm TDS) and age ≥ 48 h so platelets exfoliate to < 0.2 µm before dosing! Collapses flat at 10,000 s⁻¹ nozzle shear (20–100 or 500–700 mPa·s) with zero valve wear or alkyd clash.",
     warningOrLimit:
-      "Must be fully hydrated in water first and milled below < 7–10 µm (raw powder has particles up to 53 µm).",
+      "Never add dry powder straight into glycol/surfactant without pre-hydration or >48 h aging (raw agglomerates reach 53 µm and gel rebuild shifts viscosity +11.6–22.7% overnight).",
     pdfLinks: [
       {
         label: "BENTONE WBS Leaflet",
         path: "/PDFs/Raw Materials/BENTONE_WBS.pdf",
+      },
+      {
+        label: "Akzo EP 2 716 721 A1",
+        path: "/PDFs/Must Read patents/EP2716721A1-Extender for colorants.pdf",
       },
       {
         label: "Delta Universal Sheet",
@@ -82,28 +134,28 @@ export const WATER_BASED_THICKENERS: ThickenerEntry[] = [
   },
   {
     id: "attagel-50-water",
-    name: "ATTAGEL® 50 (Attapulgite Clay)",
+    name: "ATTAGEL® 50 (Attapulgite Needle Clay)",
     supplier: "BASF",
     medium: "BOTH",
-    mediumBadge: "BOTH WATER & ORGANIC/SOLVENT",
+    mediumBadge: "BOTH WATER-GLYCOL UNIVERSAL & SURFACTANT SOLVENT",
     chemistryAndSpecs:
-      "Hydrated magnesium aluminum silicate · SG 2.4 · pH 9.8 (DI water) · Dry avg 9 µm · Free moisture 14%",
-    dosageInMc: "6.73 wt% in Akzo Extender Base → ~2.17–2.29 wt% in final POS colorants",
+      "Hydrated magnesium aluminum silicate · 86% solids (14% free moisture) · SG 2.4 · pH 9.8 (DI water) · Dry avg 9 µm → Wet shear < 0.1 µm needles",
+    dosageInMc: "6.73 wt% in Akzo US20150291821 Ex. 1 Extender Base → ~1.4–2.29 wt% in final Universal POS colorants",
     whereUsedInProject:
-      "Akzo Nobel US20150291821A1 (Ex. 1–9) · Delta Universal Tips (Tip 1: Bentone WBS, Attagel 50, Falgel 60) · Attagel 50 TDS",
+      "AkzoNobel US 2015/0291821 A1 (Ex. 1–9) · Delta Universal Tips (Tip 1: Bentone WBS, Attagel 50, Falgel 60) · Attagel 50 TDS",
     pigmentTarget:
-      "Universal & water-based POS Extender Bases (with ASP 602 / Talc), heavy oxides, & surfactant-dispersed organic systems",
+      "Water-glycol Universal POS colorants (especially high-ionic / salty organic pastes where smectite softens) + heavy oxides & ASP 602/Talc bases",
     incorporationAndTips:
-      "Forms colloidal thixotropic gels in ionic AND non-ionic aqueous solutions (shear in water at 500–1000 rpm). In organic liquids, disperse with an appropriate surfactant.",
+      "Dry 9 µm bundles shear mechanically into < 0.1 µm needles in water/ionic pastes (500–1000 rpm HSD). Tolerates ionic electrolytes better than smectite; in organic liquids, disperse with surfactant.",
     warningOrLimit:
-      "Count Attagel + Talc/Kaolin together in Total Clay + Extender (minimum ≥ 2 wt% when Pigment < 51%; watch Total Solids 20–40 wt%).",
+      "Bentone WBS (8% Pre-Gel) gives higher rest yield torque (T₀%) per % wt; count Attagel + Talc/Kaolin together in Total Clay + Extender (minimum ≥ 2 wt% when Pigment < 51%).",
     pdfLinks: [
       {
         label: "Attagel 50 TDS",
         path: "/PDFs/Raw Materials/thickners/Attagel+50_TDS_30329508_EN.pdf",
       },
       {
-        label: "Akzo US20150291821A1",
+        label: "Akzo US 2015/0291821 A1",
         path: "/PDFs/US20150291821A1 (1).pdf",
       },
     ],
@@ -253,22 +305,22 @@ export const SOLVENT_BASED_THICKENERS: ThickenerEntry[] = [
   },
   {
     id: "bentone-27",
-    name: "BENTONE® 27",
+    name: "BENTONE® 27 (Organophilic Hectorite — Solvent MC / PAG Only)",
     supplier: "Elementis Specialties",
     medium: "SOLVENT",
-    mediumBadge: "SOLVENT & MEDIUM-HIGH POLARITY",
+    mediumBadge: "SOLVENT & MEDIUM-HIGH POLARITY (/solvent-mc)",
     chemistryAndSpecs:
       "Organically modified hectorite clay · Density 1.80 g/cm³ · Creamy white powder · Moisture ≤ 3%",
     dosageInMc:
-      "1.0 wt% in Solvesso 100/MPA industrial MCs · 0.3–0.4 wt% in ADD-6245/PEG 300 oxides · 5–8% in pure oil greases",
+      "1.0 wt% in Solvesso 100/MPA industrial MCs (/solvent-mc) · 0.3–0.4 wt% in ADD-6245/PEG 300 oxides · 5–8% in pure oil greases",
     whereUsedInProject:
-      "Bentone-27.pdf · industrial-solvent-MC.pdf (1.0%) · Solvent based MC.pdf (1.0%) · low-voc-add-6245.pdf (0.3–0.4%)",
+      "Bentone-27.pdf · industrial-solvent-MC.pdf (#1) · Solvent based MC.pdf (#2) · low-voc-add-6245.pdf (PEG 300 + ADD-6245)",
     pigmentTarget:
-      "Medium-to-high polarity solvents (MPA, Solvesso 100, esters, polyalkylene glycols): PW6, PY42, PR101, Lamp Black 101",
+      "Pure solvent-borne resin MCs (Laropal A81, MPA, Solvesso 100, esters) & PAG/ADD-6245 oxides: PW6, PY42, PR101, Lamp Black 101",
     incorporationAndTips:
-      "Requires high shear + a polar activator (Bentone-27.pdf p. 2: Acetone 25–40%, Methanol/H₂O 7–20%, Ethanol/H₂O 12–28%, or Propylene Carbonate 8–25% on clay weight).",
+      "Requires high shear + a polar activator (Bentone-27.pdf p. 2: Acetone 25–40%, Methanol/H₂O 7–20%, Ethanol/H₂O 12–28%, or Propylene Carbonate 8–25% on clay weight). Does NOT hydrate in plain water.",
     warningOrLimit:
-      "Organophilic clay — NOT for pure white-spirit low-polarity systems without polar activator (use Bentone 34/38 or Aerosil 200 in pure white spirit).",
+      "Do NOT use in water-glycol Talc bases (use Bentone WBS or Attagel 50 instead!). Also NOT for pure non-polar White Spirit without polar activator (use Bentone 34/38 or Aerosil 200).",
     pdfLinks: [
       {
         label: "BENTONE 27 TDS",
@@ -277,6 +329,10 @@ export const SOLVENT_BASED_THICKENERS: ThickenerEntry[] = [
       {
         label: "Industrial Solvent MC #1",
         path: "/PDFs/solvent based/industrial-solvent-MC.pdf",
+      },
+      {
+        label: "ADD-6245 PEG 300 Bulletin",
+        path: "/PDFs/solvent based/low-voc-add-6245.pdf",
       },
     ],
   },
@@ -307,12 +363,12 @@ export const SOLVENT_BASED_THICKENERS: ThickenerEntry[] = [
 
 export const THICKENER_DECISION_MATRIX: ThickenerDecisionRow[] = [
   {
-    colorantSystem: "Water-Based POS Colorant (Water Paints Only)",
-    pigmentType: "Hard Organics / Carbon Black (PB15:3, PG7, PR122, PBk7)",
-    recommendedThickener: "Bentone® WBS (0.2–0.5%) + optional HEC ≤ 0.2% (max 0.5%)",
-    dosage: "0.2–0.5% WBS + 0–0.2% HEC",
-    doNotUse: "AEROSIL 200 / R 805 (fails in water) · Bentone 27 (needs solvent activator)",
-    reference: "Delta Universal Sheet + Formulator Studio",
+    colorantSystem: "Water-Based / Universal POS Colorant (Water + Alkyd · A3-Max 0.015 ml)",
+    pigmentType: "Organics & Carbon Black (PB15:3, PG7, PR122, PY74, PBk7)",
+    recommendedThickener: "Bentone® WBS (0.2–0.5% via 8% Pre-Gel) or Attagel® 50 (1.4–2.2%) — 0% HEC!",
+    dosage: "0.2–0.5% WBS (0% HEC!)",
+    doNotUse: "HEC / Cellulosics (EP 2 716 721 A1 bans for valve wear, alkyd lumps, micro-air & spoilage) · AEROSIL 200 · Bentone 27",
+    reference: "AkzoNobel EP 2 716 721 A1 ¶0042–0044 + US 2015/0291821 A1",
   },
   {
     colorantSystem: "Water-Based / Universal POS Colorant (Water + Alkyd)",

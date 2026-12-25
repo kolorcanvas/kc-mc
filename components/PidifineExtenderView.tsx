@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import AppNavbar from "./AppNavbar";
 import FinalBatchViscosityPanel from "./FinalBatchViscosityPanel";
+import RawGrindDefoamerGuideCard from "./RawGrindDefoamerGuideCard";
 import {
   LOAD_CALC_RECIPE_STORAGE_KEY,
   PENDING_EXPERIMENT_STORAGE_KEY,
@@ -2109,11 +2110,11 @@ export default function PidifineExtenderView() {
             </div>
             <ol className="space-y-2 text-slate-700">
               {[
-                `Stage A (Once in bulk): Make ${formatExtWt(extBatchTotalG)} of Master Extender Base (DM Water + PEG/PPG + Defoamer → hydrate Bentone WBS 5 min → neutralize DELTA-S 5225 + 25% NaOH until clear red-transparent pH 8.0–8.5 → disperse Talc 2 µm @ 1000 rpm, Hegman < 10 µm → Biocide).`,
-                `Stage B Step 1 (3 min): Pre-mix ${grams(evalResult.freeWaterAddedPct)} g Free DM Water + ${grams(blend.extraPeg400)} g extra PEG 400 + ${grams(blend.extraCoHumectant)} g extra ${coHumectantType}${blend.extraDefoamer > 0 ? ` + ${grams(blend.extraDefoamer)} g extra Defoamer` : ""}.`,
+                `Stage A (Once in bulk): Make ${formatExtWt(extBatchTotalG)} of Master Extender Base (DM Water + PEG/PPG + Grind Defoamer → hydrate Bentone WBS 5 min → neutralize DELTA-S 5225 + 25% NaOH until clear red-transparent pH 8.0–8.5 → disperse Talc 2 µm @ 1000 rpm, Hegman < 10 µm → Biocide).`,
+                `Stage B Step 1 (3 min): Pre-mix ${grams(evalResult.freeWaterAddedPct)} g Free DM Water + ${grams(blend.extraPeg400)} g extra PEG 400 + ${grams(blend.extraCoHumectant)} g extra ${coHumectantType}${blend.extraDefoamer > 0 ? ` + ${grams(blend.extraDefoamer)} g extra Stage-B Let-Down Defoamer (pre-dispersed here, NEVER neat!)` : " (Extra Defoamer = 0 g default; Stage A carry-over usually suffices)"}.`,
                 `Stage B Step 2 (5 min): Stir in ${grams(blend.extenderBaseWt)} g Master Extender Base${blend.extraWbs > 0 ? ` (or ${grams(blend.extraWbs)} g Bentone WBS + ${grams(blend.extraDeltaS)} g DS + ${grams(blend.extraNaoh)} g NaOH)` : ""} until smooth and uniform.`,
-                `Stage B Step 3 (15 min @ 500–800 rpm): Gently stir in ${grams(blend.pasteWt)} g Pidifine ${spec.pidifineCode}${blend.extraBiocide > 0 ? ` + ${grams(blend.extraBiocide)} g extra Biocide` : ""} (zero bead milling; avoid Ammonia/Amines!).`,
-                `QC Check: Verify final pH 8.0–8.8, viscosity 60–90 KU (≤ 120 KU cold), rub-up in waterborne base paint, and 24 h Sand Trail open-nozzle test.`,
+                `Stage B Step 3 (15 min @ 500–800 rpm): Gently stir in ${grams(blend.pasteWt)} g Pidifine ${spec.pidifineCode}${blend.extraBiocide > 0 ? ` + ${grams(blend.extraBiocide)} g extra Biocide` : ""} (zero bead milling; avoid Ammonia/Amines; check SG air-trap if foaming on P731/P765/P768).`,
+                `QC Check: Verify final pH 8.0–8.8, viscosity 60–90 KU (≤ 120 KU cold), 8% gloss drawdown crater check (acrylic + alkyd), rub-up, and 24 h Sand Trail open-nozzle test.`,
               ].map((step, i) => (
                 <li key={i} className="flex gap-2.5 items-start">
                   <span className="w-5 h-5 rounded-full bg-teal-600 text-white text-[10px] font-bold flex items-center justify-center shrink-0 mt-0.5">
@@ -2123,6 +2124,17 @@ export default function PidifineExtenderView() {
                 </li>
               ))}
             </ol>
+            <div className="pt-1 border-t border-slate-100 flex items-center justify-between text-[11px]">
+              <span className="text-slate-600">
+                Unsure which defoamer for Stage A vs. Stage B?
+              </span>
+              <a
+                href="#story-defoamer-guide"
+                className="font-bold text-teal-700 hover:underline"
+              >
+                Jump to Defoamer Playbook &amp; Star Ratings ↓
+              </a>
+            </div>
           </section>
         </div>
 
@@ -2150,7 +2162,7 @@ export default function PidifineExtenderView() {
               {[
                 { href: "#story-step-1", step: "Step 1", label: "Why One Drum & What's Inside" },
                 { href: "#story-step-2", step: "Step 2", label: "Pick 30/40/60% & Oxides" },
-                { href: "#story-step-3", step: "Step 3", label: "Surfactants, Talc & MS 531" },
+                { href: "#story-step-3", step: "Step 3", label: "Surfactants, Talc & Defoamer" },
                 { href: "#story-step-4", step: "Step 4", label: "40% Drum Viscosity (ViscoQC)" },
                 { href: "#story-step-5", step: "Step 5", label: "40% Drum Grind (Hegman/COA)" },
                 { href: "#story-step-6", step: "Step 6", label: "Final Blend: KU, AP & Delta" },
@@ -2621,6 +2633,747 @@ export default function PidifineExtenderView() {
                   </table>
                 </div>
               </div>
+
+              {/* 3E. Defoamer Playbook — Stage A vs Stage B, APEO/VOC & India Comparison */}
+              <div id="story-defoamer-guide" className="scroll-mt-20 border border-indigo-200 rounded-xl overflow-hidden bg-white space-y-0">
+                <div className="px-4 py-2.5 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-bold text-sm">
+                    3E. Defoamer Playbook — Stage A Grind vs. Stage B Paste Blend, APEO/VOC &amp; India Star Ratings
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-semibold text-indigo-200">
+                      Built from your `/PDFs/Defoamers/` TDS Library + Indian Procurement Options
+                    </span>
+                    <Link
+                      href="/defoamers"
+                      className="text-[10.5px] font-bold bg-teal-600 hover:bg-teal-500 text-white px-2.5 py-0.5 rounded"
+                    >
+                      Open Dedicated Defoamers Guide ↗
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="p-4 space-y-4">
+                  {/* Stage A vs Stage B Decision Rule + APEO / VOC Explainer */}
+                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                    <div className="lg:col-span-7 bg-teal-50/50 border border-teal-200 rounded-xl p-3.5 space-y-2">
+                      <div className="font-bold text-teal-950 text-xs uppercase tracking-wide">
+                        How Defoaming Actually Works in Stage A vs. Stage B
+                      </div>
+                      <ul className="space-y-1.5 text-[11.5px] text-slate-800 list-disc pl-4 leading-relaxed">
+                        <li>
+                          <strong>Stage A (Bulk Talc Grind @ 1,000+ rpm — Mandatory 0.6–1.0%):</strong>{" "}
+                          Dry Talc + <strong>4% DELTA-S 5225</strong> + high-speed HSD whip in heavy macro- and micro-foam.
+                          Add <strong>~0.6–0.7%</strong> right at Stage A premix before Talc, and reserve{" "}
+                          <strong>~0.2–0.3%</strong> after WBS hydration.
+                        </li>
+                        <li>
+                          <strong>Stage B (Paste Blend @ 500–800 rpm — Default 0% Extra!):</strong>{" "}
+                          Since Pidifine pastes are already pre-dispersed and Stage A&apos;s{" "}
+                          <strong>1.0% defoamer</strong> already delivers <strong>0.20–0.33%</strong> into the final tint,
+                          most batches need <strong>zero extra Stage-B defoamer</strong>.
+                        </li>
+                        <li>
+                          <strong>Why NEVER dump Stage-A grind defoamer neat into Stage B:</strong> Both{" "}
+                          <strong>Evonik TEGO® 810 / 16</strong> &amp; <strong>BYK-022</strong> TDS warn that low-shear
+                          let-down causes oily fish-eyes &amp; craters unless incorporated under high shear.
+                        </li>
+                        <li>
+                          <strong>When Stage B DOES need 0.1–0.3% trim:</strong> Foamy high-surfactant pastes (
+                          <strong>P 731 Green, P 765 Blue, P 768 Black</strong>) or if trapped micro-air drops fresh{" "}
+                          <strong>SG &gt; 0.02–0.03 g/cm³</strong> (which ruins <strong>0.015 ml</strong> SANTINT piston accuracy
+                          &amp; inflates ViscoQC readings +5–15%). Pre-mix a{" "}
+                          <strong>low-shear let-down defoamer</strong> (e.g. <strong>BYK-017 / BYK-024</strong>,{" "}
+                          <strong>TEGO® 825 / 16</strong>, <strong>FoamStar® ST 2420</strong>, or{" "}
+                          <strong>Harmony DF 5196 / DF 5TM 94</strong>) inside <strong>Stage B Step 1</strong>{" "}
+                          (Free DM Water + Extra PEG/PPG) — never pour neat onto thick paste!
+                        </li>
+                      </ul>
+                    </div>
+
+                    <div className="lg:col-span-5 bg-amber-50/60 border border-amber-200 rounded-xl p-3.5 space-y-2">
+                      <div className="font-bold text-amber-950 text-xs uppercase tracking-wide">
+                        Beginner Glossary: APEO-Free, Alcohol Ethoxylate &amp; VOC-Free
+                      </div>
+                      <ul className="space-y-1.5 text-[11px] text-slate-800 list-disc pl-4 leading-relaxed">
+                        <li>
+                          <strong>Avoid Pure Silicone (PDMS):</strong> Causes severe fisheyes/craters in gloss acrylics &amp;
+                          solvent alkyd enamels.
+                        </li>
+                        <li>
+                          <strong>APEO-Free:</strong> Free from banned Alkylphenol Ethoxylates (NPEO/OPEO — hormone-disrupting
+                          aquatic toxins forbidden by GreenPro, EU Ecolabel, Asian Paints &amp; AkzoNobel).
+                        </li>
+                        <li>
+                          <strong>Alcohol Ethoxylate (in Harmony DF 51181):</strong> It is <strong>NOT</strong> alcohol-ethoxylate-free —
+                          alcohol ethoxylate is the <em>safe biodegradable replacement</em> used instead of APEO.
+                        </li>
+                        <li>
+                          <strong>100% Active Mineral Oil ≠ Guaranteed VOC-Free:</strong> Standard mineral oil can release
+                          light hydrocarbons below <strong>250 °C</strong> (ISO 11890-2) or <strong>110 °C</strong> (EPA 24). Only{" "}
+                          <strong>BYK-022 (&lt;1500 ppm)</strong> &amp; solvent-free polyether siloxanes certify true low/zero VOC.
+                        </li>
+                        <li>
+                          <strong>2 Mandatory Lab Checks:</strong> (1) Check <strong>SG</strong> fresh vs 24 h (target{" "}
+                          <strong>~1.38</strong> for 40% base); (2) Tint <strong>8%</strong> into <strong>Gloss White Acrylic + Solvent Alkyd</strong> and inspect for craters.
+                        </li>
+                      </ul>
+                    </div>
+                  </div>
+
+                  {/* Table 1: Exact 6-Column Uploaded Defoamers TDS Suitability */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="px-3.5 py-2 bg-slate-100 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900 text-xs">
+                        Table 1 — Uploaded Defoamer TDS Library (System Suitability, Stage Performance, Risks &amp; Verdict)
+                      </span>
+                      <span className="text-[10px] text-slate-600">
+                        Verified directly from `/PDFs/Defoamers/` TDS &amp; SDS PDFs
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[1060px] text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-left">
+                            <th className="py-2 px-3">Product</th>
+                            <th className="py-2 px-2">Chemistry &amp; Carrier</th>
+                            <th className="py-2 px-2">Recommended System Suitability</th>
+                            <th className="py-2 px-2">Stage &amp; Micro-Foam Performance</th>
+                            <th className="py-2 px-2">Key Risks / Notes from TDS &amp; SDS</th>
+                            <th className="py-2 px-3">Verdict for Your Machine Colorants</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 align-top">
+                          <tr className="bg-emerald-50/40">
+                            <td className="py-2.5 px-3 font-bold text-emerald-950">
+                              TEGO® Foamex 810<br />
+                              <span className="text-[10px] font-normal text-slate-600">(Evonik — Procure)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <code>100%</code> active Polyether siloxane copolymer + fumed silica (<code>SG ~1.0</code>)
+                            </td>
+                            <td className="py-2.5 px-2 text-emerald-950">
+                              <strong>Closest to Universal (Water + Solvent):</strong>
+                              <ul className="list-disc pl-3.5 mt-0.5 space-y-0.5 text-[10.5px]">
+                                <li>Waterborne: <strong>Suitable</strong></li>
+                                <li>Solventborne: <strong>Partly Suitable</strong> (Soluble in Mineral Spirits, Partly in Butyl Acetate)</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <strong>Grinding:</strong> Suitable<br />
+                              <strong>Let-down:</strong> Partly suitable (needs high shear)
+                              <div className="mt-0.5 text-[10.5px]">Kills <strong>macro- &amp; micro-foam</strong>; clear &amp; pigmented systems</div>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Stir before use (<code>0.1–1.0%</code>).</li>
+                                <li>2019 US MSDS lists <code>0.1–&lt;1% D4</code> (<code>CAS 556-67-2</code>, Repr. Cat. 2 warning) — check current Evonik India SDS if D4-free is required.</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-emerald-700 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ⭐ #1 Pick (Water + Solvent Alkyd)
+                              </span>
+                              <div className="text-[10.5px] text-slate-700 mb-1">0.3–0.6% in Stage-A Talc grind</div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TEGO Foamex 810_EVONIK_TDS.pdf")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>{" "}
+                              ·{" "}
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TEGO FOAMEX 810_MSDS_Rev dt.03.15.2019_Version 1.0.pdf")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-slate-600 hover:underline"
+                              >
+                                MSDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr className="bg-emerald-50/20">
+                            <td className="py-2.5 px-3 font-bold text-slate-900">
+                              BYK-022<br />
+                              <span className="text-[10px] font-normal text-slate-600">(BYK — Procure)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              VOC-free (<code>&lt; 1500 ppm</code>) Modified polysiloxanes + polyether + hydrophobic particles in Polyglycol (<code>SG 1.00</code>)
+                            </td>
+                            <td className="py-2.5 px-2 text-sky-950">
+                              <strong>Waterborne Systems</strong> (coatings PVC 18–25, inks, adhesives) — <em>not rated for pure solventborne</em>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Strong against <strong>both macro- &amp; micro-foam</strong></li>
+                                <li>Polyglycol carrier matches your <code>PEG 400 / PPG 725</code></li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>TDS explicitly warns: <strong>high incompatibility → MUST add under high shear</strong> or craters/defects can occur (<code>0.05–0.8%</code> coatings / <code>0.2–1.0%</code> inks).</li>
+                                <li>GHS <strong>Non-Hazardous</strong>.</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-teal-700 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ⭐ #2 Pick (Waterborne Gloss &amp; Inks)
+                              </span>
+                              <div className="text-[10.5px] text-slate-700 mb-0.5">High-shear Stage-A Talc grind only; test alkyd tolerance</div>
+                              <div className="text-[10px] font-mono font-semibold text-indigo-900 mb-1">
+                                Quote: ₹1,750/kg + 18% GST (₹2,065) → ~₹5.25/kg @ 0.3%
+                              </div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TDS__BYK-022__EN.pdf")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>{" "}
+                              ·{" "}
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/SDS__BYK-022__SDS_AU_EN.pdf")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-slate-600 hover:underline"
+                              >
+                                SDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2.5 px-3 font-bold text-slate-900">
+                              TEGO® Foamex 16<br />
+                              <span className="text-[10px] font-normal text-slate-600">(Evonik — Procure)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <code>100%</code> active Polyether siloxanes + organic polymers + fumed silica (<code>SG 0.91–1.01</code>)
+                            </td>
+                            <td className="py-2.5 px-2 text-sky-950">
+                              <strong>Waterborne Only</strong> (TDS marks Solventborne = Not Suitable, though partly soluble in Mineral Spirits)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <strong>Grinding:</strong> Suitable<br />
+                              <strong>Let-down:</strong> Partly suitable
+                              <div className="mt-0.5 text-[10.5px]">Broad PVC compatibility (even low-PVC gloss paints)</div>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Cleanest Evonik option: <strong>GHS Non-Hazardous</strong> (no D4 flag on 2024 SDS).</li>
+                                <li>Less universal for solvent alkyd enamels than <code>Foamex 810</code>.</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-sky-700 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ⭐ #1 Pick (Waterborne-Only)
+                              </span>
+                              <div className="text-[10.5px] text-slate-700 mb-1">Gloss-safe across all PVC paints; 0.2–0.6% in grind</div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TDS TEGO Foamex_16_TDS_EN_EN_TDS_PV_52056570_en_GB_WORLD.pdf")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>{" "}
+                              ·{" "}
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/MSDS TEGO FOAMEX 16.pdf")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-slate-600 hover:underline"
+                              >
+                                MSDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2.5 px-3 font-bold text-slate-900">
+                              DAPRO® AP 7010<br />
+                              <span className="text-[10px] font-normal text-slate-600">(Elementis — Procure)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <code>≥ 96%</code> active Ultra-fine wax dispersion in Mineral Oil (<code>50–100%</code> paraffinic distillates) + small special silicone (<code>SG 0.80–0.86</code>)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <strong>Waterborne Only</strong> (TDS: &quot;Universal waterborne applications&quot;) — <em>Not for solventborne</em>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Best in <strong>mill base grind</strong> (<code>0.2–0.5%</code>)</li>
+                                <li>Let-down restricted to higher PVC (matte) paints</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Better storage stability than plain mineral oil, <strong>but creams rapidly in water</strong> &amp; not meant for low-PVC gloss finishes.</li>
+                                <li>GHS <strong>Non-Hazardous</strong>.</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-slate-600 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ⚠️ Skip for POS Gloss/Universal
+                              </span>
+                              <div className="text-[10.5px] text-slate-700 mb-1">Better suited for economy matte wall paint</div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/Defoamer_DAPRO_AP_7010_TDS_E.pdf")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>{" "}
+                              ·{" "}
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/DAPROTSAP7010_MTR_UGHS_EN.pdf")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-slate-600 hover:underline"
+                              >
+                                SDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr className="bg-teal-50/35">
+                            <td className="py-2.5 px-3 font-bold text-teal-950">
+                              Additive DF 5196<br />
+                              <span className="text-[10px] font-bold text-teal-800">(Harmony — TDS Added)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              Milky white <strong>Organomodified silicone derivative</strong> (APEO-free, Non-ionic · <code>SG 0.99 ± 0.05</code> · <code>pH 6.5 ± 1.0</code> · Dispersible in aqueous systems)
+                            </td>
+                            <td className="py-2.5 px-2 text-sky-950">
+                              <strong>Waterborne Systems Only</strong> (Aqueous paints, printing inks, adhesives, binders &amp; OPVs — <em>no solventborne claim</em>)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li><code>0.3–1.5%</code> dose (aqueous dispersion → mixes easily even at <strong>Stage B</strong>!)</li>
+                                <li>Excellent <strong>deaeration</strong>, flow &amp; <strong>alkali resistance</strong> (fits <code>pH 9.0–9.5 NaOH</code> base)</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Milky emulsion form (not `100%` oil concentrate, hence higher `0.3–1.5%` dose).</li>
+                                <li>Ask Harmony for exact <strong>% active solids</strong>, VOC ppm, &amp; test 8% alkyd compatibility.</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-teal-700 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ⭐ BEST INDIAN WATERBORNE / STAGE B
+                              </span>
+                              <div className="text-[10.5px] text-slate-700 mb-1">Strong OPV/gloss safety &amp; alkali stability</div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TDS_-_ADDITIVE_DF_5196.PDF")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr className="bg-teal-50/20">
+                            <td className="py-2.5 px-3 font-bold text-slate-900">
+                              Additive DF 5796<br />
+                              <span className="text-[10px] font-bold text-teal-800">(Harmony — TDS Added)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <code>100% Active</code> defoamer concentrate based on <strong>advanced hydrophobic polymers</strong> (APEO-free, Non-ionic · <code>SG 0.99 ± 0.05</code> · <code>pH 6.5 ± 1.0</code>)
+                            </td>
+                            <td className="py-2.5 px-2 text-sky-950">
+                              <strong>Waterborne Coatings, Inks &amp; Emulsions</strong> (Dispersible in water · broad pH &amp; temp stability)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Very low dose: <strong><code>0.05–0.50%</code></strong> (rapid knockdown + persistence)</li>
+                                <li><code>SG 0.99</code> matches water &amp; stays stable across wide pH / heat (50 °C oven!)</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li><strong>Caution:</strong> Harmony lists DF 5796 under its silicone/polymer defoamer catalog &amp; TDS does <strong>not</strong> explicitly state &quot;silicone-free&quot; or VOC ppm.</li>
+                                <li>Run gloss drawdown crater test before locking!</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-indigo-700 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ⭐ LOW-DOSE INDIAN CONCENTRATE
+                              </span>
+                              <div className="text-[10.5px] text-slate-700 mb-1">Test vs DF 5196 for Stage A + 50 °C stability</div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TDS_-_ADDITIVE_DF_5796.PDF")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr className="bg-amber-50/40">
+                            <td className="py-2.5 px-3 font-bold text-amber-950">
+                              Additive DF 51181 (TDS: DF 5118)<br />
+                              <span className="text-[10px] font-bold text-amber-800">(Harmony — IN STOCK)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <code>100%</code> active Silicone-free, APEO-free Mineral Oil + alcohol ethoxylate + hydrophobic matter (<code>SG 0.82 ± 0.05</code>)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <strong>Waterborne &amp; Aliphatic Solvent Emulsions</strong> (Pigment emulsions, paints, inks; mild acid to high pH)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li><code>0.1–0.3%</code> split (<code>50%</code> premix grind + <code>50%</code> let-down)</li>
+                                <li>Good fast macro-foam knockdown</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>TDS Note 1: <strong>&quot;Material tends to separate out in layers on long standing — Shake well before use.&quot;</strong></li>
+                                <li><code>SG 0.82</code> floats in low-shear canisters over weeks &amp; is weaker on micro-air inside Bentone WBS.</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-amber-600 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                🟡 Temp R&amp;D Grinding Trials Only
+                              </span>
+                              <div className="text-[10.5px] text-amber-950 mb-1">Not ideal for long-term commercial POS cans</div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TDS_-_ADDITIVE_DF_51181.PDF")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr className="bg-rose-50/35">
+                            <td className="py-2.5 px-3 font-bold text-rose-950">
+                              Silicone Defoamer AS<br />
+                              <span className="text-[10px] font-bold text-rose-800">(ASES — IN STOCK, .avif only)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <strong>Unknown</strong> — No TDS/SDS in folder (likely generic industrial PDMS silicone emulsion)
+                            </td>
+                            <td className="py-2.5 px-2 font-semibold text-rose-800">
+                              Unverified (Cannot safely classify without TDS)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">Unknown</td>
+                            <td className="py-2.5 px-2 text-rose-900">
+                              Generic silicone emulsions usually cause severe <strong>craters / fisheyes / pinholes</strong> in gloss paints and enamels and separate in <code>PEG/water</code>.
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-rose-700 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ❌ Do NOT Use
+                              </span>
+                              <div className="text-[10.5px] text-rose-900">Hold until TDS + gloss crater drawdown test proves safe</div>
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Table 2: Tier A — Most Cost-Effective Indian Manufacturers */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="px-3.5 py-2 bg-teal-50 border-b border-teal-200 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-teal-950 text-xs">
+                        Table 2 — Tier A: Most Cost-Effective Indian Manufacturers (Easy Local Small-Pack / Drum Supply)
+                      </span>
+                      <span className="text-[10px] text-teal-800 font-semibold">
+                        You already procure from Harmony Additives (Mumbai / Umargam, Gujarat) — ask sales@additive.in for 500 g trial samples
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[920px] text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-left">
+                            <th className="py-2 px-3">Brand &amp; Grade</th>
+                            <th className="py-2 px-2">Chemistry</th>
+                            <th className="py-2 px-2">Best Role in Your Project</th>
+                            <th className="py-2 px-3">Why It Works / What to Check</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 align-top">
+                          <tr className="bg-teal-50/25">
+                            <td className="py-2 px-3 font-bold text-teal-950">
+                              Harmony Additive DF 5196<br />
+                              <span className="text-[10px] font-normal text-slate-600">(Same supplier as DF 51181 — TDS in folder)</span>
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              <strong>Organomodified Silicone Derivative</strong> (milky liquid, APEO-free, <code>SG 0.99 ± 0.05</code>, <code>pH 6.5 ± 1.0</code>, water-dispersible)
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              Waterborne Grind &amp; Stage-B Let-down (<code>0.3–1.5%</code>)
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              TDS confirms <strong>excellent alkali resistance</strong> (matches <code>pH 9.0–9.5 NaOH</code> base), <strong>deaeration</strong>, flow, and OPV/gloss binder compatibility. Ask Harmony for exact % active solids &amp; VOC data.
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-bold text-slate-900">
+                              Harmony Additive DF 5TM 94
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              <code>100%</code> Mineral-Oil-Free <strong>POP/POE Polyether Copolymer</strong> (clear liquid, <code>SG 0.99</code>)
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              Silicone-Free Stage-B De-aireator / Let-down
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              Water-soluble, <strong>silicone-free &amp; mineral-oil-free</strong> (<code>SG 0.99</code> won&apos;t float in canisters like mineral oil!). Higher dose needed (<code>0.5–2.0%</code>), great when zero silicone contamination is desired.
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-bold text-slate-900">
+                              Harmony Additive DF 5796 <span className="text-[10px] font-normal text-slate-600">(TDS in folder)</span>
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              <code>100%</code> Active <strong>Advanced Hydrophobic Polymer Concentrate</strong> (APEO-free, <code>SG 0.99 ± 0.05</code>, <code>pH 6.5 ± 1.0</code>, water-dispersible)
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              Low-Dose Stage-A Grind / Let-down (<code>0.05–0.50%</code>)
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              TDS confirms <strong>wide pH &amp; temperature stability</strong> + persistence at tiny <code>0.05–0.50%</code> dose and <code>SG 0.99</code>. <em>Note: Listed in Harmony&apos;s silicone/polymer family (not claimed silicone-free) — check VOC &amp; gloss cratering.</em>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-bold text-slate-900">
+                              Indian Regional Polyether / Non-Silicone Coating Lines<br />
+                              <span className="text-[10px] font-normal text-slate-600">(Zeel ZEELCHEM, Rossari Biotech, Micro Polymer Industries EO-PO)</span>
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              Polyether / EO-PO or modified silicone (Mumbai / Vadodara / Ahmedabad)
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              Budget Waterborne Paints &amp; Pastes
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              Widely sold via IndiaMART / TradeIndia in <code>35–50 kg</code> carboys; request coating-grade TDS &amp; VOC data before ordering.
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Table 3: Tier B — Industry Gold Standards Stocked in India */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="px-3.5 py-2 bg-indigo-50 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-indigo-950 text-xs">
+                        Table 3 — Tier B: Industry Gold Standards Stocked in India (Small 0.2–0.6% Doses Needed)
+                      </span>
+                      <span className="text-[10px] text-indigo-800 font-semibold">
+                        India Quote — BYK-022: ₹1,750/kg + 18% GST (₹2,065/kg) → at 0.3% in finished colorant = ₹5.25/kg ex-GST (₹6.20 incl. GST)
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[920px] text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-50 text-slate-700 border-b border-slate-200 text-left">
+                            <th className="py-2 px-3">Brand &amp; Grade</th>
+                            <th className="py-2 px-2">Chemistry</th>
+                            <th className="py-2 px-2">Best Role</th>
+                            <th className="py-2 px-3">Local Indian Availability</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 align-top">
+                          <tr className="bg-emerald-50/30">
+                            <td className="py-2 px-3 font-bold text-emerald-950">
+                              Evonik TEGO® Foamex 810 <span className="text-[10px] font-normal">(PDF in library)</span>
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              <code>100%</code> active Polyether Siloxane + fumed silica
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              Best True Universal (Water + Solvent Alkyd) Stage-A Grind
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              <strong>Evonik India (Mumbai/Thane)</strong> &amp; <strong>DKSH India</strong> (check latest India SDS for low-D4 status).
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-bold text-slate-900">
+                              Evonik TEGO® Foamex 16 / Foamex 822 / 825 / 855
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              Polyether Siloxane + Organic Polymers (<code>Foamex 16</code> = 100%; <code>822/825</code> = 20% active aqueous emulsion, ~26% NVC, SG ~0.9–1.1)
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              Waterborne Gloss/Matte Universal Pastes (<code>Foamex 16</code> = zero GHS hazard; <code>822/825</code> = easy low-shear Stage-B emulsion)
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              <strong>Evonik India / DKSH India</strong>.
+                            </td>
+                          </tr>
+                          <tr className="bg-sky-50/30">
+                            <td className="py-2 px-3 font-bold text-sky-950">
+                              BYK-017 / BYK-024 / BYK-022 <span className="text-[10px] font-normal">(BYK-022 in library)</span>
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              Modified Polysiloxanes in Polyglycol (<code>BYK-017</code>: &gt;98% active, SG 1.02 · <code>BYK-024</code>: ≥96%, &lt;1500 ppm VOC, SG 1.01)
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              <code>BYK-017</code> (<code>0.2–0.8%</code>) is built specifically for aqueous pigment concentrates &amp; glycol pastes! <code>BYK-024</code> (<code>0.1–1.0%</code>) &amp; <code>022</code> target gloss emulsions + microfoam.
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              <strong>BYK India Pvt. Ltd. (Thane, Maharashtra)</strong> + regional channel partners.{" "}
+                              <span className="inline-block mt-0.5 font-mono text-[10px] font-semibold text-indigo-900 bg-white border border-indigo-200 rounded px-1.5 py-0.5">
+                                BYK-022 Quote: ₹1,750/kg + 18% GST (₹2,065/kg)
+                              </span>
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-bold text-slate-900">
+                              BASF FoamStar® ST 2420 / FoamStar® SI series
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              <code>100%</code> active Hyper-branched Star-Polymer in emission-free hydrocarbon matrix (<code>SG 0.86</code>, EPA 24 VOC &lt; 0.5 wt%)
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              Low-VOC Pigment Grinding &amp; Micro-Foam Destruction without craters
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              <strong>BASF India</strong> / <strong>Somu Group (South India)</strong> / <strong>Prakash Chemicals</strong>.
+                            </td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-bold text-slate-900">
+                              Münzing AGITAN® 352 / AGITAN® range
+                            </td>
+                            <td className="py-2 px-2 text-slate-700">
+                              Mineral-oil-free / Polyether-siloxane / Polymeric
+                            </td>
+                            <td className="py-2 px-2 font-semibold text-slate-800">
+                              Universal Pigment Pastes &amp; Zero-VOC Coatings
+                            </td>
+                            <td className="py-2 px-3 text-slate-700">
+                              <strong>MÜNZING Mumbai Pvt. Ltd. (Thane)</strong> &amp; authorized distributors.
+                            </td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Table 4: Full Star-Rating Matrix with Exact Notes */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden">
+                    <div className="px-3.5 py-2 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-xs">
+                        Table 4 — Head-to-Head Star Rating Matrix: Tier A (Harmony India) vs. Tier B (Evonik / BYK / BASF)
+                      </span>
+                      <span className="text-[10px] text-teal-200">
+                        Recommended Trials: Economy Indian = Harmony DF 5196 + DF 5TM 94 · Gold Standard = TEGO® 810 + BYK-017/024 or Foamex 16
+                      </span>
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[1060px] text-[11px]">
+                        <thead>
+                          <tr className="bg-slate-100 text-slate-800 border-b border-slate-200 text-left">
+                            <th className="py-2 px-3">Evaluation Criteria</th>
+                            <th className="py-2 px-2">Harmony DF 51181 (Mineral Oil — In Stock)</th>
+                            <th className="py-2 px-2">Harmony DF 5196 (Organomod. Silicone)</th>
+                            <th className="py-2 px-2">Harmony DF 5796 / 5TM 94 (Conc. Polymer / Polyether)</th>
+                            <th className="py-2 px-2">Evonik TEGO® 810 (Grind) + 16 / 825 (Let-Down)</th>
+                            <th className="py-2 px-2">BYK-022 / 017 / 024 (Mod. Siloxane in Glycol)</th>
+                            <th className="py-2 px-3">BASF FoamStar® ST 2420 (Star Polymer)</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 align-top">
+                          <tr>
+                            <td className="py-2 px-3 font-semibold text-slate-900">
+                              Stage-A Grind Knockdown (Talc + DS 5225)
+                            </td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(Fast foam break)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(Alkali-resistant <code>pH 9.5</code>)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(<code>DF 5796</code> 100% @ <code>0.05–0.5%</code>; <code>5TM 94</code> milder)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(Industry benchmark)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★★</strong></td>
+                            <td className="py-2 px-3"><strong>★★★★☆</strong></td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-semibold text-slate-900">
+                              Stage-B Micro-Air Release (ViscoQC / <code>0.015 ml</code> SANTINT accuracy)
+                            </td>
+                            <td className="py-2 px-2 text-amber-900"><strong>★★☆☆☆</strong><div className="text-[10px]">(Mineral oil misses fine micro-air)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(Water-dispersible deaeration)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(Both water-dispersible / soluble @ low shear)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(<code>810</code> + <code>825/16</code> kills micro-air)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(<code>BYK-017/022</code> built for microfoam)</div></td>
+                            <td className="py-2 px-3 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(Excels at micro-air)</div></td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-semibold text-slate-900">
+                              Canister Storage Stability (Weeks without floating/oiling)
+                            </td>
+                            <td className="py-2 px-2 text-amber-900"><strong>★★☆☆☆</strong><div className="text-[10px]">(TDS warns: separates in layers; <code>SG 0.82</code>)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(<code>SG 0.99</code>; verify long-term storage)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★½</strong><div className="text-[10px]">(<code>SG 0.99</code> + wide temp/pH stability)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★½</strong><div className="text-[10px]">(<code>SG ~1.0</code>; stir before drum use)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★½</strong><div className="text-[10px]">(Polyglycol carrier blends with PEG/PPG)</div></td>
+                            <td className="py-2 px-3 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(Polymer backbone resists creaming)</div></td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-semibold text-slate-900">
+                              High-Gloss &amp; Crater Safety (Acrylic + Solvent Alkyd)
+                            </td>
+                            <td className="py-2 px-2 text-amber-900"><strong>★★½☆☆</strong><div className="text-[10px]">(Can haze gloss &amp; white enamels)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(OPV/gloss safe; test alkyd)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(<code>5TM 94</code> silicone-free; test <code>5796</code> craters)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★½</strong><div className="text-[10px]">(<code>810</code> = Mineral-Spirits soluble; <code>16</code> = all PVC waterborne)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(<code>BYK-024/017</code> very safe; <code>022</code> needs high shear)</div></td>
+                            <td className="py-2 px-3 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(Ultra-low defect risk)</div></td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-semibold text-slate-900">
+                              Zero-VOC &amp; Documentation (TDS/SDS/Batch Consistency)
+                            </td>
+                            <td className="py-2 px-2 text-amber-900"><strong>★★☆☆☆</strong><div className="text-[10px]">(No VOC cert; mineral oil VOC risk)</div></td>
+                            <td className="py-2 px-2"><strong>★★★½☆</strong><div className="text-[10px] text-slate-600">(APEO-free TDS; request SDS/VOC)</div></td>
+                            <td className="py-2 px-2"><strong>★★★½☆</strong><div className="text-[10px] text-slate-600">(APEO-free TDS; request SDS/VOC)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★½</strong><div className="text-[10px]">(<code>Foamex 16</code> zero hazard; <code>810</code> 2019 MSDS flags D4)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(Explicit <code>&lt;1500 ppm</code> VOC-free &amp; GHS clean)</div></td>
+                            <td className="py-2 px-3 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(Low-VOC engineered)</div></td>
+                          </tr>
+                          <tr>
+                            <td className="py-2 px-3 font-semibold text-slate-900">
+                              Raw Price / kg (<code>₹</code>) (Local Cost Effectiveness)
+                            </td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★★</strong><div className="text-[10px]">(Lowest <code>₹/kg</code>)</div></td>
+                            <td className="py-2 px-2 text-emerald-900"><strong>★★★★½</strong><div className="text-[10px]">(Domestic price)</div></td>
+                            <td className="py-2 px-2"><strong>★★★★☆</strong><div className="text-[10px] text-slate-600">(Domestic price)</div></td>
+                            <td className="py-2 px-2"><strong>★★☆☆☆</strong><div className="text-[10px] text-slate-600">(~$10–13+ USD/kg wholesale + markup)</div></td>
+                            <td className="py-2 px-2"><strong>★★☆☆☆</strong><div className="text-[10px] text-slate-600">(<code>BYK-022</code>: ₹1,750/kg + 18% GST = ₹2,065 → ~₹5.25/kg @ 0.3%)</div></td>
+                            <td className="py-2 px-3"><strong>★★☆☆☆</strong><div className="text-[10px] text-slate-600">(Imported premium price)</div></td>
+                          </tr>
+                          <tr className="bg-indigo-50/50 font-bold">
+                            <td className="py-2.5 px-3 text-indigo-950">Overall Colorant Score</td>
+                            <td className="py-2.5 px-2 text-amber-900">★★★☆☆ (2.8 / 5)<div className="text-[10px] font-medium">Bench trials only</div></td>
+                            <td className="py-2.5 px-2 text-teal-900">★★★★☆ (4.0 / 5)<div className="text-[10px] font-medium">Best Indian value</div></td>
+                            <td className="py-2.5 px-2 text-teal-900">★★★★☆ (4.0 / 5)<div className="text-[10px] font-medium">Best Stage-B / safe</div></td>
+                            <td className="py-2.5 px-2 text-emerald-900">★★★★★ (4.7 / 5)<div className="text-[10px] font-medium">Best Universal POS</div></td>
+                            <td className="py-2.5 px-2 text-emerald-900">★★★★★ (4.8 / 5)<div className="text-[10px] font-medium">Best Waterborne POS</div></td>
+                            <td className="py-2.5 px-3 text-emerald-900">★★★★½ (4.5 / 5)<div className="text-[10px] font-medium">Best Silicone-Free</div></td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  {/* Table 5: Future Raw-Pigment Bead-Mill Grinding & Universal Compatibility */}
+                  <RawGrindDefoamerGuideCard
+                    defaultOpen={true}
+                    compactHeader={true}
+                    heading="Table 5 — Raw-Pigment Bead-Mill Grinding + Universal Water & Solvent Enamel Reference (Future Expansion)"
+                    subtitle="TEGO® Foamex 810 & 16 (In Your Lab) vs. BYK & Harmony DF 5196 · Plus Bentone WBS / Attagel 50 vs. Bentone 27"
+                  />
+                </div>
+              </div>
             </div>
 
             {/* ==================== CHAPTER 4 ==================== */}
@@ -2946,6 +3699,14 @@ export default function PidifineExtenderView() {
                       </table>
                     </div>
                   </div>
+
+                  {/* Table 5: Future Raw-Pigment Bead-Mill Grinding & Universal Compatibility */}
+                  <RawGrindDefoamerGuideCard
+                    defaultOpen={true}
+                    compactHeader={true}
+                    heading="Table 5 — Raw-Pigment Bead-Mill Grinding + Universal Water & Solvent Enamel Reference (Future Expansion)"
+                    subtitle="TEGO® Foamex 810 & 16 (In Your Lab) vs. BYK & Harmony DF 5196 · Plus Bentone WBS / Attagel 50 vs. Bentone 27"
+                  />
                 </div>
               </div>
             </div>
@@ -3095,7 +3856,83 @@ export default function PidifineExtenderView() {
                               <td className="py-1.5 px-2.5 font-mono font-bold text-teal-800">9.631 µm</td>
                               <td className="py-1.5 px-2.5">2.30× finer top-cut (sets streak point)</td>
                             </tr>
-                            <tr className="bg-amber-50/40">
+                            <tr className="bg-teal-50/35">
+                            <td className="py-2.5 px-3 font-bold text-teal-950">
+                              Additive DF 5196<br />
+                              <span className="text-[10px] font-bold text-teal-800">(Harmony — TDS Added)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              Milky white <strong>Organomodified silicone derivative</strong> (APEO-free, Non-ionic · <code>SG 0.99 ± 0.05</code> · <code>pH 6.5 ± 1.0</code> · Dispersible in aqueous systems)
+                            </td>
+                            <td className="py-2.5 px-2 text-sky-950">
+                              <strong>Waterborne Systems Only</strong> (Aqueous paints, printing inks, adhesives, binders &amp; OPVs — <em>no solventborne claim</em>)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li><code>0.3–1.5%</code> dose (aqueous dispersion → mixes easily even at <strong>Stage B</strong>!)</li>
+                                <li>Excellent <strong>deaeration</strong>, flow &amp; <strong>alkali resistance</strong> (fits <code>pH 9.0–9.5 NaOH</code> base)</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Milky emulsion form (not `100%` oil concentrate, hence higher `0.3–1.5%` dose).</li>
+                                <li>Ask Harmony for exact <strong>% active solids</strong>, VOC ppm, &amp; test 8% alkyd compatibility.</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-teal-700 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ⭐ BEST INDIAN WATERBORNE / STAGE B
+                              </span>
+                              <div className="text-[10.5px] text-slate-700 mb-1">Strong OPV/gloss safety &amp; alkali stability</div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TDS_-_ADDITIVE_DF_5196.PDF")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr className="bg-teal-50/20">
+                            <td className="py-2.5 px-3 font-bold text-slate-900">
+                              Additive DF 5796<br />
+                              <span className="text-[10px] font-bold text-teal-800">(Harmony — TDS Added)</span>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <code>100% Active</code> defoamer concentrate based on <strong>advanced hydrophobic polymers</strong> (APEO-free, Non-ionic · <code>SG 0.99 ± 0.05</code> · <code>pH 6.5 ± 1.0</code>)
+                            </td>
+                            <td className="py-2.5 px-2 text-sky-950">
+                              <strong>Waterborne Coatings, Inks &amp; Emulsions</strong> (Dispersible in water · broad pH &amp; temp stability)
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li>Very low dose: <strong><code>0.05–0.50%</code></strong> (rapid knockdown + persistence)</li>
+                                <li><code>SG 0.99</code> matches water &amp; stays stable across wide pH / heat (50 °C oven!)</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-2 text-slate-700">
+                              <ul className="list-disc pl-3.5 space-y-0.5 text-[10.5px]">
+                                <li><strong>Caution:</strong> Harmony lists DF 5796 under its silicone/polymer defoamer catalog &amp; TDS does <strong>not</strong> explicitly state &quot;silicone-free&quot; or VOC ppm.</li>
+                                <li>Run gloss drawdown crater test before locking!</li>
+                              </ul>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-block bg-indigo-700 text-white text-[9.5px] font-bold px-2 py-0.5 rounded mb-1">
+                                ⭐ LOW-DOSE INDIAN CONCENTRATE
+                              </span>
+                              <div className="text-[10.5px] text-slate-700 mb-1">Test vs DF 5196 for Stage A + 50 °C stability</div>
+                              <a
+                                href={encodeURI("/PDFs/Defoamers/TDS_-_ADDITIVE_DF_5796.PDF")}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-teal-700 font-semibold hover:underline"
+                              >
+                                TDS ↗
+                              </a>
+                            </td>
+                          </tr>
+                          <tr className="bg-amber-50/40">
                               <td className="py-1.5 px-2.5 font-medium">Oil Absorption</td>
                               <td className="py-1.5 px-2.5 font-mono">42.20 g/100g</td>
                               <td className="py-1.5 px-2.5 font-mono font-bold text-amber-800">47.20 g/100g</td>
