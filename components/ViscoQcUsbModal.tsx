@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
@@ -10,14 +11,18 @@ import {
   ChevronUp,
   ClipboardPaste,
   Copy,
+  Database,
   Download,
+  ExternalLink,
   FileText,
   Loader2,
   Plug,
   PlugZap,
   RefreshCw,
+  Search,
   ShieldCheck,
   Thermometer,
+  Trash2,
   Usb,
   X,
 } from "lucide-react";
@@ -31,6 +36,13 @@ import {
   type ViscoQcParsedRun,
   type ViscoQcStreamParseResult,
 } from "@/lib/viscoQcSerialParser";
+import {
+  getViscoQcSerialState as getGlobalSerialState,
+  releaseViscoQcSerialHandles as releaseSerialHandles,
+  type NavigatorWithSerial,
+  type SerialPortLike,
+} from "@/lib/viscoQcSerialHelper";
+import type { ViscoQcStoredRun } from "@/lib/models/ViscoQcRunModel";
 import type { ViscoQcScan } from "@/lib/experimentTypes";
 
 export type ViscoQcImportTarget =
@@ -43,92 +55,6 @@ export type ViscoQcImportTarget =
   | "ovenRecovery30sStir10Rpm"
   | "customCheckpoint"
   | "incomingViscoQc";
-
-interface SerialPortLike {
-  open: (options: {
-    baudRate: number;
-    dataBits?: 7 | 8;
-    parity?: "none" | "even" | "odd";
-    stopBits?: 1 | 2;
-  }) => Promise<void>;
-  close: () => Promise<void>;
-  setSignals?: (signals: {
-    dataTerminalReady?: boolean;
-    requestToSend?: boolean;
-  }) => Promise<void>;
-  getInfo?: () => { usbVendorId?: number; usbProductId?: number };
-  readable: ReadableStream<Uint8Array> | null;
-}
-
-// Stored on globalThis so COM port & reader handles survive Next.js Fast Refresh (HMR) and never orphan a locked stream
-interface GlobalSerialState {
-  port: SerialPortLike | null;
-  reader: ReadableStreamDefaultReader<Uint8Array> | null;
-  closeInFlight: Promise<void> | null;
-}
-
-function getGlobalSerialState(): GlobalSerialState {
-  const g = globalThis as unknown as { __viscoQcSerialState?: GlobalSerialState };
-  if (!g.__viscoQcSerialState) {
-    g.__viscoQcSerialState = { port: null, reader: null, closeInFlight: null };
-  }
-  return g.__viscoQcSerialState;
-}
-
-async function releaseSerialHandles(
-  localPortRef?: React.MutableRefObject<SerialPortLike | null>,
-  localReaderRef?: React.MutableRefObject<ReadableStreamDefaultReader<Uint8Array> | null>
-) {
-  const state = getGlobalSerialState();
-  if (state.closeInFlight) {
-    await state.closeInFlight;
-  }
-  const doClose = async () => {
-    const readers = Array.from(
-      new Set([localReaderRef?.current, state.reader].filter(Boolean))
-    ) as ReadableStreamDefaultReader<Uint8Array>[];
-    for (const r of readers) {
-      try {
-        await r.cancel();
-      } catch {
-        // ignore cancel error
-      }
-      try {
-        r.releaseLock();
-      } catch {
-        // ignore release error
-      }
-    }
-    if (localReaderRef) localReaderRef.current = null;
-    state.reader = null;
-
-    const ports = Array.from(
-      new Set([localPortRef?.current, state.port].filter(Boolean))
-    ) as SerialPortLike[];
-    for (const p of ports) {
-      try {
-        await p.close();
-      } catch {
-        // ignore close error
-      }
-    }
-    if (localPortRef) localPortRef.current = null;
-    state.port = null;
-  };
-  state.closeInFlight = doClose().finally(() => {
-    state.closeInFlight = null;
-  });
-  await state.closeInFlight;
-}
-
-interface NavigatorWithSerial {
-  serial?: {
-    requestPort: (options?: {
-      filters?: Array<{ usbVendorId?: number; usbProductId?: number }>;
-    }) => Promise<SerialPortLike>;
-    getPorts: () => Promise<SerialPortLike[]>;
-  };
-}
 
 export interface ViscoQcImportPayload {
   targetSlot: ViscoQcImportTarget;
@@ -144,6 +70,7 @@ interface ViscoQcUsbModalProps {
   mode: "experiments" | "raw-materials";
   defaultTarget?: ViscoQcImportTarget;
   defaultDensity?: number | null;
+  targetLabel?: string;
   onApplyImport: (payload: ViscoQcImportPayload) => void;
 }
 
@@ -164,10 +91,23 @@ export default function ViscoQcUsbModal({
   mode,
   defaultTarget,
   defaultDensity,
+  targetLabel,
   onApplyImport,
 }: ViscoQcUsbModalProps) {
-  const [inputMode, setInputMode] = useState<"usb" | "paste">("usb");
+  const [inputMode, setInputMode] = useState<"database" | "usb" | "paste">("database");
   const [showAllPorts, setShowAllPorts] = useState(false);
+
+  // Saved ViscoQC Database Picker state
+  const [dbRuns, setDbRuns] = useState<ViscoQcStoredRun[]>([]);
+  const [dbLoading, setDbLoading] = useState(false);
+  const [dbError, setDbError] = useState<string | null>(null);
+  const [dbQuery, setDbQuery] = useState("");
+  const [dbUnassignedOnly, setDbUnassignedOnly] = useState(false);
+  const [selectedDbRunId, setSelectedDbRunId] = useState<string | null>(null);
+  const [confirmDeleteDbId, setConfirmDeleteDbId] = useState<string | null>(null);
+  const [deletingDbId, setDeletingDbId] = useState<string | null>(null);
+  const [savingToDb, setSavingToDb] = useState(false);
+  const [dbSaveBanner, setDbSaveBanner] = useState<string | null>(null);
 
   const [webSerialSupported, setWebSerialSupported] = useState(true);
   const [savedPortsCount, setSavedPortsCount] = useState(0);
@@ -208,13 +148,36 @@ export default function ViscoQcUsbModal({
     await releaseSerialHandles(portRef, readerRef);
   }, []);
 
+  const loadSavedDbRuns = useCallback(async () => {
+    setDbLoading(true);
+    setDbError(null);
+    try {
+      const res = await fetch("/api/viscoqc-runs");
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load saved ViscoQC runs");
+      const list = Array.isArray(data.items) ? (data.items as ViscoQcStoredRun[]) : [];
+      setDbRuns(list);
+      return list;
+    } catch (err) {
+      setDbError(err instanceof Error ? err.message : "Failed to load saved ViscoQC runs");
+      return [] as ViscoQcStoredRun[];
+    } finally {
+      setDbLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!open) {
       stopSerialSession();
       return;
     }
+    setSelectedDbRunId(null);
+    setDbSaveBanner(null);
     setTargetSlot(defaultTarget || (mode === "raw-materials" ? "incomingViscoQc" : "visco24h"));
     setSampleDensityInput(defaultDensity != null && defaultDensity > 0 ? String(defaultDensity) : "");
+    void loadSavedDbRuns().then((list) => {
+      setInputMode(list.length > 0 ? "database" : "usb");
+    });
     const nav = typeof navigator !== "undefined" ? (navigator as unknown as NavigatorWithSerial) : null;
     const supported = Boolean(nav?.serial);
     setWebSerialSupported(supported);
@@ -224,7 +187,90 @@ export default function ViscoQcUsbModal({
         .then((ports) => setSavedPortsCount(ports.length))
         .catch(() => setSavedPortsCount(0));
     }
-  }, [open, mode, defaultTarget, defaultDensity, stopSerialSession]);
+  }, [open, mode, defaultTarget, defaultDensity, stopSerialSession, loadSavedDbRuns]);
+
+  const filteredDbRuns = useMemo(() => {
+    const q = dbQuery.trim().toLowerCase();
+    return dbRuns.filter((r) => {
+      if (dbUnassignedOnly && r.assignedLinks && r.assignedLinks.length > 0) return false;
+      if (!q) return true;
+      return (
+        r.sampleName.toLowerCase().includes(q) ||
+        r.sampleUid.toLowerCase().includes(q) ||
+        r.spindle.toLowerCase().includes(q) ||
+        r.dateTime.toLowerCase().includes(q) ||
+        (r.batchNo || "").toLowerCase().includes(q)
+      );
+    });
+  }, [dbRuns, dbQuery, dbUnassignedOnly]);
+
+  const handleSelectDbRun = (stored: ViscoQcStoredRun) => {
+    setSelectedDbRunId(stored._id || stored.runKey);
+    setParsed({
+      isVerifiedAntonPaar: true,
+      verificationReason: `Saved DB Run · ${stored.deviceType || "ViscoQC 300"} (S/N ${stored.deviceSerial}${stored.sampleUid ? ` · UID ${stored.sampleUid}` : ""})`,
+      totalBlocksParsed: stored.points.length,
+      runs: [stored],
+    });
+    setSelectedRunIdx(0);
+    setRawText(stored.rawRunText || "");
+    const autoT = stored.manualTempC ?? stored.probeTempC ?? stored.suggestedTempC;
+    setManualTempC(autoT != null ? String(autoT) : "");
+    setTempError(null);
+  };
+
+  const handleDeleteDbRun = async (stored: ViscoQcStoredRun) => {
+    if (!stored._id) return;
+    setDeletingDbId(stored._id);
+    setDbError(null);
+    try {
+      const res = await fetch(`/api/viscoqc-runs/${encodeURIComponent(stored._id)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed deleting ViscoQC DB run");
+      setDbRuns((prev) => prev.filter((r) => r._id !== stored._id));
+      if (selectedDbRunId === stored._id || selectedDbRunId === stored.runKey) {
+        setSelectedDbRunId(null);
+        setParsed(null);
+        setRawText("");
+      }
+      setConfirmDeleteDbId(null);
+    } catch (err) {
+      setDbError(err instanceof Error ? err.message : "Failed deleting ViscoQC run");
+    } finally {
+      setDeletingDbId(null);
+    }
+  };
+
+  const handleSaveParsedToDb = async () => {
+    if (!parsed?.isVerifiedAntonPaar || parsed.runs.length === 0) return;
+    setSavingToDb(true);
+    setDbSaveBanner(null);
+    try {
+      const tVal = manualTempC.trim() ? Number(manualTempC.trim()) : null;
+      const runsPayload = parsed.runs.map((r, i) => ({
+        ...r,
+        manualTempC: i === selectedRunIdx && tVal != null && Number.isFinite(tVal) ? tVal : r.probeTempC ?? r.suggestedTempC,
+      }));
+      const res = await fetch("/api/viscoqc-runs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          runs: runsPayload,
+          captureSource: inputMode === "usb" ? "usb-single" : "file-import",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed saving to ViscoQC DB");
+      setDbSaveBanner(`Saved to ViscoQC DB (+${data.inserted} new, ${data.upgraded} updated).`);
+      void loadSavedDbRuns();
+    } catch (err) {
+      setDbSaveBanner(err instanceof Error ? err.message : "Failed saving to ViscoQC DB");
+    } finally {
+      setSavingToDb(false);
+    }
+  };
 
   const applyParsedStream = useCallback(
     (text: string) => {
@@ -463,6 +509,21 @@ export default function ViscoQcUsbModal({
       run.points.find((p) => p.viscMpas != null)?.viscMpas ??
       null;
 
+    if (selectedDbRunId) {
+      void fetch(`/api/viscoqc-runs/${encodeURIComponent(selectedDbRunId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          manualTempC: tVal,
+          addLink: {
+            targetType: mode === "raw-materials" ? "raw-material" : "experiment",
+            targetName: targetLabel || (mode === "raw-materials" ? "Raw Material" : "Lab Experiment"),
+            targetSlot: measuredAtLabel,
+          },
+        }),
+      }).catch(() => undefined);
+    }
+
     onApplyImport({
       targetSlot,
       scan,
@@ -539,7 +600,18 @@ export default function ViscoQcUsbModal({
         <div className="p-4 space-y-4">
           {/* Mode Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-2.5">
-            <div className="inline-flex rounded-lg border border-slate-300 overflow-hidden bg-slate-50">
+            <div className="inline-flex flex-wrap rounded-lg border border-slate-300 overflow-hidden bg-slate-50">
+              <button
+                type="button"
+                onClick={() => setInputMode("database")}
+                className={`px-3 py-1.5 font-semibold inline-flex items-center gap-1.5 cursor-pointer ${
+                  inputMode === "database"
+                    ? "bg-emerald-700 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                <Database className="w-3.5 h-3.5" /> Saved ViscoQC Database ({dbRuns.length})
+              </button>
               <button
                 type="button"
                 onClick={() => setInputMode("usb")}
@@ -547,7 +619,7 @@ export default function ViscoQcUsbModal({
                   inputMode === "usb" ? "bg-indigo-700 text-white" : "text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                <PlugZap className="w-3.5 h-3.5" /> Live USB COM Port (Chrome / Edge)
+                <PlugZap className="w-3.5 h-3.5" /> Live USB COM Port
               </button>
               <button
                 type="button"
@@ -556,7 +628,7 @@ export default function ViscoQcUsbModal({
                   inputMode === "paste" ? "bg-indigo-700 text-white" : "text-slate-700 hover:bg-slate-100"
                 }`}
               >
-                <ClipboardPaste className="w-3.5 h-3.5" /> Paste / Upload Serial Log
+                <ClipboardPaste className="w-3.5 h-3.5" /> Paste / Upload Log
               </button>
             </div>
 
@@ -568,7 +640,187 @@ export default function ViscoQcUsbModal({
             )}
           </div>
 
-          {inputMode === "usb" ? (
+          {inputMode === "database" ? (
+            <div className="bg-emerald-50/40 border border-emerald-200 rounded-xl p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
+                    <input
+                      type="text"
+                      value={dbQuery}
+                      onChange={(e) => setDbQuery(e.target.value)}
+                      placeholder="Filter by UID, sample name, spindle..."
+                      className="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg bg-white text-xs w-60"
+                    />
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={dbUnassignedOnly}
+                      onChange={(e) => setDbUnassignedOnly(e.target.checked)}
+                    />
+                    Unassigned only
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void loadSavedDbRuns()}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <RefreshCw className="w-3 h-3" /> Refresh
+                  </button>
+                </div>
+                <Link
+                  href="/viscoqc-database"
+                  onClick={() => {
+                    stopSerialSession();
+                    onClose();
+                  }}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-teal-700 text-white text-[11px] font-bold"
+                >
+                  <Database className="w-3.5 h-3.5" /> Open Bulk Catch &amp; Database <ExternalLink className="w-3 h-3" />
+                </Link>
+              </div>
+
+              {dbError && (
+                <div className="bg-red-50 border border-red-200 rounded-lg p-2.5 text-red-900 text-[11px]">
+                  {dbError}
+                </div>
+              )}
+
+              {dbLoading ? (
+                <div className="py-6 flex items-center justify-center gap-2 text-slate-600">
+                  <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+                  Loading bulk ViscoQC database...
+                </div>
+              ) : filteredDbRuns.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-lg p-5 text-center space-y-2 text-slate-600">
+                  <div className="font-bold text-slate-800">
+                    No matching ViscoQC runs saved in database yet
+                  </div>
+                  <p className="text-[11px]">
+                    Go to{" "}
+                    <Link
+                      href="/viscoqc-database"
+                      onClick={() => {
+                        stopSerialSession();
+                        onClose();
+                      }}
+                      className="text-teal-700 font-bold underline"
+                    >
+                      ViscoQC Bulk Capture &amp; Database
+                    </Link>{" "}
+                    to catch an entire ViscoQC 300 batch dump on COM6, or switch to{" "}
+                    <strong>Live USB COM Port</strong> right above.
+                  </p>
+                </div>
+              ) : (
+                <div className="max-h-56 overflow-y-auto border border-slate-200 rounded-lg bg-white divide-y divide-slate-100">
+                  {filteredDbRuns.map((r) => {
+                    const keyId = r._id || r.runKey;
+                    const isSelected = selectedDbRunId === keyId;
+                    const p10 = r.points.find((p) => p.rpm != null && Math.abs(p.rpm - 10) < 1)?.viscMpas;
+                    const p100 = r.points.find((p) => p.rpm != null && Math.abs(p.rpm - 100) < 1)?.viscMpas;
+                    const isAssigned = (r.assignedLinks?.length ?? 0) > 0;
+                    const hasOverload = r.points.length > 0 && r.points.every((p) => p.viscMpas == null);
+                    return (
+                      <div
+                        key={keyId}
+                        className={`w-full px-3 py-2 flex flex-wrap items-center justify-between gap-2 transition ${
+                          isSelected ? "bg-emerald-100/70" : "hover:bg-slate-50"
+                        }`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleSelectDbRun(r)}
+                          className="min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono font-bold text-slate-900">
+                              UID {r.sampleUid || "?"}
+                            </span>
+                            <span className="font-bold text-teal-950 truncate">
+                              {r.sampleName || "Unnamed Sample"}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">
+                              {r.spindle}
+                            </span>
+                            <span className="text-[10px] font-mono text-slate-600">
+                              {r.points.length}
+                              {r.expectedPoints ? `/${r.expectedPoints}` : ""} pts
+                            </span>
+                            {hasOverload && (
+                              <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-900 text-[10px] font-bold">
+                                &gt;&gt;&gt; Overload
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            {r.dateTime}
+                            {r.manualTempC != null ? ` · ${r.manualTempC}°C` : ""}
+                            {p10 != null ? ` · 10rpm: ${p10}` : ""}
+                            {p100 != null ? ` → 100rpm: ${p100} mPa·s` : ""}
+                          </div>
+                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectDbRun(r)}
+                            className={`px-2 py-0.5 rounded font-bold text-[10.5px] cursor-pointer ${
+                              isSelected
+                                ? "bg-emerald-700 text-white"
+                                : "bg-indigo-600 hover:bg-indigo-700 text-white"
+                            }`}
+                          >
+                            {isSelected ? "Selected ✓" : "Select"}
+                          </button>
+                          {isAssigned ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-[10px] font-bold">
+                              Linked ({r.assignedLinks.length})
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold">
+                              Unassigned
+                            </span>
+                          )}
+                          {r._id && (
+                            confirmDeleteDbId === r._id ? (
+                              <span className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  disabled={deletingDbId === r._id}
+                                  onClick={() => void handleDeleteDbRun(r)}
+                                  className="px-2 py-0.5 rounded bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold cursor-pointer"
+                                >
+                                  {deletingDbId === r._id ? "..." : "Confirm"}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteDbId(null)}
+                                  className="px-1.5 py-0.5 rounded border border-slate-300 bg-white text-[10px] font-semibold cursor-pointer"
+                                >
+                                  No
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteDbId(r._id!)}
+                                title="Delete run from ViscoQC DB (viscoqc_runs)"
+                                className="p-1 rounded border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : inputMode === "usb" ? (
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
               {!webSerialSupported ? (
                 <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 text-amber-950">
@@ -1144,7 +1396,36 @@ export default function ViscoQcUsbModal({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              {dbSaveBanner && (
+                <div className="bg-indigo-50 border border-indigo-300 text-indigo-950 rounded-lg px-3 py-2 text-xs font-semibold flex items-center justify-between gap-2">
+                  <span>{dbSaveBanner}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDbSaveBanner(null)}
+                    className="text-indigo-700 hover:text-indigo-950 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {inputMode !== "database" ? (
+                  <button
+                    type="button"
+                    onClick={handleSaveParsedToDb}
+                    disabled={savingToDb}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-700 hover:bg-indigo-600 text-white font-bold cursor-pointer shadow-xs disabled:opacity-50"
+                  >
+                    {savingToDb ? <Loader2 className="w-4 h-4 animate-spin" /> : <Database className="w-4 h-4" />}
+                    Save Run{parsed.runs.length > 1 ? `s (${parsed.runs.length})` : ""} to ViscoQC DB
+                  </button>
+                ) : (
+                  <span className="text-[11px] font-semibold text-emerald-900">
+                    Pulling from Saved MongoDB ViscoQC Archive
+                    {targetLabel ? ` → ${targetLabel}` : ""}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={handleConfirmImport}

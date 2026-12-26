@@ -235,7 +235,7 @@ export const DEFOAMER_ENTRIES: DefoamerEntry[] = [
     rawPigmentGrindRole:
       "Good drum shelf stability vs plain mineral oil, but wax/oil carrier risks gloss drop & floating in low-PVC gloss POS tints.",
     priceAndEconomics:
-      "Economical Elementis grade, GHS Non-Hazardous (18-month shelf life).",
+      "₹300/kg + 18% GST (₹354/kg incl. GST) in 170 kg barrel; GHS Non-Hazardous (18-month shelf life).",
     warningOrLimit:
       "Skip for glossy Universal POS machine colorants; suited mainly to matte/eggshell architectural paints.",
     pdfLinks: [
@@ -260,7 +260,7 @@ export const DEFOAMER_ENTRIES: DefoamerEntry[] = [
     rawPigmentGrindRole:
       "Temporary R&D matte grind trials only — NOT recommended for finished commercial universal POS canisters.",
     priceAndEconomics:
-      "Lowest raw ₹/kg (~₹200–400/kg domestic mineral-oil tier); already in your warehouse.",
+      "₹234/kg + 18% GST (₹276.12/kg incl. GST) — lowest domestic mineral-oil ₹/kg; already in your warehouse.",
     warningOrLimit:
       "TDS Note 1: 'Material tends to separate out in layers on long standing — Shake well before use.' Low SG 0.82 risks floating/oiling in canisters + gloss haze.",
     pdfLinks: [{ label: "DF 51181 TDS", path: "/PDFs/Defoamers/TDS_-_ADDITIVE_DF_51181.PDF" }],

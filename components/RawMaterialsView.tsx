@@ -1387,7 +1387,7 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                                           onClick={() => openEdit(item)}
                                           className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 font-semibold text-[11px] cursor-pointer"
                                         >
-                                          <Activity className="w-3 h-3" /> Record ViscoQC 300
+                                          <Activity className="w-3 h-3" /> Pull / Record ViscoQC 300
                                         </button>
                                       )}
                                     </div>
@@ -2282,13 +2282,39 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                       )}
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setViscoUsbOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer shadow-xs"
-                  >
-                    <Usb className="w-3.5 h-3.5" /> Pull from ViscoQC 300 (USB / Export)
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setViscoUsbOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold cursor-pointer shadow-xs"
+                    >
+                      <Usb className="w-3.5 h-3.5" /> Pull from ViscoQC DB / USB / Log
+                    </button>
+                    {editingRecord.incomingViscoQc.points.some((p) => p.viscMpas != null) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Clear the current ViscoQC 300 scan from this raw material? (Click Save Material Spec to apply to MongoDB)"
+                            )
+                          ) {
+                            setEditingRecord({
+                              ...editingRecord,
+                              incomingViscoQc: createEmptyViscoQcScan(
+                                editingRecord.incomingViscoQc?.spindle || "RH4",
+                                "Baseline Scan"
+                              ),
+                            });
+                            setStatusMsg("Cleared current ViscoQC scan on form — click Save Material Spec to persist.");
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[11px] font-bold cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" /> Clear Current Scan
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-white border border-indigo-200 rounded-lg p-2.5">
@@ -2726,6 +2752,9 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
         mode="raw-materials"
         defaultTarget="incomingViscoQc"
         defaultDensity={editingRecord?.measuredSg ?? null}
+        targetLabel={
+          editingRecord ? `${editingRecord.code || "Raw"} — ${editingRecord.name || "Material"}` : "Raw Material"
+        }
         onApplyImport={(payload) => {
           setEditingRecord((prev) => {
             if (!prev) return prev;

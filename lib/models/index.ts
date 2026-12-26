@@ -14,6 +14,16 @@ export {
   COMMERCIAL_COLORANT_COLLECTION,
   COMMERCIAL_COLOR_FAMILIES,
 } from "./CommercialColorantModel";
+export {
+  MaterialPriceModel,
+  MATERIAL_PRICE_SCHEMA_SPEC,
+  MATERIAL_PRICE_COLLECTION,
+} from "./MaterialPriceModel";
+export {
+  ViscoQcRunModel,
+  VISCOQC_RUN_SCHEMA_SPEC,
+  VISCOQC_RUN_COLLECTION,
+} from "./ViscoQcRunModel";
 export { ModelValidationError } from "./validators";
 
 export function modelErrorResponse(err: unknown, fallbackMessage: string): NextResponse {

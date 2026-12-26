@@ -8,6 +8,7 @@ import {
   Beaker,
   ChevronDown,
   ClipboardCheck,
+  Database,
   Droplets,
   FileText,
   Flame,
@@ -16,6 +17,7 @@ import {
   Gauge,
   HelpCircle,
   Home,
+  IndianRupee,
   Layers,
   Menu,
   MoreHorizontal,
@@ -41,7 +43,10 @@ export type NavSection =
   | "solvent-mc"
   | "thickeners"
   | "defoamers"
+  | "surfactants"
+  | "pricing"
   | "viscoqc-300"
+  | "viscoqc-database"
   | "rulebook"
   | "qc"
   | "lab-guide"
@@ -426,7 +431,10 @@ export default function AppNavbar({
                   activeSection === "solvent-mc" ||
                   activeSection === "thickeners" ||
                   activeSection === "defoamers" ||
+                  activeSection === "surfactants" ||
+                  activeSection === "pricing" ||
                   activeSection === "viscoqc-300" ||
+                  activeSection === "viscoqc-database" ||
                   activeSection === "lab-guide" ||
                   activeSection === "non-ionic",
                 "text-amber-300 hover:text-white hover:bg-slate-700"
@@ -479,6 +487,28 @@ export default function AppNavbar({
                   </Link>
                 )}
                 <Link
+                  href="/pricing"
+                  onClick={() => setOpenMenu(null)}
+                  className={`px-3 py-2 hover:bg-emerald-50 flex items-center gap-2 font-semibold ${
+                    activeSection === "pricing"
+                      ? "bg-emerald-50 text-emerald-950"
+                      : "text-emerald-900"
+                  }`}
+                >
+                  <IndianRupee className="w-3.5 h-3.5 text-emerald-600" />
+                  Raw Material &amp; Paste Pricing (₹/kg)
+                </Link>
+                <Link
+                  href="/surfactants"
+                  onClick={() => setOpenMenu(null)}
+                  className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-medium ${
+                    activeSection === "surfactants" ? "bg-teal-50 text-teal-900 font-semibold" : ""
+                  }`}
+                >
+                  <Droplets className="w-3.5 h-3.5 text-teal-600" />
+                  Surfactants, Wetting &amp; Dispersants
+                </Link>
+                <Link
                   href="/thickeners"
                   onClick={() => setOpenMenu(null)}
                   className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-medium ${
@@ -507,6 +537,16 @@ export default function AppNavbar({
                 >
                   <Gauge className="w-3.5 h-3.5 text-emerald-600" />
                   ViscoQC 300, Spindles &amp; Krebs (KU)
+                </Link>
+                <Link
+                  href="/viscoqc-database"
+                  onClick={() => setOpenMenu(null)}
+                  className={`px-3 py-2 hover:bg-slate-100 flex items-center gap-2 font-medium ${
+                    activeSection === "viscoqc-database" ? "bg-indigo-50 text-indigo-900 font-semibold" : ""
+                  }`}
+                >
+                  <Database className="w-3.5 h-3.5 text-indigo-600" />
+                  ViscoQC Bulk Capture &amp; DB
                 </Link>
                 <Link
                   href="/solvent-mc"
@@ -769,6 +809,20 @@ export default function AppNavbar({
             </div>
             {renderHomeNav("qc", "qc", `Lab QC & Log (${qcCount})`, ClipboardCheck, true)}
             <Link
+              href="/pricing"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-emerald-300 hover:bg-slate-800"
+            >
+              <IndianRupee className="w-3.5 h-3.5 shrink-0" /> Raw Material &amp; Paste Pricing (₹/kg)
+            </Link>
+            <Link
+              href="/surfactants"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-teal-200 hover:bg-slate-800"
+            >
+              <Droplets className="w-3.5 h-3.5 shrink-0" /> Surfactants, Wetting &amp; Dispersants
+            </Link>
+            <Link
               href="/thickeners"
               onClick={() => setMobileOpen(false)}
               className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-sky-200 hover:bg-slate-800"
@@ -788,6 +842,13 @@ export default function AppNavbar({
               className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-emerald-200 hover:bg-slate-800"
             >
               <Gauge className="w-3.5 h-3.5 shrink-0" /> ViscoQC 300, Spindles &amp; Krebs (KU)
+            </Link>
+            <Link
+              href="/viscoqc-database"
+              onClick={() => setMobileOpen(false)}
+              className="flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-indigo-200 hover:bg-slate-800"
+            >
+              <Database className="w-3.5 h-3.5 shrink-0" /> ViscoQC Bulk Capture &amp; DB
             </Link>
             <Link
               href="/solvent-mc"

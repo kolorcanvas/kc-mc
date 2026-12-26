@@ -2726,7 +2726,7 @@ export default function ExperimentsPageView() {
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
                           title="Pull directly via COM port (19200 baud) from ViscoQC 300 USB"
                         >
-                          <Usb className="w-3 h-3" /> Pull USB
+                          <Usb className="w-3 h-3" /> Pull DB / USB
                         </button>
                         <select
                           aria-label="ViscoQC Spindle"
@@ -3002,7 +3002,7 @@ export default function ExperimentsPageView() {
                               }}
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-bold cursor-pointer"
                             >
-                              <Usb className="w-3 h-3" /> Pull USB Into This Check
+                              <Usb className="w-3 h-3" /> Pull DB / USB Into This Check
                             </button>
                             <button
                               type="button"
@@ -3515,6 +3515,7 @@ export default function ExperimentsPageView() {
         mode="experiments"
         defaultTarget={viscoUsbTarget || "visco24h"}
         defaultDensity={draft?.outputs?.measuredSg ?? draft?.expandedWeights?.theoreticalSg ?? null}
+        targetLabel={draft ? `${draft.batchCode || "Draft"} — ${draft.title || "Experiment"}` : "Lab Experiment"}
         onApplyImport={handleApplyViscoUsbImport}
       />
 

@@ -1779,6 +1779,13 @@ export default function CommercialColorantsView() {
         defaultDensity={
           usbActiveTargetItem?.measuredSg ?? editingRecord?.measuredSg ?? null
         }
+        targetLabel={
+          usbActiveTargetItem
+            ? `${usbActiveTargetItem.code} — ${usbActiveTargetItem.productName}`
+            : editingRecord
+              ? `${editingRecord.code} — ${editingRecord.productName}`
+              : "Commercial POS Reference"
+        }
         onApplyImport={async ({ scan }) => {
           if (usbActiveTargetItem?._id) {
             await handleAppendViscoScan(usbActiveTargetItem._id, scan);
