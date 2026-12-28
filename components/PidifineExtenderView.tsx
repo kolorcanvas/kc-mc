@@ -548,11 +548,24 @@ export default function PidifineExtenderView() {
     : 0;
   const baseFreeWaterShownPct = Number((extWaterPct - basePreGelWaterPct).toFixed(2));
 
+  // Two functional splits for 25% NaOH: (1) Neutralize acidic DELTA-S 5225 (1.5:10) vs (2) Final pH maintenance
+  const baseNaohDeltaReqPct = Number((extenderBase.deltaS5225 * 0.15).toFixed(3));
+  const baseNaohForDeltaPct = Number(Math.min(extenderBase.naoh25, baseNaohDeltaReqPct).toFixed(3));
+  const baseNaohForPhPct = Number(Math.max(0, extenderBase.naoh25 - baseNaohDeltaReqPct).toFixed(3));
+
   const extWaterInBlendPct = Number(((blend.extenderBaseWt / 100) * extWaterPct).toFixed(2));
   const preGelWtPct = blend.extraWbsPreGel ?? 0;
   const preGelActiveWbsPct = Number(((preGelWtPct * preGelConcPct) / 100).toFixed(2));
   const preGelWaterPct = Number((preGelWtPct - preGelActiveWbsPct).toFixed(2));
   const freeWaterShownPct = Number((evalResult.freeWaterAddedPct - preGelWaterPct).toFixed(2));
+
+  const batchNaohDeltaReqPct = Number((expandedWeights.deltaS5225 * 0.15).toFixed(3));
+  const batchNaohForDeltaPct = Number(
+    Math.min(expandedWeights.naoh25, batchNaohDeltaReqPct).toFixed(3)
+  );
+  const batchNaohForPhPct = Number(
+    Math.max(0, expandedWeights.naoh25 - batchNaohDeltaReqPct).toFixed(3)
+  );
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
@@ -686,7 +699,7 @@ export default function PidifineExtenderView() {
                       [
                         ["talc", "Talc 2 µm %"],
                         ["kaolin", "Kaolin %"],
-                        ["bentoneWbs", "Bentone WBS %"],
+                        ["bentoneWbs", useBasePreGel ? `${preGelConcPct}% WBS Pre-Gel %` : "Bentone WBS (dry) %"],
                         ["deltaS5225", "DELTA-S 5225 %"],
                         ["naoh25", "25% NaOH %"],
                         ["peg400", "PEG 400 %"],
@@ -694,22 +707,109 @@ export default function PidifineExtenderView() {
                         ["defoamer", "Defoamer %"],
                         ["biocide", "Biocide %"],
                       ] as const
-                    ).map(([field, label]) => (
-                      <div key={field} className="bg-white border border-slate-200 rounded-lg p-2">
-                        <label className="block text-[10px] font-bold text-slate-600 mb-1 truncate">
-                          {label}
-                        </label>
-                        <input
-                          type="number"
-                          step={0.1}
-                          min={0}
-                          max={100}
-                          value={extenderBase[field]}
-                          onChange={(e) => updateBaseField(field, e.target.value)}
-                          className="w-full text-right font-mono text-xs border border-slate-300 bg-white rounded px-1.5 py-1"
-                        />
-                      </div>
-                    ))}
+                    ).map(([field, label]) => {
+                      const isGelInput = field === "bentoneWbs" && useBasePreGel;
+                      const isNaohInput = field === "naoh25";
+                      const displayVal = isGelInput ? basePreGelPct : extenderBase[field];
+                      if (isNaohInput) {
+                        const underNeutralized = extenderBase.naoh25 < baseNaohDeltaReqPct - 0.02;
+                        return (
+                          <div
+                            key={field}
+                            className={`border rounded-lg p-2 ${
+                              underNeutralized
+                                ? "bg-amber-50 border-amber-300"
+                                : "bg-sky-50/50 border-sky-300"
+                            }`}
+                          >
+                            <label className="block text-[10px] font-bold text-slate-700 mb-1 truncate">
+                              25% NaOH (2 Splits) · {extenderBase.naoh25.toFixed(2)}%
+                            </label>
+                            <div className="grid grid-cols-2 gap-1">
+                              <div>
+                                <span className="block text-[8.5px] font-bold text-indigo-900 truncate">
+                                  1. DELTA-S (1.5:10)
+                                </span>
+                                <input
+                                  type="number"
+                                  step={0.05}
+                                  min={0}
+                                  max={20}
+                                  value={Number(baseNaohForDeltaPct.toFixed(2))}
+                                  onChange={(e) => {
+                                    const dPart = Math.max(0, Math.min(20, Number(e.target.value) || 0));
+                                    setExtenderBase((prev) => ({
+                                      ...prev,
+                                      naoh25: Number((dPart + baseNaohForPhPct).toFixed(3)),
+                                    }));
+                                  }}
+                                  className="w-full text-right font-mono text-[11px] border border-indigo-300 bg-white rounded px-1 py-0.5"
+                                />
+                              </div>
+                              <div>
+                                <span className="block text-[8.5px] font-bold text-teal-900 truncate">
+                                  2. pH (8.5–9.0)
+                                </span>
+                                <input
+                                  type="number"
+                                  step={0.05}
+                                  min={0}
+                                  max={20}
+                                  value={Number(baseNaohForPhPct.toFixed(2))}
+                                  onChange={(e) => {
+                                    const pPart = Math.max(0, Math.min(20, Number(e.target.value) || 0));
+                                    setExtenderBase((prev) => ({
+                                      ...prev,
+                                      naoh25: Number((baseNaohForDeltaPct + pPart).toFixed(3)),
+                                    }));
+                                  }}
+                                  className="w-full text-right font-mono text-[11px] border border-teal-300 bg-white rounded px-1 py-0.5"
+                                />
+                              </div>
+                            </div>
+                            <div className="mt-0.5 text-[8.5px] font-mono text-right text-slate-600">
+                              {underNeutralized
+                                ? `Needs ${baseNaohDeltaReqPct.toFixed(2)}% for DS`
+                                : "DS clear-red + pH trim"}
+                            </div>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div
+                          key={field}
+                          className={`border rounded-lg p-2 ${
+                            isGelInput ? "bg-emerald-50/70 border-emerald-300" : "bg-white border-slate-200"
+                          }`}
+                        >
+                          <label className="block text-[10px] font-bold text-slate-600 mb-1 truncate">
+                            {label}
+                          </label>
+                          <input
+                            type="number"
+                            step={isGelInput ? 0.5 : 0.1}
+                            min={0}
+                            max={100}
+                            value={displayVal}
+                            onChange={(e) => {
+                              if (isGelInput) {
+                                const gelPct = Math.max(0, Math.min(100, Number(e.target.value) || 0));
+                                const activePct = Number(((gelPct * preGelConcPct) / 100).toFixed(3));
+                                setExtenderBase((prev) => ({ ...prev, bentoneWbs: activePct }));
+                              } else {
+                                updateBaseField(field, e.target.value);
+                              }
+                            }}
+                            className="w-full text-right font-mono text-xs border border-slate-300 bg-white rounded px-1.5 py-1"
+                          />
+                          {isGelInput && (
+                            <div className="mt-0.5 text-[9.5px] font-mono text-emerald-800 font-semibold text-right">
+                              = {extenderBase.bentoneWbs.toFixed(2)}% WBS (≥48h)
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
 
                     <div
                       className={`border rounded-lg p-2 ${
@@ -722,6 +822,11 @@ export default function PidifineExtenderView() {
                       <div className="text-right font-mono text-xs font-bold py-1">
                         {extWaterPct.toFixed(2)}%
                       </div>
+                      {useBasePreGel && (
+                        <div className="text-[9px] font-mono text-sky-800 text-right">
+                          Free: {baseFreeWaterShownPct.toFixed(1)}% · Gel: {basePreGelWaterPct.toFixed(1)}%
+                        </div>
+                      )}
                     </div>
                   </div>
                   {/* Measured ViscoQC 300 Summary Inside 1A */}
@@ -766,8 +871,8 @@ export default function PidifineExtenderView() {
                   <div className="px-3.5 py-2 border-t border-slate-200 bg-white text-[11px] text-slate-700">
                     <strong>Milling Order:</strong>{" "}
                     {useBasePreGel
-                      ? `Pre-mix Free DM Water + PEG 400 + ${coHumectantType} + Defoamer → stir in ${preGelConcPct}% WBS Pre-Gel → add DELTA-S 5225 + 25% NaOH until CLEAR RED-TRANSPARENT (pH 8.0–8.5) → disperse Talc 2 µm @ 1000 rpm (15 min, Hegman < 10 µm) → Biocide.`
-                      : `DM Water + PEG 400 + ${coHumectantType} + Defoamer → hydrate Bentone WBS (5 min) → DELTA-S 5225 + 25% NaOH until CLEAR RED-TRANSPARENT (pH 8.0–8.5) → disperse Talc 2 µm @ 1000 rpm (15 min, Hegman < 10 µm) → Biocide.`}
+                      ? `Pre-mix Free DM Water + PEG 400 + ${coHumectantType} + Defoamer → stir in ${preGelConcPct}% WBS Pre-Gel → add DELTA-S 5225 + Split 1 NaOH (${extAuto(baseNaohForDeltaPct)} · 1.5:10) until CLEAR RED-TRANSPARENT → disperse Talc 2 µm @ 1000 rpm (15 min, Hegman < 10 µm) → check pH 8.5–9.0 & add Split 2 NaOH (${baseNaohForPhPct > 0 ? extAuto(baseNaohForPhPct) : "0 g; Talc self-buffers"}) if < 8.0 → Biocide.`
+                      : `DM Water + PEG 400 + ${coHumectantType} + Defoamer → hydrate Bentone WBS (5 min) → DELTA-S 5225 + Split 1 NaOH (${extAuto(baseNaohForDeltaPct)}) until CLEAR RED-TRANSPARENT → disperse Talc 2 µm @ 1000 rpm (15 min, Hegman < 10 µm) → Split 2 NaOH (${extAuto(baseNaohForPhPct)}) for pH 8.5–9.0 → Biocide.`}
                   </div>
                 </div>
 
@@ -830,17 +935,6 @@ export default function PidifineExtenderView() {
                       <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setUseBasePreGel(false)}
-                          className={`px-2.5 py-1 rounded font-semibold border cursor-pointer ${
-                            !useBasePreGel
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
-                          }`}
-                        >
-                          Direct Dry Bentone WBS
-                        </button>
-                        <button
-                          type="button"
                           onClick={() => setUseBasePreGel(true)}
                           className={`px-2.5 py-1 rounded font-semibold border cursor-pointer ${
                             useBasePreGel
@@ -848,7 +942,18 @@ export default function PidifineExtenderView() {
                               : "bg-white text-slate-700 border-slate-300 hover:bg-slate-50"
                           }`}
                         >
-                          {preGelConcPct}% WBS Pre-Gel
+                          {preGelConcPct}% WBS Pre-Gel (≥48h)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setUseBasePreGel(false)}
+                          className={`px-2 py-1 rounded text-[10px] font-semibold border cursor-pointer ${
+                            !useBasePreGel
+                              ? "bg-slate-800 text-white border-slate-800"
+                              : "bg-white text-slate-500 border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          Legacy Dry Powder
                         </button>
                         <label className="inline-flex items-center gap-1 text-slate-700 ml-1">
                           <span>Pre-Gel %:</span>
@@ -899,7 +1004,16 @@ export default function PidifineExtenderView() {
                                   ]
                                 : ["Bentone WBS (dry)", extenderBase.bentoneWbs, ""],
                               ["DELTA-S 5225", extenderBase.deltaS5225, ""],
-                              ["25% NaOH", extenderBase.naoh25, ""],
+                              [
+                                "25% NaOH — Split 1 (Neutralize DELTA-S · 1.5:10 → clear red)",
+                                baseNaohForDeltaPct,
+                                "bg-indigo-50/40 text-indigo-950",
+                              ],
+                              [
+                                "25% NaOH — Split 2 (Final pH Maintain 8.5–9.0 · post-Talc trim)",
+                                baseNaohForPhPct,
+                                "bg-teal-50/35 text-teal-950",
+                              ],
                               ["PEG 400", extenderBase.peg400, ""],
                               [coHumectantType, extenderBase.coHumectant, ""],
                               ["Defoamer", extenderBase.defoamer, ""],
@@ -1303,20 +1417,34 @@ export default function PidifineExtenderView() {
                   <button
                     type="button"
                     onClick={() =>
-                      setBlend((b) => ({ ...b, extenderBaseWt: 0, extraWbs: 0.6, extraDeltaS: 0.5, extraNaoh: 0.08 }))
+                      setBlend((b) => ({
+                        ...b,
+                        extenderBaseWt: 0,
+                        extraWbs: 0,
+                        extraWbsPreGel: Number(((0.6 / Math.max(1, preGelConcPct)) * 100).toFixed(2)),
+                        extraDeltaS: 0.5,
+                        extraNaoh: 0.08,
+                      }))
                     }
                     className="px-1.5 py-0.5 rounded bg-emerald-700 text-white font-semibold cursor-pointer"
                   >
-                    0% Base
+                    0% Base ({((0.6 / Math.max(1, preGelConcPct)) * 100).toFixed(1)}% Gel)
                   </button>
                   <button
                     type="button"
                     onClick={() =>
-                      setBlend((b) => ({ ...b, extenderBaseWt: 5, extraWbs: 0.5, extraDeltaS: 0.3, extraNaoh: 0.05 }))
+                      setBlend((b) => ({
+                        ...b,
+                        extenderBaseWt: 5,
+                        extraWbs: 0,
+                        extraWbsPreGel: Number(((0.5 / Math.max(1, preGelConcPct)) * 100).toFixed(2)),
+                        extraDeltaS: 0.3,
+                        extraNaoh: 0.05,
+                      }))
                     }
                     className="px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 border border-amber-300 font-semibold cursor-pointer"
                   >
-                    5% Base (2% Talc)
+                    5% Base (2% Talc + Gel)
                   </button>
                 </div>
               </div>
@@ -1378,17 +1506,21 @@ export default function PidifineExtenderView() {
                     groupTitle: "3B. Clay & Dispersant",
                     badgeClass: "bg-emerald-100/70 text-emerald-950",
                     rows: [
-                      {
-                        key: "extraWbs",
-                        label: "Extra WBS (dry)",
-                        hint: `Total WBS: ${expandedWeights.bentoneWbs.toFixed(2)}%`,
-                        bg: "",
-                      },
+                      ...(blend.extraWbs > 0
+                        ? [
+                            {
+                              key: "extraWbs" as const,
+                              label: "Legacy Extra WBS (dry)",
+                              hint: `Convert to Pre-Gel above · Total WBS: ${expandedWeights.bentoneWbs.toFixed(2)}%`,
+                              bg: "bg-amber-50/70",
+                            },
+                          ]
+                        : []),
                       {
                         key: "extraWbsPreGel",
-                        label: `WBS Pre-Gel (${preGelConcPct}%)`,
-                        hint: `+${preGelActiveWbsPct.toFixed(2)}% WBS + ${preGelWaterPct.toFixed(1)}% H₂O`,
-                        bg: "bg-emerald-50/40",
+                        label: `WBS Pre-Gel (${preGelConcPct}% · ≥48h)`,
+                        hint: `+${preGelActiveWbsPct.toFixed(2)}% WBS + ${preGelWaterPct.toFixed(1)}% H₂O · Total: ${expandedWeights.bentoneWbs.toFixed(2)}%`,
+                        bg: "bg-emerald-50/50",
                       },
                       {
                         key: "extraDeltaS",
@@ -1398,8 +1530,8 @@ export default function PidifineExtenderView() {
                       },
                       {
                         key: "extraNaoh",
-                        label: "Extra 25% NaOH",
-                        hint: `Target DS ratio: ${evalResult.expectedNaohPct.toFixed(2)}%`,
+                        label: "Extra 25% NaOH (DS vs pH)",
+                        hint: `DS req: ${(blend.extraDeltaS * 0.15).toFixed(2)}% + pH trim: ${Math.max(0, blend.extraNaoh - blend.extraDeltaS * 0.15).toFixed(2)}% (Batch total ${expandedWeights.naoh25.toFixed(2)}%)`,
                         bg: "",
                       },
                       {
@@ -1540,9 +1672,19 @@ export default function PidifineExtenderView() {
                     pct: expandedWeights.deltaS5225,
                   },
                   {
-                    label: "25% NaOH (Total)",
-                    src: `Base: ${(extenderBase.naoh25 * f).toFixed(2)}% + Trim: ${blend.extraNaoh.toFixed(2)}%`,
-                    pct: expandedWeights.naoh25,
+                    label: "25% NaOH · Split 1 (For DELTA-S 1.5:10)",
+                    src: "Neutralizes acidic DELTA-S → clear red-transparent",
+                    pct: batchNaohForDeltaPct,
+                    group: "bg-indigo-50/35",
+                  },
+                  {
+                    label: "25% NaOH · Split 2 (Maintain pH 8.0–8.8)",
+                    src:
+                      batchNaohForPhPct > 0
+                        ? "Final pH trim above 1.5:10 DS demand"
+                        : "0% needed now (Talc pH 9.35 holds 8.5+; add only if < 8.0)",
+                    pct: batchNaohForPhPct,
+                    group: "bg-teal-50/35",
                   },
                   {
                     label: "PEG 400 (Total)",
@@ -1572,9 +1714,9 @@ export default function PidifineExtenderView() {
                     : []),
                   {
                     label: "Bentone WBS (Total)",
-                    src: `Base: ${(extenderBase.bentoneWbs * f).toFixed(2)}% + Dry: ${blend.extraWbs.toFixed(2)}%${
-                      preGelActiveWbsPct > 0 ? ` + PreGel: ${preGelActiveWbsPct.toFixed(2)}%` : ""
-                    }`,
+                    src: `Base: ${(extenderBase.bentoneWbs * f).toFixed(2)}%${
+                      preGelActiveWbsPct > 0 ? ` + ${preGelConcPct}% PreGel: ${preGelActiveWbsPct.toFixed(2)}%` : ""
+                    }${blend.extraWbs > 0 ? ` + Legacy Dry: ${blend.extraWbs.toFixed(2)}%` : ""}`,
                     pct: expandedWeights.bentoneWbs,
                     group: "bg-indigo-50/35",
                   },
@@ -2132,9 +2274,9 @@ export default function PidifineExtenderView() {
             </div>
             <ol className="space-y-2 text-slate-700">
               {[
-                `Stage A (Once in bulk): Make ${formatExtWt(extBatchTotalG)} of Master Extender Base (DM Water + PEG/PPG + Grind Defoamer → hydrate Bentone WBS 5 min → neutralize DELTA-S 5225 + 25% NaOH until clear red-transparent pH 8.0–8.5 → disperse Talc 2 µm @ 1000 rpm, Hegman < 10 µm → Biocide).`,
-                `Stage B Step 1 (3 min): Pre-mix ${grams(evalResult.freeWaterAddedPct)} g Free DM Water + ${grams(blend.extraPeg400)} g extra PEG 400 + ${grams(blend.extraCoHumectant)} g extra ${coHumectantType}${blend.extraDefoamer > 0 ? ` + ${grams(blend.extraDefoamer)} g extra Stage-B Let-Down Defoamer (pre-dispersed here, NEVER neat!)` : " (Extra Defoamer = 0 g default; Stage A carry-over usually suffices)"}.`,
-                `Stage B Step 2 (5 min): Stir in ${grams(blend.extenderBaseWt)} g Master Extender Base${blend.extraWbs > 0 ? ` (or ${grams(blend.extraWbs)} g Bentone WBS + ${grams(blend.extraDeltaS)} g DS + ${grams(blend.extraNaoh)} g NaOH)` : ""} until smooth and uniform.`,
+                `Stage A (Once in bulk): Make ${formatExtWt(extBatchTotalG)} of Master Extender Base (Free DM Water + PEG/PPG + Grind Defoamer → stir in ${preGelConcPct}% Pre-Gelled Bentone WBS ≥48h → neutralize DELTA-S 5225 + 25% NaOH until clear red-transparent pH 8.0–8.5 → disperse Talc 2 µm @ 1000 rpm, Hegman < 10 µm → Biocide).`,
+                `Stage B Step 1 (3 min): Pre-mix ${grams(freeWaterShownPct)} g Free DM Water + ${grams(blend.extraPeg400)} g extra PEG 400 + ${grams(blend.extraCoHumectant)} g extra ${coHumectantType}${blend.extraDefoamer > 0 ? ` + ${grams(blend.extraDefoamer)} g extra Stage-B Let-Down Defoamer (pre-dispersed here, NEVER neat!)` : " (Extra Defoamer = 0 g default; Stage A carry-over usually suffices)"}.`,
+                `Stage B Step 2 (5 min): Stir in ${grams(blend.extenderBaseWt)} g Master Extender Base${preGelWtPct > 0 ? ` + ${grams(preGelWtPct)} g ${preGelConcPct}% WBS Pre-Gel (≥48h → ${grams(preGelActiveWbsPct)} g active WBS + ${grams(preGelWaterPct)} g H₂O)` : ""}${blend.extraWbs > 0 ? ` + ${grams(blend.extraWbs)} g WBS` : ""}${blend.extraDeltaS > 0 || blend.extraNaoh > 0 ? ` + ${grams(blend.extraDeltaS)} g DS + ${grams(blend.extraNaoh)} g NaOH` : ""} until smooth and uniform.`,
                 `Stage B Step 3 (15 min @ 500–800 rpm): Gently stir in ${grams(blend.pasteWt)} g Pidifine ${spec.pidifineCode}${blend.extraBiocide > 0 ? ` + ${grams(blend.extraBiocide)} g extra Biocide` : ""} (zero bead milling; avoid Ammonia/Amines; check SG air-trap if foaming on P731/P765/P768).`,
                 `QC Check: Verify final pH 8.0–8.8, viscosity 60–90 KU (≤ 120 KU cold), 8% gloss drawdown crater check (acrylic + alkyd), rub-up, and 24 h Sand Trail open-nozzle test.`,
               ].map((step, i) => (

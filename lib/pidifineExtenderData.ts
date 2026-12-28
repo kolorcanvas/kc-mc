@@ -135,7 +135,8 @@ export const DEFAULT_EXTENDER_BLENDS: Record<string, PidifineExtenderBlend> = {
     extenderBaseWt: 0.0,
     extraPeg400: 10.0,
     extraCoHumectant: 3.5,
-    extraWbs: 0.6,
+    extraWbs: 0.0,
+    extraWbsPreGel: 7.5, // 7.5% of 8% Pre-Gel (48h) = 0.60% active WBS + 6.90% H2O
     extraHec: 0.0,
     extraDeltaS: 0.5,
     extraNaoh: 0.08,
@@ -147,7 +148,8 @@ export const DEFAULT_EXTENDER_BLENDS: Record<string, PidifineExtenderBlend> = {
     extenderBaseWt: 0.0,
     extraPeg400: 8.0,
     extraCoHumectant: 3.0,
-    extraWbs: 0.6,
+    extraWbs: 0.0,
+    extraWbsPreGel: 7.5, // 7.5% of 8% Pre-Gel (48h) = 0.60% active WBS + 6.90% H2O
     extraHec: 0.0,
     extraDeltaS: 0.5,
     extraNaoh: 0.08,
@@ -361,6 +363,7 @@ export function getRecommendedBlendForBase(
   const newExtWt =
     base.talc > 0 ? Number(((targetTalc / base.talc) * 100).toFixed(1)) : def.extenderBaseWt;
   const f = newExtWt / 100;
+  const neededActiveWbs = Math.max(0, spec.recommended.bentoneWbs - base.bentoneWbs * f);
   return {
     pasteWt: spec.recommended.pasteWt,
     extenderBaseWt: newExtWt,
@@ -368,7 +371,8 @@ export function getRecommendedBlendForBase(
     extraCoHumectant: Number(
       Math.max(0, spec.recommended.coHumectant - base.coHumectant * f).toFixed(2)
     ),
-    extraWbs: Number(Math.max(0, spec.recommended.bentoneWbs - base.bentoneWbs * f).toFixed(2)),
+    extraWbs: 0,
+    extraWbsPreGel: Number(((neededActiveWbs / 8) * 100).toFixed(2)),
     extraHec: 0,
     extraDeltaS: Number(Math.max(0, spec.recommended.deltaS5225 - base.deltaS5225 * f).toFixed(2)),
     extraNaoh: Number(Math.max(0, spec.recommended.naoh25 - base.naoh25 * f).toFixed(2)),
