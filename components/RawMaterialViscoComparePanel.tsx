@@ -61,6 +61,7 @@ interface CurveEntry {
   category: string;
   dateTag: string;
   timeTag: string | null;
+  conditionTag: string | null;
   label: string;
   subLabel: string;
   isHistorical: boolean;
@@ -81,6 +82,43 @@ interface CurveEntry {
 }
 
 const RPMS = STANDARD_VISCOQC_RPMS;
+
+function extractScanConditionTag(scan: ViscoQcScan): string | null {
+  const m = (scan.measuredAt || "").trim();
+  const s = (scan.sampleName || "").trim();
+  const combined = `${m} ${s}`.toLowerCase();
+
+  if (/\bunstirred\b|_unstirred|-unstirred/i.test(combined)) {
+    if (/7[\s-]?d(?:ay)?/i.test(combined)) return "7d Unstirred";
+    if (/48[\s-]?h/i.test(combined)) return "48h Unstirred";
+    if (/24[\s-]?h/i.test(combined)) return "24h Unstirred";
+    return "Unstirred";
+  }
+  if (/\bstirred\b|_stirred|-stirred/i.test(combined)) {
+    if (/7[\s-]?d(?:ay)?/i.test(combined)) return "7d Stirred";
+    if (/recovery/i.test(combined)) return "Stirred Recovery";
+    return "Stirred";
+  }
+  if (/day[\s-]?0|initial/i.test(m)) {
+    return "Day 0 Baseline";
+  }
+
+  const cleanedM = m
+    .replace(/\s*\([^)]*\)/g, "")
+    .replace(/\s*@\s*\d+(?:\.\d+)?\s*°?C/gi, "")
+    .trim();
+  if (
+    cleanedM &&
+    !/^(current|baseline scan|24h baseline|incoming drum|saved|follow-up)$/i.test(cleanedM)
+  ) {
+    return cleanedM.length > 26 ? `${cleanedM.slice(0, 24)}…` : cleanedM;
+  }
+
+  const testMatch = s.match(/[-_](test\d+|oven[^\s]*|aged[^\s]*)$/i);
+  if (testMatch) return testMatch[1];
+
+  return null;
+}
 
 function getScanValue(
   scan: ViscoQcScan,
@@ -276,6 +314,7 @@ export default function RawMaterialViscoComparePanel({
           const sc = exp.scan;
           const dateTag = formatCompactScanDate(sc.capturedAt, item.receivedDate, sc.measuredAt || "Current");
           const timeTag = formatCompactScanTime(sc.capturedAt);
+          const conditionTag = extractScanConditionTag(sc);
           const shade = getBatchGradientShade(family, variantIdx, expandedItems.length);
           const stageHint = sc.sampleUid ? `UID ${sc.sampleUid}` : entry.isHistorical ? `Day` : null;
           const tSuffix = exp.tempSel === "AS_IS" ? "asis" : `${exp.tempSel}c`;
@@ -293,12 +332,13 @@ export default function RawMaterialViscoComparePanel({
             category: item.category,
             dateTag,
             timeTag,
+            conditionTag,
             label: exp.isProjected
-              ? `${resolvedBatchNo || item.code} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
-              : `${item.code} (${dateTag}${stageHint ? ` · ${stageHint}` : ""} · ${exp.tempTagShort})`,
+              ? `${resolvedBatchNo || item.code}${conditionTag ? ` · ${conditionTag}` : ""} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
+              : `${item.code} (${dateTag}${conditionTag ? ` · ${conditionTag}` : ""}${stageHint ? ` · ${stageHint}` : ""} · ${exp.tempTagShort})`,
             subLabel: exp.isProjected
-              ? `${resolvedBatchNo || item.code} · @${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Calibrated" : "Est."} from ${exp.measuredTempC}°C)`
-              : `${sc.spindle} · ${exp.tempTagShort}${resolvedBatchNo ? ` · Batch ${resolvedBatchNo}` : ""} · ${sc.capturedAt || sc.measuredAt || dateTag}`,
+              ? `${resolvedBatchNo || item.code}${conditionTag ? ` · ${conditionTag}` : ""} · @${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Calibrated" : "Est."} from ${exp.measuredTempC}°C)`
+              : `${conditionTag ? `${conditionTag} · ` : ""}${sc.sampleName ? `"${sc.sampleName}" · ` : ""}${sc.spindle} · ${exp.tempTagShort}${resolvedBatchNo ? ` · Batch ${resolvedBatchNo}` : ""} · ${sc.capturedAt || sc.measuredAt || dateTag}`,
             isHistorical: entry.isHistorical,
             isProjectedTemp: exp.isProjected,
             tempTagShort: exp.tempTagShort,
@@ -390,6 +430,7 @@ export default function RawMaterialViscoComparePanel({
             category: isCommercial ? "Commercial Ref" : "Lab Experiment",
             dateTag,
             timeTag,
+            conditionTag: entry.stageTag || null,
             label: exp.isProjected
               ? `${rec.batchCode} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
               : `${rec.batchCode} (${dateTag} · ${entry.stageTag} · ${exp.tempTagShort})`,
@@ -450,6 +491,7 @@ export default function RawMaterialViscoComparePanel({
             category: "Commercial POS",
             dateTag,
             timeTag,
+            conditionTag: extractScanConditionTag(outSc),
             label: exp.isProjected
               ? `${resolvedBatchNo} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
               : `${cc.code} (${dateTag} · ${exp.tempTagShort})`,
@@ -1310,7 +1352,8 @@ export default function RawMaterialViscoComparePanel({
                       fontWeight="700"
                       fill={c.color}
                     >
-                      {c.lotNumber || c.code} · {c.scan.tempC}°C (
+                      {c.lotNumber || c.code}
+                      {c.conditionTag ? ` · ${c.conditionTag}` : ""} · {c.scan.tempC}°C (
                       {c.thermalMode === "calibrated" ? "Cal" : "Est"}) · {formattedEnd}
                     </text>
                   ) : (
@@ -1322,7 +1365,8 @@ export default function RawMaterialViscoComparePanel({
                       fill={c.color}
                     >
                       <tspan>
-                        {c.code} · {c.dateTag} · {formattedEnd}
+                        {c.code} · {c.dateTag}
+                        {c.conditionTag ? ` · ${c.conditionTag}` : ""} · {formattedEnd}
                       </tspan>
                       <tspan x={W - PAD_R + 13} dy="11" fontSize="8.5" fontWeight="600" opacity="0.88">
                         Spindle {c.scan.spindle} · {c.tempTagShort}
@@ -1354,17 +1398,17 @@ export default function RawMaterialViscoComparePanel({
                     : null;
                 const rowLabel = singleBatchShown
                   ? c.isProjectedTemp
-                    ? `${c.scan.tempC}°C (${c.thermalMode === "calibrated" ? "Cal" : "Est"})`
-                    : `As-Is (${c.scan.tempC ?? 25}°C · ${c.dateTag})`
+                    ? `${c.conditionTag ? `${c.conditionTag} · ` : ""}${c.scan.tempC}°C (${c.thermalMode === "calibrated" ? "Cal" : "Est"})`
+                    : `${c.conditionTag ? `${c.conditionTag} · ` : ""}${c.scan.tempC ?? 25}°C · ${c.dateTag}`
                   : c.isProjectedTemp
-                  ? `${c.lotNumber || c.code} · ${c.scan.tempC}°C`
-                  : `${c.lotNumber || c.code} · As-Is (${c.scan.tempC ?? 25}°C)`;
+                  ? `${c.lotNumber || c.code}${c.conditionTag ? ` · ${c.conditionTag}` : ""} · ${c.scan.tempC}°C`
+                  : `${c.lotNumber || c.code}${c.conditionTag ? ` · ${c.conditionTag}` : ""} · As-Is (${c.scan.tempC ?? 25}°C)`;
                 return { c, val, tq, pctDiff, rowLabel };
               })
               .sort((a, b) => (b.val ?? -Infinity) - (a.val ?? -Infinity));
 
             const uniqueTqs = Array.from(new Set(rows.map((r) => r.tq).filter((x) => x != null)));
-            const cardW = singleBatchShown ? 228 : 292;
+            const cardW = singleBatchShown ? 268 : 316;
             const rowH = 15;
             const headerH = 20;
             const cardH = headerH + rows.length * rowH + 6;
@@ -1485,11 +1529,11 @@ export default function RawMaterialViscoComparePanel({
                 const singleBatch = uniqueBatchButtons.length === 1;
                 const shortName = c.isProjectedTemp
                   ? singleBatch
-                    ? `${c.scan.tempC}°C:`
-                    : `${c.lotNumber || c.code} ${c.scan.tempC}°C:`
+                    ? `${c.conditionTag ? `${c.conditionTag} ` : ""}${c.scan.tempC}°C:`
+                    : `${c.lotNumber || c.code}${c.conditionTag ? ` ${c.conditionTag}` : ""} ${c.scan.tempC}°C:`
                   : singleBatch
-                  ? `As-Is (${c.scan.tempC ?? 25}°C):`
-                  : `${c.lotNumber || c.code} As-Is (${c.scan.tempC ?? 25}°C):`;
+                  ? `${c.conditionTag ? `${c.conditionTag} ` : ""}(${c.scan.tempC ?? 25}°C):`
+                  : `${c.lotNumber || c.code}${c.conditionTag ? ` ${c.conditionTag}` : ""} (${c.scan.tempC ?? 25}°C):`;
                 return (
                   <span key={c.id} className="inline-flex items-center gap-1 font-mono">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: c.color }} />
@@ -1596,12 +1640,25 @@ export default function RawMaterialViscoComparePanel({
               return (
                 <tr key={c.id} className={isBase ? "bg-indigo-50/50" : "hover:bg-slate-50"}>
                   <td className="py-1.5 px-3 font-sans">
-                    <div className="flex items-center gap-1.5 font-bold text-slate-900">
+                    <div className="flex flex-wrap items-center gap-1.5 font-bold text-slate-900">
                       <span
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: c.color }}
                       />
                       <span>{c.label}</span>
+                      {c.conditionTag && (
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border ${
+                            /unstirred/i.test(c.conditionTag)
+                              ? "bg-amber-100 text-amber-950 border-amber-300"
+                              : /stirred/i.test(c.conditionTag)
+                                ? "bg-teal-100 text-teal-950 border-teal-300"
+                                : "bg-slate-100 text-slate-800 border-slate-300"
+                          }`}
+                        >
+                          {c.conditionTag}
+                        </span>
+                      )}
                       {c.isOverlay && (
                         <span className="px-1.5 py-0.5 rounded bg-teal-100 text-teal-900 text-[9px] font-bold">
                           OVERLAY

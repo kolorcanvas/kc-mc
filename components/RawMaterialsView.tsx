@@ -317,15 +317,17 @@ export default function RawMaterialsView() {
     const list: Array<{ label: string; scan: ViscoQcScan }> = [];
     if (activeItem.incomingViscoQc?.points?.some((p) => p.viscMpas != null)) {
       const s = activeItem.incomingViscoQc;
+      const cond = s.measuredAt || s.sampleName || "Current";
       list.push({
-        label: `Latest (${s.capturedAt || s.measuredAt || "Current"}) · ${s.spindle} · ${s.tempC ?? "?"}°C`,
+        label: `Latest · ${cond} (${s.capturedAt || "Current"}) · ${s.spindle} · ${s.tempC ?? "?"}°C`,
         scan: s,
       });
     }
     (activeItem.viscoHistory || []).forEach((s, i) => {
       if (s.points?.some((p) => p.viscMpas != null)) {
+        const cond = s.measuredAt || s.sampleName || "Saved";
         list.push({
-          label: `History #${i + 1} (${s.capturedAt || s.measuredAt || "Saved"}) · ${s.spindle} · ${s.tempC ?? "?"}°C`,
+          label: `History #${i + 1} · ${cond} (${s.capturedAt || "Saved"}) · ${s.spindle} · ${s.tempC ?? "?"}°C`,
           scan: s,
         });
       }
@@ -1698,11 +1700,21 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
             {activeItem.incomingViscoQc && (
               <div className="border border-indigo-200 rounded-xl overflow-hidden">
                 <div className="px-4 py-2.5 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-2">
                     <Activity className="w-4 h-4 text-emerald-300" />
                     ViscoQC 300 Latest Scan — {activeItem.incomingViscoQc.spindle}
                     {activeItem.incomingViscoQc.smc != null ? ` (SMC ${activeItem.incomingViscoQc.smc})` : ""} ·{" "}
                     {activeItem.incomingViscoQc.tempC ?? 25} °C · {activeItem.incomingViscoQc.cup || "200 mL"}
+                    {activeItem.incomingViscoQc.measuredAt && (
+                      <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[10.5px]">
+                        {activeItem.incomingViscoQc.measuredAt}
+                      </span>
+                    )}
+                    {activeItem.incomingViscoQc.sampleName && (
+                      <span className="font-mono text-[10.5px] text-indigo-200">
+                        ({activeItem.incomingViscoQc.sampleName})
+                      </span>
+                    )}
                   </span>
                   <div className="flex flex-wrap items-center gap-3 font-mono text-[11px]">
                     {activeItem.incomingViscoQc.capturedAt && (
@@ -1882,10 +1894,15 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
                         return (
                           <div
                             key={`${hs.capturedAt || idx}-${idx}`}
-                            className="flex items-center justify-between font-mono text-[10.5px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5"
+                            className="flex items-center justify-between font-mono text-[10.5px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 gap-2"
                           >
                             <span className="truncate">
-                              #{idx + 1} · {hs.capturedAt || hs.measuredAt || "Saved"} · {hs.spindle} ({hs.tempC ?? 25}°C)
+                              #{idx + 1} ·{" "}
+                              <strong className="font-sans text-indigo-950">
+                                {hs.measuredAt || hs.sampleName || "Saved"}
+                              </strong>
+                              {hs.sampleName && hs.measuredAt !== hs.sampleName ? ` (${hs.sampleName})` : ""} ·{" "}
+                              {hs.capturedAt || "Saved"} · {hs.spindle} ({hs.tempC ?? 25}°C)
                             </span>
                             <span className="font-bold text-slate-900 shrink-0 ml-2">
                               {h10 ?? "—"} → {h100 ?? "—"} mPa·s

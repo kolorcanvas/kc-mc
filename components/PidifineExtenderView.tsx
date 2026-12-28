@@ -186,6 +186,15 @@ export default function PidifineExtenderView() {
     };
   }, []);
 
+  const activeExtenderRawMaterial = useMemo(() => {
+    const targetCode = talcGrade === "2050n" ? "MC-BASE-40-5UM" : "MC-BASE-40-2UM";
+    return (
+      rawMaterials.find((m) => m.code === targetCode) ??
+      rawMaterials.find((m) => m.code === "MC-BASE-40-2UM") ??
+      null
+    );
+  }, [rawMaterials, talcGrade]);
+
   const activeMasterBaseExp = useMemo(() => {
     if (selectedBaseExpCode !== "auto") {
       return masterBaseExps.find((e) => e.batchCode === selectedBaseExpCode) ?? null;
@@ -200,6 +209,13 @@ export default function PidifineExtenderView() {
       null
     );
   }, [masterBaseExps, selectedBaseExpCode, talcGrade]);
+
+  const activeExtenderScan =
+    activeMasterBaseExp?.outputs?.visco24h?.points?.some((p) => p.viscMpas != null)
+      ? activeMasterBaseExp.outputs.visco24h
+      : activeExtenderRawMaterial?.incomingViscoQc?.points?.some((p) => p.viscMpas != null)
+        ? activeExtenderRawMaterial.incomingViscoQc
+        : null;
 
   const blendViscEstimate = useMemo(() => {
     const sdsFallbackByPaste: Record<string, number> = {
@@ -216,9 +232,10 @@ export default function PidifineExtenderView() {
       pasteRecordedScan: activePasteRawMaterial?.incomingViscoQc ?? null,
       pasteFallbackSdsViscMpas: sdsFallbackByPaste[spec.id] ?? 1800,
       extenderBaseWtPct: blend.extenderBaseWt,
-      extenderBaseName: activeMasterBaseExp?.batchCode ?? extenderBase.name,
+      extenderBaseName:
+        activeMasterBaseExp?.batchCode ?? activeExtenderRawMaterial?.code ?? extenderBase.name,
       extenderBaseWbsPct: extenderBase.bentoneWbs,
-      extenderRecordedScan: activeMasterBaseExp?.outputs?.visco24h ?? null,
+      extenderRecordedScan: activeExtenderScan,
       totalWbsPct: expandedWeights.bentoneWbs,
       totalTalcPct: expandedWeights.talc,
       totalPeg400Pct: expandedWeights.peg400,
@@ -235,6 +252,8 @@ export default function PidifineExtenderView() {
     blend.extenderBaseWt,
     activePasteRawMaterial,
     activeMasterBaseExp,
+    activeExtenderRawMaterial?.code,
+    activeExtenderScan,
     extenderBase.name,
     extenderBase.bentoneWbs,
     expandedWeights.bentoneWbs,
@@ -309,7 +328,8 @@ export default function PidifineExtenderView() {
       preGelConcPct,
       prefer2umExtenderBase: true,
       pasteRecordedScan: activePasteRawMaterial?.incomingViscoQc ?? null,
-      extenderRecordedScan: matchingBaseExp?.outputs?.visco24h ?? null,
+      extenderRecordedScan:
+        matchingBaseExp?.outputs?.visco24h ?? activeExtenderRawMaterial?.incomingViscoQc ?? null,
     });
 
     setBlend(res.blend);
@@ -359,7 +379,8 @@ export default function PidifineExtenderView() {
         extenderBaseWtPct: defBlend.extenderBaseWt,
         extenderBaseName: targetBase.name,
         extenderBaseWbsPct: targetBase.bentoneWbs,
-        extenderRecordedScan: base2umExp?.outputs?.visco24h ?? null,
+        extenderRecordedScan:
+          base2umExp?.outputs?.visco24h ?? activeExtenderRawMaterial?.incomingViscoQc ?? null,
         totalWbsPct: defW.bentoneWbs,
         totalTalcPct: defW.talc,
         totalPeg400Pct: defW.peg400,
@@ -381,7 +402,8 @@ export default function PidifineExtenderView() {
         preGelConcPct,
         prefer2umExtenderBase: true,
         pasteRecordedScan: pasteRm?.incomingViscoQc ?? null,
-        extenderRecordedScan: base2umExp?.outputs?.visco24h ?? null,
+        extenderRecordedScan:
+          base2umExp?.outputs?.visco24h ?? activeExtenderRawMaterial?.incomingViscoQc ?? null,
       });
 
       return {

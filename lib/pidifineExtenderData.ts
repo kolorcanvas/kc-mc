@@ -22,12 +22,27 @@ export interface ExtenderBaseFormula {
 export const EXTENDER_BASE_PRESETS: ExtenderBaseFormula[] = [
   {
     id: "universal-40",
-    name: "Universal 40% Talc + WBS Base (Recommended)",
+    name: "Universal 40% Talc + 1.6% WBS Base (V1 Benchmark · 83 MCB 7.0)",
     description:
-      "Balanced 40% Talc 2 µm + 1.6% Bentone WBS + pre-neutralized DELTA-S 5225 + PEG 400/PPG 725. Use at 20–32.5% across ALL 10 organic & black Pidifine pastes (even high-dose P 709 & P 791!).",
+      "V1 Benchmark: 40% Talc 2 µm + 1.6% Bentone WBS (20% of 8% Pre-Gel) + DELTA-S 5225 + PEG 400/PPG 725. Note: Day-7 stirred equilibrium (UID 90 @ 26 °C) reached 8,220 → 1,757 mPa·s; high clay body for thin pastes.",
     talc: 40.0,
     kaolin: 0.0,
     bentoneWbs: 1.6,
+    deltaS5225: 4.0,
+    naoh25: 0.6,
+    peg400: 16.0,
+    coHumectant: 6.0,
+    defoamer: 1.0,
+    biocide: 0.4,
+  },
+  {
+    id: "universal-40-v2",
+    name: "Universal 40% Talc + 1.25% Pre-Gelled WBS (V2 — 48h Aged Rec.)",
+    description:
+      "Calibrated from UID 90 equilibrium (8,220 → 1,757 @ 1.6%): trims WBS to 1.25% (15.63% of >=48 h 8% Pre-Gel) so neat base sits near ~4,500–5,800 → ~1,150–1,450 mPa·s, keeping headroom for P 731 / P 768 while dosing Stage-B Pre-Gel only for thin P 791.",
+    talc: 40.0,
+    kaolin: 0.0,
+    bentoneWbs: 1.25,
     deltaS5225: 4.0,
     naoh25: 0.6,
     peg400: 16.0,
@@ -323,6 +338,23 @@ export function getRecommendedBlendForBase(
   const def = DEFAULT_EXTENDER_BLENDS[spec.id] ?? DEFAULT_EXTENDER_BLENDS.P765;
   if (base.id === "universal-40" || spec.category === "EASY") {
     return { ...def };
+  }
+  if (base.id === "universal-40-v2") {
+    // V2 base has 1.25% pre-gelled WBS: keep 0 extra WBS for thick P731/P768,
+    // add targeted Stage-B 8% Pre-Gel for thin organics/water-thin P791.
+    const extraPreGelByPaste: Record<string, number> = {
+      P731: 0, // already 35,700 -> 6,577 mPa.s on its own
+      P768: 0, // already 12,440 -> 2,103 mPa.s (0.41% WBS from base is plenty)
+      P751: 1.0, // +0.08% active WBS trim -> ~0.42% total
+      P765: 0.8, // +0.06% active WBS trim -> ~0.44% total
+      P791: 2.0, // PV23 measured 12 -> 28 mPa.s: +0.16% active WBS -> ~0.41% total
+    };
+    const extraPreGel = extraPreGelByPaste[spec.id] ?? 1.0;
+    return {
+      ...def,
+      extraWbsPreGel: extraPreGel,
+      extraPeg400: Number(Math.max(0, def.extraPeg400 - extraPreGel * 0.2).toFixed(2)),
+    };
   }
   // Auto-scale Extender Base % to still hit the recommended Talc wt% in spec.recommended
   const targetTalc = spec.recommended.talc;
