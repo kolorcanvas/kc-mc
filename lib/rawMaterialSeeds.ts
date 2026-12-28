@@ -608,7 +608,7 @@ export function buildSeedRawMaterials(): RawMaterialRecord[] {
       name: `${p.name} (${p.pigmentCode})`,
       category: "Pidifine Paste",
       supplier: "Pidilite Industries (Pidifine)",
-      lotNumber: `LOT-${p.id}-UNVERIFIED`,
+      lotNumber: `${p.id}-DEC-2026`,
       receivedDate: "2026-12-01",
       tdsPigmentPct: p.brochurePigmentRange,
       tdsSolidsPct: p.pdfSolidsRange,

@@ -1,9 +1,9 @@
 import CommercialColorantsView from "@/components/CommercialColorantsView";
 
 export const metadata = {
-  title: "Commercial POS Machine Colorants — Market Reference Guide",
+  title: "Commercial Machine Colorants — Pigment & Viscosity Library",
   description:
-    "Ready-to-use POS machine colorant database storing multi-temperature Anton Paar ViscoQC 300 scans, Spectrophotometer Reflectance & K/S curves, SG, pH, Solids, and datasheets.",
+    "Ready-to-use Commercial Machine Colorants database storing multi-temperature Anton Paar ViscoQC 300 scans, Spectrophotometer Reflectance & K/S curves, pigment numbers, SG, pH, Solids, and datasheets.",
 };
 
 export default function CommercialColorantsPage() {

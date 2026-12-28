@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { BarChart3, Check, Plus, X } from "lucide-react";
+import { BarChart3, Check, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import {
   STANDARD_VISCOQC_RPMS,
   type CommercialColorantRecord,
@@ -20,15 +20,19 @@ import {
   type ThermalProjectionMode,
 } from "@/lib/viscoQcSerialParser";
 import {
-  BATCH_HUE_FAMILIES,
-  COMMERCIAL_HUE_FAMILY,
+  assessScanTorqueQuality,
   collectExperimentBatchScans,
   collectRawMaterialBatchScans,
+  computeCalloutLayouts,
   extractScanSortMs,
   formatCompactScanDate,
   formatCompactScanTime,
+  formatPigmentDisplayCode,
   getBatchGradientShade,
+  normalizePigmentIndex,
+  resolvePigmentHueFamily,
   type BatchHueFamily,
+  type ScanTorqueQuality,
 } from "@/lib/viscoChartColors";
 import { resolveShearBandSpec, type ShearBandProfileId } from "@/lib/viscoShearZones";
 import {
@@ -79,6 +83,7 @@ interface CurveEntry {
   strokeWidth: number;
   family: BatchHueFamily;
   sortMs: number;
+  torqueQuality: ScanTorqueQuality;
 }
 
 const RPMS = STANDARD_VISCOQC_RPMS;
@@ -89,17 +94,19 @@ function extractScanConditionTag(scan: ViscoQcScan): string | null {
   const combined = `${m} ${s}`.toLowerCase();
 
   if (/\bunstirred\b|_unstirred|-unstirred/i.test(combined)) {
-    if (/7[\s-]?d(?:ay)?/i.test(combined)) return "7d Unstirred";
-    if (/48[\s-]?h/i.test(combined)) return "48h Unstirred";
-    if (/24[\s-]?h/i.test(combined)) return "24h Unstirred";
+    const dayMatch = combined.match(/(\d+)\s*[-\s]?d(?:ay)?/i);
+    if (dayMatch) return `${dayMatch[1]}d Unstirred`;
+    const hrMatch = combined.match(/(\d+)\s*[-\s]?h(?:r|our)?/i);
+    if (hrMatch) return `${hrMatch[1]}h Unstirred`;
     return "Unstirred";
   }
   if (/\bstirred\b|_stirred|-stirred/i.test(combined)) {
-    if (/7[\s-]?d(?:ay)?/i.test(combined)) return "7d Stirred";
+    const dayMatch = combined.match(/(\d+)\s*[-\s]?d(?:ay)?/i);
+    if (dayMatch) return `${dayMatch[1]}d Stirred`;
     if (/recovery/i.test(combined)) return "Stirred Recovery";
     return "Stirred";
   }
-  if (/day[\s-]?0|initial/i.test(m)) {
+  if (/day[\s-]?0|initial|lab scan\s+\d+\s+mcb/i.test(combined)) {
     return "Day 0 Baseline";
   }
 
@@ -159,6 +166,7 @@ export default function RawMaterialViscoComparePanel({
   const [selectedTemps, setSelectedTemps] = useState<TempViewSelection[]>(["AS_IS"]);
   const [tempDraft, setTempDraft] = useState<string>("");
   const [showAllValues, setShowAllValues] = useState<boolean>(false);
+  const [showLinesDrawer, setShowLinesDrawer] = useState<boolean>(false);
   const [hoverRpm, setHoverRpm] = useState<number | null>(null);
   const [helpTopic, setHelpTopic] = useState<RheologyHelpTopic | null>(null);
 
@@ -233,18 +241,22 @@ export default function RawMaterialViscoComparePanel({
       .map((item) => {
         const key = `rm:${item._id || item.slug}`;
         const scanCount = collectRawMaterialBatchScans(item).length;
+        const dispCode = formatPigmentDisplayCode({ code: item.code, name: item.name });
         return {
           key,
-          label: `[Raw Material] ${item.code} — ${item.name} (${scanCount} ${scanCount === 1 ? "scan" : "scans"})`,
+          label: `[Raw Material] ${dispCode}${dispCode !== item.code ? ` (${item.code})` : ""} — ${item.name} (${scanCount} ${scanCount === 1 ? "scan" : "scans"})`,
         };
       });
 
     const commOpts = fetchedCommercials
       .filter((cc) => cc.viscoScans?.some((s) => s.points?.some((p) => p.viscMpas != null)))
-      .map((cc) => ({
-        key: `mkt:${cc._id || cc.slug}`,
-        label: `[Market POS] ${cc.brand} ${cc.code} (${cc.pigmentIndex || cc.colorFamily}) · ${cc.viscoScans.length} scans`,
-      }));
+      .map((cc) => {
+        const pIdx = normalizePigmentIndex(cc.pigmentIndex);
+        return {
+          key: `mkt:${cc._id || cc.slug}`,
+          label: `[Market POS] ${pIdx ? `${pIdx} · ${cc.brand} ${cc.code}` : `${cc.brand} ${cc.code} (${cc.colorFamily})`} · ${cc.viscoScans.length} scans`,
+        };
+      });
 
     const expOpts = allExperiments
       .filter((rec) => collectExperimentBatchScans(rec, "all").length > 0)
@@ -269,6 +281,7 @@ export default function RawMaterialViscoComparePanel({
   const allCurves = useMemo<CurveEntry[]>(() => {
     const entries: CurveEntry[] = [];
     let batchIdx = 0;
+    const usedFamilyCounts = new Map<string, number>();
 
     const pushRawMaterial = (item: RawMaterialRecord, overlayKey?: string) => {
       const matKey = item._id || item.slug;
@@ -298,7 +311,15 @@ export default function RawMaterialViscoComparePanel({
       });
 
       scansByBatch.forEach(({ resolvedBatchNo, list }, batchKey) => {
-        const family = BATCH_HUE_FAMILIES[batchIdx++ % BATCH_HUE_FAMILIES.length];
+        const family = resolvePigmentHueFamily(
+          {
+            code: item.code,
+            name: item.name,
+            category: item.category,
+          },
+          batchIdx++,
+          usedFamilyCounts
+        );
         const expandedItems: Array<{
           entry: (typeof rawScans)[number];
           exp: ReturnType<typeof expandScanForSelectedTemps>[number];
@@ -310,11 +331,26 @@ export default function RawMaterialViscoComparePanel({
           });
         });
 
+        const conditionPeerScans = list.map((x) => x.scan);
         expandedItems.forEach(({ entry, exp }, variantIdx) => {
           const sc = exp.scan;
+          const displayCode = formatPigmentDisplayCode({ code: item.code, name: item.name });
+          const origCodeHint = displayCode !== item.code ? `${item.code} · ` : "";
           const dateTag = formatCompactScanDate(sc.capturedAt, item.receivedDate, sc.measuredAt || "Current");
           const timeTag = formatCompactScanTime(sc.capturedAt);
           const conditionTag = extractScanConditionTag(sc);
+          const sameGroupPeers = list
+            .filter((x) => {
+              const d = formatCompactScanDate(x.scan.capturedAt, item.receivedDate, x.scan.measuredAt || "Current");
+              const cond = extractScanConditionTag(x.scan);
+              const tDiff = Math.abs((x.scan.tempC ?? 25) - (entry.scan.tempC ?? 25));
+              return d === dateTag && cond === conditionTag && tDiff <= 1.5;
+            })
+            .map((x) => x.scan);
+          const torqueQuality = assessScanTorqueQuality(
+            entry.scan,
+            sameGroupPeers.length > 0 ? sameGroupPeers : conditionPeerScans
+          );
           const shade = getBatchGradientShade(family, variantIdx, expandedItems.length);
           const stageHint = sc.sampleUid ? `UID ${sc.sampleUid}` : entry.isHistorical ? `Day` : null;
           const tSuffix = exp.tempSel === "AS_IS" ? "asis" : `${exp.tempSel}c`;
@@ -325,20 +361,20 @@ export default function RawMaterialViscoComparePanel({
             materialId: overlayKey || matKey,
             overlayKey,
             batchTitle: resolvedBatchNo && resolvedBatchNo !== item.code
-              ? `${item.code} · Batch ${resolvedBatchNo}`
-              : item.code,
-            code: item.code,
+              ? `${displayCode} · ${resolvedBatchNo}`
+              : displayCode,
+            code: displayCode,
             lotNumber: resolvedBatchNo,
             category: item.category,
             dateTag,
             timeTag,
             conditionTag,
             label: exp.isProjected
-              ? `${resolvedBatchNo || item.code}${conditionTag ? ` · ${conditionTag}` : ""} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
-              : `${item.code} (${dateTag}${conditionTag ? ` · ${conditionTag}` : ""}${stageHint ? ` · ${stageHint}` : ""} · ${exp.tempTagShort})`,
+              ? `${displayCode}${conditionTag ? ` · ${conditionTag}` : ""} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
+              : `${displayCode} (${dateTag}${conditionTag ? ` · ${conditionTag}` : ""}${stageHint ? ` · ${stageHint}` : ""} · ${exp.tempTagShort})`,
             subLabel: exp.isProjected
-              ? `${resolvedBatchNo || item.code}${conditionTag ? ` · ${conditionTag}` : ""} · @${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Calibrated" : "Est."} from ${exp.measuredTempC}°C)`
-              : `${conditionTag ? `${conditionTag} · ` : ""}${sc.sampleName ? `"${sc.sampleName}" · ` : ""}${sc.spindle} · ${exp.tempTagShort}${resolvedBatchNo ? ` · Batch ${resolvedBatchNo}` : ""} · ${sc.capturedAt || sc.measuredAt || dateTag}`,
+              ? `${origCodeHint}${resolvedBatchNo || item.code}${conditionTag ? ` · ${conditionTag}` : ""} · @${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Calibrated" : "Est."} from ${exp.measuredTempC}°C)`
+              : `${origCodeHint}${conditionTag ? `${conditionTag} · ` : ""}${sc.sampleName ? `"${sc.sampleName}" · ` : ""}${sc.spindle} · ${exp.tempTagShort}${resolvedBatchNo ? ` · ${resolvedBatchNo}` : ""} · ${sc.capturedAt || sc.measuredAt || dateTag}`,
             isHistorical: entry.isHistorical,
             isProjectedTemp: exp.isProjected,
             tempTagShort: exp.tempTagShort,
@@ -354,6 +390,7 @@ export default function RawMaterialViscoComparePanel({
             strokeWidth: !entry.isHistorical && !exp.isProjected ? 2.6 : shade.strokeWidth,
             family,
             sortMs: extractScanSortMs(sc, item.receivedDate, entry.order),
+            torqueQuality,
           });
         });
       });
@@ -390,9 +427,17 @@ export default function RawMaterialViscoComparePanel({
         if (expScans.length === 0) return;
 
         const isCommercial = rec.targetScope === "commercial-benchmark";
-        const family = isCommercial
-          ? COMMERCIAL_HUE_FAMILY
-          : BATCH_HUE_FAMILIES[batchIdx++ % BATCH_HUE_FAMILIES.length];
+        const family = resolvePigmentHueFamily(
+          {
+            code: rec.batchCode,
+            name: rec.title,
+            pigmentIndex: rec.pasteCode,
+            isExtender: rec.targetScope === "master-extender-base" || rec.pasteId === "MASTER-BASE",
+          },
+          batchIdx++,
+          usedFamilyCounts
+        );
+        void isCommercial;
         const expSg = rec.outputs?.measuredSg ?? rec.expandedWeights?.theoreticalSg ?? null;
         const bKey = `${ovKey}::batch:${rec.batchCode}`;
 
@@ -419,12 +464,17 @@ export default function RawMaterialViscoComparePanel({
             rec.batchCode;
           const tSuffix = exp.tempSel === "AS_IS" ? "asis" : `${exp.tempSel}c`;
 
+          const expPasteDisp = formatPigmentDisplayCode({ code: rec.pasteCode, name: rec.title });
+          const expTorqueQuality = assessScanTorqueQuality(
+            entry.scan,
+            expScans.filter((x) => x.stageTag === entry.stageTag).map((x) => x.scan)
+          );
           entries.push({
             id: `${bKey}::${entry.keySuffix}::${tSuffix}`,
             batchKey: bKey,
             materialId: ovKey,
             overlayKey: ovKey,
-            batchTitle: `${rec.batchCode} (${rec.pasteCode})`,
+            batchTitle: `${rec.batchCode} (${expPasteDisp})`,
             code: rec.batchCode,
             lotNumber: resolvedBatchNo,
             category: isCommercial ? "Commercial Ref" : "Lab Experiment",
@@ -452,6 +502,7 @@ export default function RawMaterialViscoComparePanel({
             strokeWidth: !entry.isHistorical && !exp.isProjected ? 2.6 : shade.strokeWidth,
             family,
             sortMs: extractScanSortMs(sc, entry.rawDate, entry.order),
+            torqueQuality: expTorqueQuality,
           });
         });
       } else if (ovKey.startsWith("mkt:")) {
@@ -463,7 +514,16 @@ export default function RawMaterialViscoComparePanel({
         );
         if (mScans.length === 0) return;
 
-        const family = COMMERCIAL_HUE_FAMILY;
+        const family = resolvePigmentHueFamily(
+          {
+            code: cc.code,
+            name: cc.productName,
+            pigmentIndex: cc.pigmentIndex,
+            colorFamily: cc.colorFamily,
+          },
+          batchIdx++,
+          usedFamilyCounts
+        );
         const bKey = `${ovKey}::batch:${cc.batchNumber || cc.code}`;
         const expandedItems: Array<{ sc: ViscoQcScan; sIdx: number; exp: ReturnType<typeof expandScanForSelectedTemps>[number] }> = [];
         mScans.forEach((sc, sIdx) => {
@@ -478,6 +538,8 @@ export default function RawMaterialViscoComparePanel({
           const timeTag = formatCompactScanTime(outSc.capturedAt);
           const shade = getBatchGradientShade(family, variantIdx, expandedItems.length);
           const resolvedBatchNo = outSc.batchNo || cc.batchNumber || cc.code;
+          const mktPigment = normalizePigmentIndex(cc.pigmentIndex);
+          const mktDisplayCode = mktPigment ? `${mktPigment} (${cc.brand.split(" ")[0]})` : cc.code;
           const tSuffix = exp.tempSel === "AS_IS" ? "asis" : `${exp.tempSel}c`;
 
           entries.push({
@@ -485,17 +547,17 @@ export default function RawMaterialViscoComparePanel({
             batchKey: bKey,
             materialId: ovKey,
             overlayKey: ovKey,
-            batchTitle: `${cc.brand} ${cc.code}`,
-            code: cc.code,
+            batchTitle: `${cc.brand} ${mktPigment || cc.code}`,
+            code: mktDisplayCode,
             lotNumber: resolvedBatchNo,
             category: "Commercial POS",
             dateTag,
             timeTag,
             conditionTag: extractScanConditionTag(outSc),
             label: exp.isProjected
-              ? `${resolvedBatchNo} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
-              : `${cc.code} (${dateTag} · ${exp.tempTagShort})`,
-            subLabel: `${cc.brand} ${cc.productName} · ${outSc.spindle} · ${exp.tempTagShort}`,
+              ? `${mktDisplayCode} · ${exp.targetTempC}°C (${exp.mode === "calibrated" ? "Cal" : "Est"})`
+              : `${mktDisplayCode} (${dateTag} · ${exp.tempTagShort})`,
+            subLabel: `${cc.brand} ${cc.productName} (${cc.code}) · ${outSc.spindle} · ${exp.tempTagShort}`,
             isHistorical: sIdx < mScans.length - 1,
             isProjectedTemp: exp.isProjected,
             tempTagShort: exp.tempTagShort,
@@ -511,6 +573,10 @@ export default function RawMaterialViscoComparePanel({
             strokeWidth: !exp.isProjected && sIdx === mScans.length - 1 ? 2.6 : shade.strokeWidth,
             family,
             sortMs: extractScanSortMs(outSc, cc.acquiredDate, sIdx),
+            torqueQuality: assessScanTorqueQuality(
+              sc,
+              mScans.filter((x) => Math.abs((x.tempC ?? 25) - (sc.tempC ?? 25)) <= 1.5)
+            ),
           });
         });
       }
@@ -558,6 +624,8 @@ export default function RawMaterialViscoComparePanel({
   const [selectedBatchKeys, setSelectedBatchKeys] = useState<string[]>([]);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [baselineId, setBaselineId] = useState<string>("");
+  const [focusedCurveId, setFocusedCurveId] = useState<string | null>(null);
+  const [soloCurveId, setSoloCurveId] = useState<string | null>(null);
 
   useEffect(() => {
     setSelectedBatchKeys((prev) => {
@@ -579,8 +647,11 @@ export default function RawMaterialViscoComparePanel({
     );
     setBaselineId((prev) => {
       if (prev && allCurves.some((c) => c.id === prev)) return prev;
-      const firstAsIs = allCurves.find((c) => !c.isProjectedTemp);
-      return firstAsIs?.id || allCurves[0]?.id || "";
+      const bestAsIs =
+        allCurves.find((c) => !c.isProjectedTemp && c.torqueQuality.level === "best") ||
+        allCurves.find((c) => !c.isProjectedTemp && c.torqueQuality.level !== "warn") ||
+        allCurves.find((c) => !c.isProjectedTemp);
+      return bestAsIs?.id || allCurves[0]?.id || "";
     });
   }, [allCurves, selectedBatchKeys]);
 
@@ -588,6 +659,19 @@ export default function RawMaterialViscoComparePanel({
     () => allCurves.filter((c) => selectedIds.includes(c.id)),
     [allCurves, selectedIds]
   );
+
+  const effectiveSoloId =
+    soloCurveId && activeCurves.some((c) => c.id === soloCurveId) ? soloCurveId : null;
+
+  const displayedCurves = useMemo(
+    () => (effectiveSoloId ? activeCurves.filter((c) => c.id === effectiveSoloId) : activeCurves),
+    [activeCurves, effectiveSoloId]
+  );
+
+  const effectiveFocusedId =
+    !effectiveSoloId && focusedCurveId && displayedCurves.some((c) => c.id === focusedCurveId)
+      ? focusedCurveId
+      : null;
 
   const baselineCurve = useMemo(
     () => allCurves.find((c) => c.id === baselineId) || activeCurves[0] || null,
@@ -629,20 +713,20 @@ export default function RawMaterialViscoComparePanel({
     );
   }
 
-  // SVG Geometry with extra wide right margin so full Date + Spindle + Temp + Batch # + Time fits cleanly
-  const W = 1080;
-  const H = 335;
+  // SVG Geometry with biology-diagram callout gutter + right text area
+  const W = 1120;
+  const H = 390;
   const PAD_L = 66;
-  const PAD_R = 355;
-  const PAD_T = 24;
-  const PAD_B = 40;
+  const PAD_R = 405;
+  const PAD_T = 22;
+  const PAD_B = 42;
   const plotW = W - PAD_L - PAD_R;
   const plotH = H - PAD_T - PAD_B;
 
   const effectiveScale = metric === "deviation" || metric === "torque" ? "linear" : scaleMode;
 
   const allVals: number[] = [];
-  activeCurves.forEach((c) => {
+  displayedCurves.forEach((c) => {
     RPMS.forEach((rpm) => {
       const v = getScanValue(c.scan, rpm, metric, c.measuredSg, baselineCurve?.scan);
       if (v != null && Number.isFinite(v)) allVals.push(v);
@@ -1016,73 +1100,113 @@ export default function RawMaterialViscoComparePanel({
         </div>
       )}
 
-      {/* Batch Toggle Buttons + Curve Readings Selector + Baseline Dropdown */}
-      <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 space-y-2">
-        {uniqueBatchButtons.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pb-1.5 border-b border-slate-200/80">
-            <span className="text-[10px] font-bold uppercase text-slate-500 mr-1">
-              Batches (Batch # / Active Lot — Toggle On/Off):
-            </span>
-            {uniqueBatchButtons.map((b) => {
-              const active = selectedBatchKeys.includes(b.batchKey);
-              return (
-                <span key={b.batchKey} className="inline-flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => toggleBatchButton(b.batchKey)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold cursor-pointer transition ${
-                      active
-                        ? "bg-white text-slate-900 shadow-xs"
-                        : "bg-slate-100 text-slate-400 border-slate-200 opacity-70 hover:opacity-100"
-                    }`}
-                    style={active ? { borderColor: b.baseColor } : undefined}
-                  >
-                    <span
-                      className="w-5 h-2 rounded-full shrink-0"
-                      style={{
-                        background: `linear-gradient(to right, ${b.lightShade}, ${b.darkShade})`,
-                      }}
-                    />
-                    <span className="font-mono">
-                      Batch {b.lotNumber || b.batchTitle}
-                    </span>
-                    <span className="font-normal text-[10px] text-slate-500">
-                      ({b.code} · {b.count} {b.count === 1 ? "line" : "lines"})
-                    </span>
-                    {active && <Check className="w-3 h-3 text-emerald-700" />}
-                  </button>
-                  {b.overlayKey && (
-                    <button
-                      type="button"
-                      onClick={() => removeOverlay(b.overlayKey!)}
-                      title={`Remove ${b.batchTitle} overlay`}
-                      className="ml-0.5 p-0.5 rounded-full hover:bg-rose-100 text-rose-600 cursor-pointer"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                </span>
-              );
-            })}
-          </div>
-        )}
-
+      {/* Compact Batch & Line Controls (Batches + Baseline + Collapsible Lines Drawer) */}
+      <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-bold uppercase text-slate-500 mr-1">
-              Plotted Lines ({selectedTemps.length} temp{selectedTemps.length > 1 ? "s" : ""}):
-            </span>
+            {uniqueBatchButtons.length > 0 && (
+              <>
+                <span className="text-[10px] font-bold uppercase text-slate-500 mr-0.5">
+                  Batches:
+                </span>
+                {uniqueBatchButtons.map((b) => {
+                  const active = selectedBatchKeys.includes(b.batchKey);
+                  return (
+                    <span key={b.batchKey} className="inline-flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleBatchButton(b.batchKey)}
+                        title={`Batch: ${b.lotNumber || b.batchTitle}`}
+                        className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10.5px] font-bold cursor-pointer transition ${
+                          active
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "bg-slate-100 text-slate-400 border-slate-200 opacity-70 hover:opacity-100"
+                        }`}
+                        style={active ? { borderColor: b.baseColor } : undefined}
+                      >
+                        <span
+                          className="w-3.5 h-2 rounded-full shrink-0"
+                          style={{
+                            background: `linear-gradient(to right, ${b.lightShade}, ${b.darkShade})`,
+                          }}
+                        />
+                        <span>{b.code}</span>
+                        <span className="font-normal text-[10px] text-slate-500">({b.count})</span>
+                        {active && <Check className="w-2.5 h-2.5 text-emerald-700" />}
+                      </button>
+                      {b.overlayKey && (
+                        <button
+                          type="button"
+                          onClick={() => removeOverlay(b.overlayKey!)}
+                          title={`Remove ${b.batchTitle} overlay`}
+                          className="ml-0.5 p-0.5 rounded-full hover:bg-rose-100 text-rose-600 cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </span>
+                  );
+                })}
+              </>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLinesDrawer((v) => !v)}
+              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[10.5px] font-bold cursor-pointer transition ${
+                showLinesDrawer
+                  ? "bg-indigo-700 text-white border-indigo-700"
+                  : "bg-white hover:bg-slate-100 text-slate-700 border-slate-300"
+              }`}
+              title="Toggle individual plotted curves on/off"
+            >
+              <span>
+                Lines ({activeCurves.length}/{allCurves.filter((c) => selectedBatchKeys.includes(c.batchKey)).length})
+              </span>
+              {showLinesDrawer ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+            </button>
+
+            <label className="inline-flex items-center gap-1 text-[10.5px] font-semibold text-slate-700">
+              <span>Baseline:</span>
+              <select
+                value={baselineCurve?.id || ""}
+                onChange={(e) => setBaselineId(e.target.value)}
+                className="border border-slate-300 rounded-md px-1.5 py-0.5 bg-white font-semibold max-w-[230px]"
+              >
+                {allCurves.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.torqueQuality.level === "warn" ? "? " : c.torqueQuality.level === "best" ? "✓ " : ""}
+                    {c.code} · {c.dateTag.replace(/\s+20\d{2}$/, "")}
+                    {c.conditionTag ? ` · ${c.conditionTag}` : ""} ({c.scan.spindle} {c.scan.tempC ?? "?"}°C · Tq {c.torqueQuality.tqRangeLabel})
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {showLinesDrawer && (
+          <div className="flex flex-wrap items-center gap-1 pt-1.5 border-t border-slate-200/80">
             {allCurves
               .filter((c) => selectedBatchKeys.includes(c.batchKey))
               .map((c) => {
                 const active = selectedIds.includes(c.id);
+                const isSingleBatchView = uniqueBatchButtons.length === 1;
+                const compactT = c.isProjectedTemp
+                  ? `${c.scan.tempC}°C`
+                  : `${c.scan.tempC ?? "?"}°C`;
+                const pillText = isSingleBatchView
+                  ? `${c.dateTag.replace(/\s+20\d{2}$/, "")}${c.conditionTag ? ` · ${c.conditionTag}` : ""} · ${compactT}`
+                  : `${c.code} · ${c.dateTag.replace(/\s+20\d{2}$/, "")}${c.conditionTag ? ` · ${c.conditionTag}` : ""} · ${compactT}`;
                 return (
                   <button
                     key={c.id}
                     type="button"
                     onClick={() => toggleCurve(c.id)}
                     title={c.subLabel}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-semibold border cursor-pointer transition ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border cursor-pointer transition ${
                       active
                         ? "bg-white text-slate-900 shadow-xs"
                         : "bg-slate-100 text-slate-400 border-slate-200 opacity-70 hover:opacity-100"
@@ -1093,33 +1217,79 @@ export default function RawMaterialViscoComparePanel({
                       className="w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: c.color }}
                     />
-                    <span>{c.label}</span>
-                    {active && <Check className="w-3 h-3 text-emerald-700" />}
+                    <span>{pillText}</span>
+                    {c.torqueQuality.level === "best" && (
+                      <span
+                        title={c.torqueQuality.reason}
+                        className="px-1 rounded bg-emerald-100 text-emerald-800 text-[9px] font-bold"
+                      >
+                        ✓ Best Tq
+                      </span>
+                    )}
+                    {c.torqueQuality.level === "warn" && (
+                      <span
+                        title={c.torqueQuality.reason}
+                        className="inline-flex items-center gap-0.5 text-[9px] font-bold text-red-700"
+                      >
+                        <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-red-600 text-white font-black text-[8.5px] leading-none">
+                          ?
+                        </span>
+                        {c.torqueQuality.badgeText.replace(/\s*\(.*\)$/, "")}
+                      </span>
+                    )}
+                    {active && <Check className="w-2.5 h-2.5 text-emerald-700" />}
                   </button>
                 );
               })}
           </div>
-
-          <label className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
-            <span>Baseline (0% Ref):</span>
-            <select
-              value={baselineCurve?.id || ""}
-              onChange={(e) => setBaselineId(e.target.value)}
-              className="border border-slate-300 rounded-md px-2 py-1 bg-white font-semibold"
-            >
-              {allCurves.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label} · {c.scan.spindle}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+        )}
       </div>
+
+      {effectiveSoloId && displayedCurves[0] && (
+        <div className="px-4 py-1.5 bg-indigo-50 border-b border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2 text-indigo-950">
+            <span className="px-1.5 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-bold">
+              SOLO 1 LINE
+            </span>
+            <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: displayedCurves[0].color }} />
+            <span className="font-bold">{displayedCurves[0].label}</span>
+            <span className="text-indigo-700 font-mono text-[10.5px]">
+              ({displayedCurves[0].scan.spindle} · Tq {displayedCurves[0].torqueQuality.tqRangeLabel})
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setSoloCurveId(null)}
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900 font-bold cursor-pointer"
+          >
+            <X className="w-3 h-3" /> Show All Lines ({activeCurves.length})
+          </button>
+        </div>
+      )}
 
       {/* Multi-Line SVG Plot */}
       <div className="p-3 bg-white overflow-x-auto">
-        <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[760px] h-auto select-none">
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full min-w-[760px] h-auto select-none"
+          onMouseMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            if (!rect.width) return;
+            const svgX = ((e.clientX - rect.left) / rect.width) * W;
+            if (svgX < PAD_L - 18 || svgX > PAD_L + plotW + 18) {
+              if (hoverRpm !== null) setHoverRpm(null);
+              return;
+            }
+            const frac = Math.max(0, Math.min(1, (svgX - PAD_L) / Math.max(1, plotW)));
+            const idx = Math.min(RPMS.length - 1, Math.max(0, Math.round(frac * (RPMS.length - 1))));
+            const nextRpm = RPMS[idx];
+            if (hoverRpm !== nextRpm) setHoverRpm(nextRpm);
+          }}
+          onMouseLeave={() => {
+            setHoverRpm(null);
+            setFocusedCurveId(null);
+          }}
+        >
           {metric === "deviation" && (
             <rect
               x={PAD_L}
@@ -1221,12 +1391,25 @@ export default function RawMaterialViscoComparePanel({
             fill="#64748b"
             fontWeight="600"
           >
-            ViscoQC 300 Speed (rpm) — Light shade = earlier reading, Dark shade = latest reading in same batch
+            {uniqueBatchButtons.length === 1
+              ? "ViscoQC 300 Speed (rpm) — Single Material Gradient (Light = Earlier, Dark = Newer) · Dotted = Baseline · Dashed = Unstirred · Solid = Stirred"
+              : "ViscoQC 300 Speed (rpm) — True Pigment Color per Material · Light shade = earlier, Dark shade = latest"}
           </text>
 
-          {/* Plotted Curves + In-Chart Hover Pills + Collision-Free End Labels */}
+          {/* Plotted Curves + In-Chart Hover Pills + Biology-Diagram Elbow Callouts */}
+          <rect
+            x={PAD_L - 18}
+            y={PAD_T - 6}
+            width={plotW + 36}
+            height={plotH + 12}
+            fill="transparent"
+            className="cursor-crosshair"
+            onMouseEnter={() => setFocusedCurveId(null)}
+          />
           {(() => {
-            const rawEnds = activeCurves
+            const singleBatchView = uniqueBatchButtons.length === 1;
+
+            const rawEnds = displayedCurves
               .map((c) => {
                 const pts: { idx: number; rpm: number; val: number; x: number; y: number }[] = [];
                 RPMS.forEach((rpm, idx) => {
@@ -1236,37 +1419,111 @@ export default function RawMaterialViscoComparePanel({
                   }
                 });
                 const lastPt = pts[pts.length - 1];
-                return { c, pts, lastPt, labelY: lastPt ? lastPt.y : PAD_T };
+                const isUnstirred = /unstirred/i.test(c.conditionTag || "");
+                const isStirred = /stirred/i.test(c.conditionTag || "") && !isUnstirred;
+                const isBaseStage = /baseline|day 0/i.test(c.conditionTag || "");
+
+                // Keep true single-color batch gradient (e.g. Steel-Slate for Extenders),
+                // using clean stroke patterns & dot fills to separate Baseline / Unstirred / Stirred
+                const strokeColor = c.color;
+                let dash: string | undefined = c.isProjectedTemp
+                  ? "4 2"
+                  : c.isHistorical
+                    ? "5 3"
+                    : c.isOverlay
+                      ? "7 2"
+                      : undefined;
+                let strokeW = c.strokeWidth;
+                let isHollowDot = c.isHistorical || c.isProjectedTemp;
+
+                if (singleBatchView && !c.isProjectedTemp && (isUnstirred || isStirred || isBaseStage)) {
+                  if (isBaseStage) {
+                    dash = "3 3";
+                    strokeW = 2.0;
+                    isHollowDot = true;
+                  } else if (isUnstirred) {
+                    dash = "7 3";
+                    strokeW = Math.max(2.1, c.strokeWidth);
+                    isHollowDot = true;
+                  } else if (isStirred) {
+                    dash = undefined;
+                    strokeW = Math.max(2.4, c.strokeWidth);
+                    isHollowDot = false;
+                  }
+                }
+
+                return {
+                  c,
+                  pts,
+                  lastPt,
+                  strokeColor,
+                  dash,
+                  strokeW,
+                  isHollowDot,
+                };
               })
               .filter((e) => e.pts.length > 0 && e.lastPt);
 
-            const sorted = [...rawEnds].sort((a, b) => a.labelY - b.labelY);
-            for (let i = 1; i < sorted.length; i++) {
-              const requiredGap = sorted[i - 1].c.isProjectedTemp ? 14 : 23;
-              if (sorted[i].labelY - sorted[i - 1].labelY < requiredGap) {
-                sorted[i].labelY = sorted[i - 1].labelY + requiredGap;
+            const callouts = computeCalloutLayouts(
+              rawEnds.map((e) => ({
+                rawX: e.lastPt.x,
+                rawY: e.lastPt.y,
+                isCompact: e.c.isProjectedTemp,
+              })),
+              {
+                minY: PAD_T + 10,
+                maxY: H - PAD_B + 12,
+                plotRight: W - PAD_R,
+                gutterWidth: 52,
               }
-            }
+            );
 
-            return rawEnds.map(({ c, pts, lastPt, labelY }, curveIdx) => {
+            return rawEnds.map(({ c, pts, lastPt, strokeColor, dash, strokeW, isHollowDot }, curveIdx) => {
+              const layout = callouts[curveIdx];
+              const labelY = layout ? layout.labelY : lastPt.y;
               const pathD = pts.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
-              const formattedEnd =
+              const formattedEndVal =
                 metric === "deviation"
                   ? `${lastPt.val > 0 ? `+${lastPt.val}` : lastPt.val}%`
                   : metric === "torque"
                   ? `${lastPt.val}%`
                   : `${lastPt.val.toLocaleString()}${unitSuffix}`;
+              const formattedEnd =
+                lastPt.rpm < 100
+                  ? `${formattedEndVal} @${lastPt.rpm} (>>>)`
+                  : formattedEndVal;
+              const compactDate = c.dateTag.replace(/\s+20\d{2}$/, "");
+              const isFocused = effectiveFocusedId === c.id;
+              const isSolo = effectiveSoloId === c.id || displayedCurves.length === 1;
+              const curveOpacity = effectiveFocusedId ? (isFocused ? 1 : 0.14) : 1;
+              const activeStrokeW = isFocused || isSolo ? Math.max(strokeW, 2.8) : strokeW;
+              const showCurveValues = showAllValues || isFocused || isSolo;
 
               return (
-                <g key={c.id} pointerEvents="none">
+                <g
+                  key={c.id}
+                  opacity={curveOpacity}
+                  className="cursor-pointer"
+                  onMouseEnter={() => setFocusedCurveId(c.id)}
+                  onMouseLeave={() => setFocusedCurveId((prev) => (prev === c.id ? null : prev))}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSoloCurveId((prev) => (prev === c.id ? null : c.id));
+                    setFocusedCurveId(null);
+                  }}
+                >
                   <path
                     d={pathD}
                     fill="none"
-                    stroke={c.color}
-                    strokeWidth={c.strokeWidth}
-                    strokeDasharray={
-                      c.isProjectedTemp ? "4 2" : c.isHistorical ? "5 3" : c.isOverlay ? "7 2" : undefined
-                    }
+                    stroke="transparent"
+                    strokeWidth={14}
+                  />
+                  <path
+                    d={pathD}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth={activeStrokeW}
+                    strokeDasharray={dash}
                   />
                   {pts.map((p) => {
                     const isHovPt = hoverRpm === p.rpm;
@@ -1297,16 +1554,17 @@ export default function RawMaterialViscoComparePanel({
 
                     return (
                       <g key={p.rpm}>
+                        <circle cx={p.x} cy={p.y} r={9} fill="transparent" />
                         <circle
                           cx={p.x}
                           cy={p.y}
-                          r={isHovPt ? 5.2 : 3.3}
-                          fill={c.isHistorical || c.isProjectedTemp ? "#ffffff" : c.color}
-                          stroke={c.color}
-                          strokeWidth={isHovPt ? 2.2 : 1.6}
+                          r={isHovPt ? 5.2 : isFocused ? 4 : 3.3}
+                          fill={isHollowDot ? "#ffffff" : strokeColor}
+                          stroke={strokeColor}
+                          strokeWidth={isHovPt ? 2.2 : 1.7}
                         />
-                        {(isHovPt && activeCurves.length === 1) || showAllValues ? (
-                          <g>
+                        {(isHovPt && (displayedCurves.length === 1 || isFocused)) || showCurveValues ? (
+                          <g pointerEvents="none">
                             <rect
                               x={pillX}
                               y={pillY}
@@ -1314,9 +1572,9 @@ export default function RawMaterialViscoComparePanel({
                               height={pillH}
                               rx={isHovPt ? 4 : 3}
                               fill="#ffffff"
-                              fillOpacity={isHovPt ? 1 : 0.92}
-                              stroke={c.color}
-                              strokeOpacity={isHovPt ? 1 : 0.55}
+                              fillOpacity={isHovPt ? 1 : 0.94}
+                              stroke={strokeColor}
+                              strokeOpacity={isHovPt ? 1 : 0.65}
                               strokeWidth={isHovPt ? 1.3 : 0.9}
                             />
                             <text
@@ -1326,7 +1584,7 @@ export default function RawMaterialViscoComparePanel({
                               fontSize={isHovPt ? "9.2" : "8.2"}
                               fontFamily="monospace"
                               fontWeight="700"
-                              fill={c.color}
+                              fill={strokeColor}
                             >
                               {badgeText}
                             </text>
@@ -1335,58 +1593,106 @@ export default function RawMaterialViscoComparePanel({
                       </g>
                     );
                   })}
-                  <line
-                    x1={lastPt.x + 4}
-                    y1={lastPt.y}
-                    x2={W - PAD_R + 10}
-                    y2={labelY}
-                    stroke={c.color}
-                    strokeWidth={1}
-                    opacity={0.7}
+                  <rect
+                    x={layout.textX - 4}
+                    y={labelY - 12}
+                    width={PAD_R - 20}
+                    height={25}
+                    fill="transparent"
                   />
+                  <polyline
+                    points={layout.pointsAttr}
+                    fill="none"
+                    stroke={strokeColor}
+                    strokeWidth={1.25}
+                    strokeDasharray={dash ? "3 2" : undefined}
+                    opacity={0.85}
+                  />
+                  <circle cx={layout.anchorX} cy={labelY} r={2.3} fill={strokeColor} />
                   {c.isProjectedTemp ? (
                     <text
-                      x={W - PAD_R + 13}
+                      x={layout.textX}
                       y={labelY + 3}
                       fontSize="9.2"
                       fontWeight="700"
-                      fill={c.color}
+                      fill={strokeColor}
                     >
-                      {c.lotNumber || c.code}
-                      {c.conditionTag ? ` · ${c.conditionTag}` : ""} · {c.scan.tempC}°C (
+                      {singleBatchView ? "" : `${c.code} · `}
+                      {c.conditionTag ? `${c.conditionTag} · ` : ""}{c.scan.tempC}°C (
                       {c.thermalMode === "calibrated" ? "Cal" : "Est"}) · {formattedEnd}
                     </text>
                   ) : (
-                    <text
-                      x={W - PAD_R + 13}
-                      y={labelY - 1}
-                      fontSize="9.5"
-                      fontWeight="700"
-                      fill={c.color}
-                    >
-                      <tspan>
-                        {c.code} · {c.dateTag}
-                        {c.conditionTag ? ` · ${c.conditionTag}` : ""} · {formattedEnd}
-                      </tspan>
-                      <tspan x={W - PAD_R + 13} dy="11" fontSize="8.5" fontWeight="600" opacity="0.88">
-                        Spindle {c.scan.spindle} · {c.tempTagShort}
-                        {c.lotNumber ? ` · Batch ${c.lotNumber}` : ""}
-                        {c.timeTag ? ` · ${c.timeTag}` : ""}
-                      </tspan>
-                    </text>
+                    <g>
+                      <title>{c.torqueQuality.reason}</title>
+                      {c.torqueQuality.level === "warn" && (
+                        <>
+                          <circle cx={layout.textX + 5.5} cy={labelY - 4.2} r={5.4} fill="#dc2626" />
+                          <text
+                            x={layout.textX + 5.5}
+                            y={labelY - 1.2}
+                            textAnchor="middle"
+                            fontSize="8.2"
+                            fontWeight="900"
+                            fill="#ffffff"
+                          >
+                            ?
+                          </text>
+                        </>
+                      )}
+                      <text
+                        x={c.torqueQuality.level === "warn" ? layout.textX + 14 : layout.textX}
+                        y={labelY - 1}
+                        fontSize="9.8"
+                        fontWeight="700"
+                        fill={strokeColor}
+                      >
+                        <tspan>
+                          {singleBatchView ? "" : `${c.code} · `}
+                          {compactDate}
+                          {c.conditionTag ? ` · ${c.conditionTag}` : ""} · {formattedEnd}
+                        </tspan>
+                        <tspan
+                          x={layout.textX}
+                          dy="11.5"
+                          fontSize="8.6"
+                          fontWeight="600"
+                          opacity="0.92"
+                        >
+                          {c.scan.spindle} · {c.tempTagShort.replace(/^As-Is \(|\)$/g, "")}
+                          {c.scan.sampleUid ? ` · UID ${c.scan.sampleUid}` : ""}
+                          {!singleBatchView && c.lotNumber ? ` · ${c.lotNumber}` : ""}
+                          {c.timeTag ? ` · ${c.timeTag}` : ""} ·{" "}
+                        </tspan>
+                        {c.torqueQuality.level === "best" && (
+                          <tspan fontSize="8.5" fontWeight="800" fill="#047857">
+                            {c.torqueQuality.svgTag}
+                          </tspan>
+                        )}
+                        {c.torqueQuality.level === "warn" && (
+                          <tspan fontSize="8.5" fontWeight="800" fill="#dc2626">
+                            {c.torqueQuality.svgTag}
+                          </tspan>
+                        )}
+                        {c.torqueQuality.level === "ok" && (
+                          <tspan fontSize="8.5" fontWeight="700" opacity="0.85">
+                            Tq {c.torqueQuality.tqRangeLabel}
+                          </tspan>
+                        )}
+                      </text>
+                    </g>
                   )}
                 </g>
               );
             });
           })()}
 
-          {/* Single Unified Sorted Tooltip Card (Zero Overlap, Zero Jitter when >= 2 curves active) */}
-          {hoverRpm != null && activeCurves.length >= 2 && (() => {
+          {/* Single Unified Sorted Tooltip Card (Zero Overlap, Zero Jitter when >= 2 curves active & none soloed/focused) */}
+          {hoverRpm != null && displayedCurves.length >= 2 && !effectiveFocusedId && (() => {
             const hoverIdx = RPMS.indexOf(hoverRpm as (typeof RPMS)[number]);
             if (hoverIdx < 0) return null;
             const hoverX = xPos(hoverIdx);
-            const singleBatchShown = new Set(activeCurves.map((c) => c.batchKey)).size === 1;
-            const rows = activeCurves
+            const singleBatchShown = new Set(displayedCurves.map((c) => c.batchKey)).size === 1;
+            const rows = displayedCurves
               .map((c) => {
                 const val = getScanValue(c.scan, hoverRpm, metric, c.measuredSg, baselineCurve?.scan);
                 const tq = c.scan.points?.find((p) => p.rpm === hoverRpm)?.torquePct;
@@ -1399,16 +1705,35 @@ export default function RawMaterialViscoComparePanel({
                 const rowLabel = singleBatchShown
                   ? c.isProjectedTemp
                     ? `${c.conditionTag ? `${c.conditionTag} · ` : ""}${c.scan.tempC}°C (${c.thermalMode === "calibrated" ? "Cal" : "Est"})`
-                    : `${c.conditionTag ? `${c.conditionTag} · ` : ""}${c.scan.tempC ?? 25}°C · ${c.dateTag}`
+                    : `${c.conditionTag ? `${c.conditionTag} · ` : ""}${c.scan.tempC ?? 25}°C (${c.dateTag.replace(/\s+20\d{2}$/, "")})`
                   : c.isProjectedTemp
-                  ? `${c.lotNumber || c.code}${c.conditionTag ? ` · ${c.conditionTag}` : ""} · ${c.scan.tempC}°C`
-                  : `${c.lotNumber || c.code}${c.conditionTag ? ` · ${c.conditionTag}` : ""} · As-Is (${c.scan.tempC ?? 25}°C)`;
-                return { c, val, tq, pctDiff, rowLabel };
+                  ? `${c.code}${c.conditionTag ? ` · ${c.conditionTag}` : ""} · ${c.scan.tempC}°C`
+                  : `${c.code}${c.conditionTag ? ` · ${c.conditionTag}` : ""} · ${c.scan.tempC ?? 25}°C`;
+                const valStr =
+                  val != null
+                    ? metric === "deviation"
+                      ? `${val > 0 ? `+${val}` : val}%`
+                      : metric === "torque"
+                      ? `${val}%`
+                      : `${val.toLocaleString()}${unitSuffix}`
+                    : "—";
+                const rightStr =
+                  valStr +
+                  (pctDiff != null && metric !== "deviation"
+                    ? ` (${pctDiff > 0 ? `+${pctDiff}` : pctDiff}%)`
+                    : "");
+                const rowColor = c.color;
+                return { c, val, tq, pctDiff, rowLabel, valStr, rightStr, rowColor };
               })
               .sort((a, b) => (b.val ?? -Infinity) - (a.val ?? -Infinity));
 
             const uniqueTqs = Array.from(new Set(rows.map((r) => r.tq).filter((x) => x != null)));
-            const cardW = singleBatchShown ? 268 : 316;
+            const maxLeftChars = Math.max(12, ...rows.map((r) => r.rowLabel.length));
+            const maxRightChars = Math.max(8, ...rows.map((r) => r.rightStr.length));
+            const cardW = Math.min(
+              plotW - 12,
+              Math.max(singleBatchShown ? 315 : 345, Math.ceil(maxLeftChars * 5.6 + maxRightChars * 5.8 + 44))
+            );
             const rowH = 15;
             const headerH = 20;
             const cardH = headerH + rows.length * rowH + 6;
@@ -1451,17 +1776,9 @@ export default function RawMaterialViscoComparePanel({
                 </text>
                 {rows.map((r, i) => {
                   const ry = cardY + headerH + 12 + i * rowH;
-                  const valStr =
-                    r.val != null
-                      ? metric === "deviation"
-                        ? `${r.val > 0 ? `+${r.val}` : r.val}%`
-                        : metric === "torque"
-                        ? `${r.val}%`
-                        : `${r.val.toLocaleString()}${unitSuffix}`
-                      : "—";
                   return (
                     <g key={r.c.id}>
-                      <circle cx={cardX + 12} cy={ry - 3} r={3.2} fill={r.c.color} />
+                      <circle cx={cardX + 12} cy={ry - 3} r={3.2} fill={r.rowColor} />
                       <text x={cardX + 20} y={ry} fontSize="9" fontWeight="600" fill="#1e293b">
                         {r.rowLabel}
                       </text>
@@ -1472,12 +1789,9 @@ export default function RawMaterialViscoComparePanel({
                         fontSize="9.2"
                         fontWeight="700"
                         fontFamily="monospace"
-                        fill={r.c.color}
+                        fill={r.rowColor}
                       >
-                        {valStr}
-                        {r.pctDiff != null && metric !== "deviation"
-                          ? ` (${r.pctDiff > 0 ? `+${r.pctDiff}` : r.pctDiff}%)`
-                          : ""}
+                        {r.rightStr}
                       </text>
                     </g>
                   );
@@ -1485,32 +1799,11 @@ export default function RawMaterialViscoComparePanel({
               </g>
             );
           })()}
-
-          <rect
-            x={PAD_L - 18}
-            y={PAD_T - 6}
-            width={plotW + 36}
-            height={plotH + 12}
-            fill="transparent"
-            className="cursor-crosshair"
-            onMouseMove={(e) => {
-              const svgEl = e.currentTarget.ownerSVGElement;
-              if (!svgEl) return;
-              const rect = svgEl.getBoundingClientRect();
-              if (!rect.width) return;
-              const svgX = ((e.clientX - rect.left) / rect.width) * W;
-              const frac = Math.max(0, Math.min(1, (svgX - PAD_L) / Math.max(1, plotW)));
-              const idx = Math.min(RPMS.length - 1, Math.max(0, Math.round(frac * (RPMS.length - 1))));
-              const nextRpm = RPMS[idx];
-              if (hoverRpm !== nextRpm) setHoverRpm(nextRpm);
-            }}
-            onMouseLeave={() => setHoverRpm(null)}
-          />
         </svg>
 
         <div
           className={`mt-2 px-3 py-2 h-[38px] rounded-lg border flex items-center gap-3 text-[11px] whitespace-nowrap overflow-x-auto transition-colors ${
-            hoverRpm != null
+            hoverRpm != null || effectiveFocusedId
               ? "bg-indigo-50 border-indigo-200 text-slate-800"
               : "bg-slate-50 border-slate-200 text-slate-500"
           }`}
@@ -1518,7 +1811,10 @@ export default function RawMaterialViscoComparePanel({
           {hoverRpm != null ? (
             <>
               <strong className="font-mono text-indigo-950">@ {hoverRpm} rpm:</strong>
-              {activeCurves.map((c) => {
+              {(effectiveFocusedId
+                ? displayedCurves.filter((c) => c.id === effectiveFocusedId)
+                : displayedCurves
+              ).map((c) => {
                 const v = getScanValue(c.scan, hoverRpm, metric, c.measuredSg, baselineCurve?.scan);
                 const dyn = c.scan.points?.find((p) => p.rpm === hoverRpm)?.viscMpas;
                 const baseDyn = baselineCurve?.scan.points?.find((p) => p.rpm === hoverRpm)?.viscMpas;
@@ -1530,10 +1826,10 @@ export default function RawMaterialViscoComparePanel({
                 const shortName = c.isProjectedTemp
                   ? singleBatch
                     ? `${c.conditionTag ? `${c.conditionTag} ` : ""}${c.scan.tempC}°C:`
-                    : `${c.lotNumber || c.code}${c.conditionTag ? ` ${c.conditionTag}` : ""} ${c.scan.tempC}°C:`
+                    : `${c.code}${c.conditionTag ? ` ${c.conditionTag}` : ""} ${c.scan.tempC}°C:`
                   : singleBatch
                   ? `${c.conditionTag ? `${c.conditionTag} ` : ""}(${c.scan.tempC ?? 25}°C):`
-                  : `${c.lotNumber || c.code}${c.conditionTag ? ` ${c.conditionTag}` : ""} (${c.scan.tempC ?? 25}°C):`;
+                  : `${c.code}${c.conditionTag ? ` ${c.conditionTag}` : ""} (${c.scan.tempC ?? 25}°C):`;
                 return (
                   <span key={c.id} className="inline-flex items-center gap-1 font-mono">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: c.color }} />
@@ -1564,9 +1860,19 @@ export default function RawMaterialViscoComparePanel({
                 );
               })}
             </>
+          ) : effectiveFocusedId ? (
+            (() => {
+              const fc = displayedCurves.find((c) => c.id === effectiveFocusedId);
+              if (!fc) return null;
+              return (
+                <span className="font-medium text-indigo-950">
+                  <strong>{fc.label}</strong> · {fc.scan.spindle} · Tq {fc.torqueQuality.tqRangeLabel} — Click line or label to lock Single-Line Solo view.
+                </span>
+              );
+            })()
           ) : (
             <span className="font-medium">
-              Hover anywhere across 10 → 100 rpm on the graph to inspect readings, torque %, and Δ% drift.
+              Hover any curve or right label to isolate 1 line · Click any line/label (or Solo below) to lock Single-Line view.
             </span>
           )}
         </div>
@@ -1636,9 +1942,23 @@ export default function RawMaterialViscoComparePanel({
               const ratio =
                 v10 != null && v100 != null && v100 > 0 ? (v10 / v100).toFixed(2) : "—";
               const isBase = baselineCurve?.id === c.id;
+              const isRowSolo = effectiveSoloId === c.id;
 
               return (
-                <tr key={c.id} className={isBase ? "bg-indigo-50/50" : "hover:bg-slate-50"}>
+                <tr
+                  key={c.id}
+                  onMouseEnter={() => {
+                    if (!effectiveSoloId) setFocusedCurveId(c.id);
+                  }}
+                  onMouseLeave={() => setFocusedCurveId((prev) => (prev === c.id ? null : prev))}
+                  className={
+                    isRowSolo
+                      ? "bg-indigo-100/70 ring-1 ring-inset ring-indigo-400"
+                      : isBase
+                      ? "bg-indigo-50/50"
+                      : "hover:bg-slate-50"
+                  }
+                >
                   <td className="py-1.5 px-3 font-sans">
                     <div className="flex flex-wrap items-center gap-1.5 font-bold text-slate-900">
                       <span
@@ -1646,6 +1966,45 @@ export default function RawMaterialViscoComparePanel({
                         style={{ backgroundColor: c.color }}
                       />
                       <span>{c.label}</span>
+                      <button
+                        type="button"
+                        onClick={() => setSoloCurveId((prev) => (prev === c.id ? null : c.id))}
+                        title={isRowSolo ? "Exit Solo and show all lines" : "Isolate this single line on graph"}
+                        className={`px-1.5 py-0.5 rounded text-[9px] font-bold border cursor-pointer transition ${
+                          isRowSolo
+                            ? "bg-indigo-700 text-white border-indigo-700"
+                            : "bg-white hover:bg-indigo-50 text-indigo-700 border-indigo-300"
+                        }`}
+                      >
+                        {isRowSolo ? "✓ Soloing" : "Solo"}
+                      </button>
+                      {c.torqueQuality.level === "best" && (
+                        <span
+                          title={c.torqueQuality.reason}
+                          className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300 text-[9.5px] font-bold"
+                        >
+                          ✓ {c.torqueQuality.badgeText}
+                        </span>
+                      )}
+                      {c.torqueQuality.level === "warn" && (
+                        <span
+                          title={c.torqueQuality.reason}
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-50 text-red-800 border border-red-300 text-[9.5px] font-bold"
+                        >
+                          <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-red-600 text-white text-[9px] font-black leading-none">
+                            ?
+                          </span>
+                          {c.torqueQuality.badgeText}
+                        </span>
+                      )}
+                      {c.torqueQuality.level === "ok" && (
+                        <span
+                          title={c.torqueQuality.reason}
+                          className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 text-[9.5px] font-semibold"
+                        >
+                          {c.torqueQuality.badgeText}
+                        </span>
+                      )}
                       {c.conditionTag && (
                         <span
                           className={`px-1.5 py-0.5 rounded text-[9.5px] font-bold border ${
@@ -1673,19 +2032,34 @@ export default function RawMaterialViscoComparePanel({
                     <div className="text-[10px] text-slate-500 pl-4">{c.subLabel}</div>
                   </td>
                   <td className="py-1.5 px-2 text-[10.5px] text-slate-700">
-                    {c.scan.spindle} ·{" "}
-                    <span
-                      className={
-                        c.isProjectedTemp
-                          ? c.thermalMode === "calibrated"
-                            ? "font-semibold text-emerald-700"
-                            : "font-semibold text-amber-700"
-                          : ""
-                      }
+                    <div>
+                      {c.scan.spindle} ·{" "}
+                      <span
+                        className={
+                          c.isProjectedTemp
+                            ? c.thermalMode === "calibrated"
+                              ? "font-semibold text-emerald-700"
+                              : "font-semibold text-amber-700"
+                            : ""
+                        }
+                      >
+                        {c.tempTagShort}
+                      </span>{" "}
+                      · SG {c.measuredSg ?? "—"}
+                    </div>
+                    <div
+                      title={c.torqueQuality.reason}
+                      className={`text-[9.5px] font-bold ${
+                        c.torqueQuality.level === "best"
+                          ? "text-emerald-700"
+                          : c.torqueQuality.level === "warn"
+                          ? "text-red-700"
+                          : "text-slate-500"
+                      }`}
                     >
-                      {c.tempTagShort}
-                    </span>{" "}
-                    · SG {c.measuredSg ?? "—"}
+                      {c.torqueQuality.level === "warn" ? "? " : c.torqueQuality.level === "best" ? "✓ " : ""}
+                      Tq {c.torqueQuality.tqRangeLabel}
+                    </div>
                   </td>
                   <td className="py-1.5 px-2 text-right font-bold">{v10 ?? "—"}</td>
                   <td className="py-1.5 px-2 text-right">{v30 ?? "—"}</td>

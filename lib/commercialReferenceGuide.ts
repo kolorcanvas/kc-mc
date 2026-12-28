@@ -47,23 +47,70 @@ function summarizeRange(
   };
 }
 
+function scoreScanQuality(scan: ViscoQcScan): {
+  hasFullCurve: number;
+  has100: number;
+  validCount: number;
+  inSafeTorque: number;
+  idealTorqueDist: number;
+} {
+  const validPts = (scan.points || []).filter((p) => p.viscMpas != null);
+  const v10 = scan.points?.find((p) => p.rpm === 10)?.viscMpas;
+  const v50 = scan.points?.find((p) => p.rpm === 50)?.viscMpas;
+  const v100 = scan.points?.find((p) => p.rpm === 100)?.viscMpas;
+  const tqs = validPts.map((p) => p.torquePct).filter((t): t is number => t != null);
+  const minTq = tqs.length ? Math.min(...tqs) : 0;
+  const maxTq = tqs.length ? Math.max(...tqs) : 100;
+  const avgTq = tqs.length ? tqs.reduce((a, b) => a + b, 0) / tqs.length : 0;
+
+  return {
+    hasFullCurve: v10 != null && v50 != null && v100 != null ? 1 : 0,
+    has100: v100 != null ? 1 : 0,
+    validCount: validPts.length,
+    inSafeTorque: tqs.length > 0 && minTq >= 10 && maxTq <= 98.5 ? 1 : 0,
+    // Prefer spindles centered nicely inside 10–98% torque (~50% midpoint)
+    idealTorqueDist: Math.abs(avgTq - 50),
+  };
+}
+
 /**
- * Picks the scan on a commercial colorant whose measured temperature is closest to `refTempC`,
+ * Picks the highest-quality complete scan (never picking an overloaded partial run when a full
+ * 10-point run exists), then picks the measured temperature closest to `refTempC` (default 25 °C).
+ */
+export function pickBestCompleteCommercialScan(
+  scans: ViscoQcScan[],
+  refTempC = 25
+): ViscoQcScan | null {
+  const valid = (scans || []).filter((s) => s.points?.some((p) => p.viscMpas != null));
+  if (valid.length === 0) return null;
+
+  const sorted = [...valid].sort((a, b) => {
+    const qa = scoreScanQuality(a);
+    const qb = scoreScanQuality(b);
+    if (qa.hasFullCurve !== qb.hasFullCurve) return qb.hasFullCurve - qa.hasFullCurve;
+    if (qa.has100 !== qb.has100) return qb.has100 - qa.has100;
+    if (Math.abs(qa.validCount - qb.validCount) >= 2) return qb.validCount - qa.validCount;
+
+    const dtA = Math.abs((a.tempC ?? 25) - refTempC);
+    const dtB = Math.abs((b.tempC ?? 25) - refTempC);
+    if (Math.abs(dtA - dtB) > 0.01) return dtA - dtB;
+
+    if (qa.inSafeTorque !== qb.inSafeTorque) return qb.inSafeTorque - qa.inSafeTorque;
+    return qa.idealTorqueDist - qb.idealTorqueDist;
+  });
+  return sorted[0] ?? null;
+}
+
+/**
+ * Picks the best complete scan on a commercial colorant whose measured temperature is closest to `refTempC`,
  * preferring an exact measured scan (`<= 0.5 °C` diff) before projecting cleanly with calibration/dual-slope.
  */
 export function resolveCommercialScanAtTemp(
   rec: CommercialColorantRecord,
   refTempC: number
 ): { scan: ViscoQcScan; isProjected: boolean; modeLabel: string } | null {
-  const valid = (rec.viscoScans || []).filter((s) =>
-    s.points?.some((p) => p.viscMpas != null)
-  );
-  if (valid.length === 0) return null;
-
-  const sorted = [...valid].sort(
-    (a, b) => Math.abs((a.tempC ?? 25) - refTempC) - Math.abs((b.tempC ?? 25) - refTempC)
-  );
-  const chosen = sorted[0];
+  const chosen = pickBestCompleteCommercialScan(rec.viscoScans || [], refTempC);
+  if (!chosen) return null;
   const proj = projectScanPointsToTemp(chosen, refTempC, {
     calibratedProfile: rec.thermalProfile,
   });

@@ -302,7 +302,7 @@ export default function AppNavbar({
               )}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Market POS Refs
+              Commercial Machine Colorants
             </Link>
           </div>
 
@@ -743,7 +743,7 @@ export default function AppNavbar({
               onClick={() => setMobileOpen(false)}
               className={mobileLinkClass(activeSection === "commercial-colorants")}
             >
-              <Sparkles className="w-4 h-4 shrink-0 text-rose-300" /> Market POS Colorants Reference
+              <Sparkles className="w-4 h-4 shrink-0 text-rose-300" /> Commercial Machine Colorants
             </Link>
           </div>
 

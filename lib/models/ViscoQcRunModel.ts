@@ -208,6 +208,12 @@ function sanitizeSingleParsedRun(
   };
 }
 
+function parseNumericUid(uid?: string | null): number {
+  if (!uid) return Number.MAX_SAFE_INTEGER;
+  const m = String(uid).match(/\d+/);
+  return m ? Number(m[0]) : Number.MAX_SAFE_INTEGER;
+}
+
 export const ViscoQcRunModel = {
   schema: VISCOQC_RUN_SCHEMA_SPEC,
 
@@ -222,7 +228,15 @@ export const ViscoQcRunModel = {
     } else if (filterMode === "assigned") {
       filter["assignedLinks.0"] = { $exists: true };
     }
-    const rows = await col.find(filter).sort({ createdAt: -1 }).toArray();
+    const rows = await col.find(filter).toArray();
+    rows.sort((a, b) => {
+      const ua = parseNumericUid(a.sampleUid);
+      const ub = parseNumericUid(b.sampleUid);
+      if (ua !== ub) return ua - ub;
+      return String(a.dateTime || a.createdAt || "").localeCompare(
+        String(b.dateTime || b.createdAt || "")
+      );
+    });
     return rows.map((d) => ({ ...d, _id: d._id ? String(d._id) : undefined }));
   },
 

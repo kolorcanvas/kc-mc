@@ -77,6 +77,7 @@ export default function ViscoQcDatabaseView() {
   // Filters & inspector state
   const [query, setQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("all");
+  const [uidSortDir, setUidSortDir] = useState<"asc" | "desc">("asc");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -557,7 +558,11 @@ export default function ViscoQcDatabaseView() {
 
   const filteredRuns = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return runs.filter((r) => {
+    const parseUid = (uid?: string) => {
+      const m = String(uid || "").match(/\d+/);
+      return m ? Number(m[0]) : Number.MAX_SAFE_INTEGER;
+    };
+    const matched = runs.filter((r) => {
       const hasOverload = r.points.some(isPointOverload);
       if (filterStatus === "unassigned" && r.assignedLinks.length > 0) return false;
       if (filterStatus === "assigned" && r.assignedLinks.length === 0) return false;
@@ -577,7 +582,15 @@ export default function ViscoQcDatabaseView() {
         )
       );
     });
-  }, [runs, query, filterStatus]);
+    return [...matched].sort((a, b) => {
+      const ua = parseUid(a.sampleUid);
+      const ub = parseUid(b.sampleUid);
+      if (ua !== ub) return uidSortDir === "asc" ? ua - ub : ub - ua;
+      return String(a.dateTime || a.createdAt || "").localeCompare(
+        String(b.dateTime || b.createdAt || "")
+      );
+    });
+  }, [runs, query, filterStatus, uidSortDir]);
 
   const streamingActiveRun = liveDetectedRuns[liveDetectedRuns.length - 1] ?? null;
 
@@ -976,6 +989,14 @@ export default function ViscoQcDatabaseView() {
                   className="pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs w-64 sm:w-80 bg-white"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => setUidSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-950 text-xs font-bold cursor-pointer"
+                title="Toggle numeric Sample UID order"
+              >
+                {uidSortDir === "asc" ? "UID ↑ (Increasing)" : "UID ↓ (Decreasing)"}
+              </button>
               <button
                 type="button"
                 onClick={() => void loadRuns()}

@@ -191,7 +191,11 @@ export default function ViscoQcUsbModal({
 
   const filteredDbRuns = useMemo(() => {
     const q = dbQuery.trim().toLowerCase();
-    return dbRuns.filter((r) => {
+    const parseUid = (uid?: string) => {
+      const m = String(uid || "").match(/\d+/);
+      return m ? Number(m[0]) : Number.MAX_SAFE_INTEGER;
+    };
+    const matched = dbRuns.filter((r) => {
       if (dbUnassignedOnly && r.assignedLinks && r.assignedLinks.length > 0) return false;
       if (!q) return true;
       return (
@@ -200,6 +204,14 @@ export default function ViscoQcUsbModal({
         r.spindle.toLowerCase().includes(q) ||
         r.dateTime.toLowerCase().includes(q) ||
         (r.batchNo || "").toLowerCase().includes(q)
+      );
+    });
+    return [...matched].sort((a, b) => {
+      const ua = parseUid(a.sampleUid);
+      const ub = parseUid(b.sampleUid);
+      if (ua !== ub) return ua - ub;
+      return String(a.dateTime || a.createdAt || "").localeCompare(
+        String(b.dateTime || b.createdAt || "")
       );
     });
   }, [dbRuns, dbQuery, dbUnassignedOnly]);

@@ -2789,8 +2789,19 @@ const openCreateWithCategory = (defaultCategory: RawMaterialCategory = "Pidifine
             const nextHistory = isDifferentScan
               ? [...(prev.viscoHistory || []), prev.incomingViscoQc!]
               : prev.viscoHistory || [];
+            let nextLot = prev.lotNumber;
+            if (!nextLot || /UNVERIFIED|DEFAULT|-\d{4}$/i.test(nextLot)) {
+              const capMs = payload.scan.capturedAt ? Date.parse(payload.scan.capturedAt) : NaN;
+              if (Number.isFinite(capMs)) {
+                const d = new Date(capMs);
+                const moYr = d.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+                const dyMo = d.toLocaleDateString("en-GB", { day: "2-digit", month: "short" });
+                nextLot = `${moYr} Batch (${dyMo})`;
+              }
+            }
             return {
               ...prev,
+              lotNumber: nextLot,
               incomingViscoQc: payload.scan,
               viscoHistory: nextHistory,
               preGelAgeHours: autoAge ?? prev.preGelAgeHours ?? null,

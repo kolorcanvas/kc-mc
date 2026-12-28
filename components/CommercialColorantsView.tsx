@@ -30,7 +30,11 @@ import ViscoQcUsbModal from "./ViscoQcUsbModal";
 import CommercialViscoComparePanel from "./CommercialViscoComparePanel";
 import CommercialReflectanceOverlay from "./CommercialReflectanceOverlay";
 import { SpectroBridgeRunner } from "./SpectroStabilityPanel";
-import { buildCommercialReferenceMatrix, resolveCommercialScanAtTemp } from "@/lib/commercialReferenceGuide";
+import {
+  buildCommercialReferenceMatrix,
+  pickBestCompleteCommercialScan,
+  resolveCommercialScanAtTemp,
+} from "@/lib/commercialReferenceGuide";
 import {
   computeTwoTempCalibration,
   computeViscoQcDerivatives,
@@ -483,7 +487,7 @@ export default function CommercialColorantsView() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <AppNavbar
         activeSection="commercial-colorants"
-        subtitle="Commercial POS Machine Colorants · Multi-Temp ViscoQC + Spectrophotometer Reference Bible"
+        subtitle="Commercial Machine Colorants · Multi-Spindle ViscoQC + Pigment Index + Spectrophotometer Library"
       />
 
       <main className="max-w-[1440px] mx-auto px-3 sm:px-6 py-5 space-y-5">
@@ -492,17 +496,17 @@ export default function CommercialColorantsView() {
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-indigo-950 text-white text-[11px] font-bold">
-                <Sparkles className="w-3.5 h-3.5 text-amber-300" /> POS Machine Colorants Reference Guide
+                <Sparkles className="w-3.5 h-3.5 text-amber-300" /> Commercial Machine Colorants
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-bold font-mono">
-                {stats.total} Market Colorants · {stats.totalViscoRuns} ViscoQC Scans · {stats.withSpectro} Reflectance Curves
+                {stats.total} Market Items ({items.filter((i) => i.colorFamily !== "Extender / Other").length} Colorants · {items.filter((i) => i.colorFamily === "Extender / Other").length} Extenders) · {stats.totalViscoRuns} ViscoQC Scans
               </span>
             </div>
             <h1 className="text-lg sm:text-xl font-bold text-slate-900">
-              Commercial Ready-to-Use POS Colorants — Viscosity, Thermal &amp; Spectrophotometer Benchmark Library
+              Commercial Machine Colorants — Pigment Index, Multi-Spindle ViscoQC 300 &amp; Benchmark Library
             </h1>
             <p className="text-xs text-slate-600 max-w-4xl">
-              Stored separately from Raw Materials &amp; Lab Trials in MongoDB (<code>commercial_colorants</code>) + Cloudflare R2 (<code>Machine Colorants/commercial-colorants/</code>). Automatically powers your{" "}
+              Dedicated benchmark registry for commercial ready-to-use POS machine colorants (such as <strong>Rangsangam PR 112</strong> and <strong>Asian Paints 63 ap Deep Blue PB15:3</strong>) stored in MongoDB (<code>commercial_colorants</code>) + Cloudflare R2. Powers your{" "}
               <strong>Market Live</strong> LSV / MSV / HSV target corridors across the app.
             </p>
           </div>
@@ -513,7 +517,7 @@ export default function CommercialColorantsView() {
               onClick={() => openCreate("Reds")}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-600 text-white text-xs font-bold shadow-xs cursor-pointer"
             >
-              <Plus className="w-4 h-4" /> Add Commercial POS Colorant
+              <Plus className="w-4 h-4" /> Add Commercial Machine Colorant
             </button>
             <button
               type="button"
@@ -544,6 +548,96 @@ export default function CommercialColorantsView() {
               </div>
             )}
           </div>
+        )}
+
+        {/* Quick Inventory: All Commercial Machine Colorants On File */}
+        {items.filter((i) => i.colorFamily !== "Extender / Other").length > 0 && (
+          <section className="bg-white border border-rose-200 rounded-2xl p-4 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-rose-600" />
+                <h2 className="text-sm font-bold text-slate-900">
+                  Commercial Machine Colorants on File ({items.filter((i) => i.colorFamily !== "Extender / Other").length})
+                </h2>
+              </div>
+              <span className="text-[11px] text-slate-500">
+                Click any card to open its full multi-spindle ViscoQC readings, torque %, Power-Law n &amp; thermal curve
+              </span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              {items
+                .filter((i) => i.colorFamily !== "Extender / Other")
+                .map((cc) => {
+                  const scans = (cc.viscoScans || []).filter((s) =>
+                    s.points?.some((p) => p.viscMpas != null)
+                  );
+                  const isSel = selectedId === cc._id;
+                  return (
+                    <button
+                      key={cc._id || cc.slug}
+                      type="button"
+                      onClick={() => setSelectedId(cc._id || null)}
+                      className={`text-left rounded-xl border p-3.5 transition cursor-pointer space-y-2 ${
+                        isSel
+                          ? "border-teal-600 bg-teal-50/40 ring-2 ring-teal-200"
+                          : "border-slate-200 bg-slate-50/50 hover:border-indigo-400 hover:bg-white"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-[10.5px] font-bold uppercase tracking-wide text-slate-500">
+                            {cc.brand} · {cc.colorFamily}
+                          </div>
+                          <div className="font-bold text-slate-900 text-sm">
+                            {cc.productName}
+                          </div>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-indigo-900 text-white font-mono text-[11px] font-bold shrink-0">
+                          {cc.pigmentIndex || "—"}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-slate-600">
+                        <span className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-bold text-slate-800">
+                          {cc.code}
+                        </span>
+                        <span>SG: {cc.measuredSg ?? "—"}</span>
+                        <span>·</span>
+                        <span>{scans.length} ViscoQC run{scans.length === 1 ? "" : "s"}</span>
+                      </div>
+                      {scans.length > 0 && (
+                        <div className="space-y-1 pt-1 border-t border-slate-200/80">
+                          {scans.map((sc, idx) => {
+                            const p10 = sc.points.find((p) => p.rpm === 10)?.viscMpas;
+                            const p100 = sc.points.find((p) => p.rpm === 100)?.viscMpas;
+                            const maxValidPt = [...sc.points].reverse().find((p) => p.viscMpas != null);
+                            return (
+                              <div
+                                key={`${sc.sampleUid || idx}-${idx}`}
+                                className="flex items-center justify-between text-[11px] font-mono bg-white border border-slate-200 rounded px-2 py-1"
+                              >
+                                <span className="text-slate-700 truncate">
+                                  {sc.sampleUid ? `UID ${sc.sampleUid} · ` : ""}
+                                  <strong>{sc.spindle}</strong> @ {sc.tempC ?? "?"}°C
+                                </span>
+                                <span className="font-bold text-slate-950 shrink-0 ml-2">
+                                  {p10 ?? "—"} →{" "}
+                                  {p100 != null
+                                    ? `${p100}`
+                                    : maxValidPt
+                                      ? `${maxValidPt.viscMpas} @${maxValidPt.rpm} (>>>)`
+                                      : "—"}{" "}
+                                  mPa·s
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+            </div>
+          </section>
         )}
 
         {/* Section 1: POS Target Viscosity Reference Matrix by Color Family & Temperature */}
@@ -785,7 +879,10 @@ export default function CommercialColorantsView() {
                             const scanList = (item.viscoScans || []).filter((s) =>
                               s.points?.some((p) => p.viscMpas != null)
                             );
-                            const latestRaw = scanList[scanList.length - 1] || null;
+                            const latestRaw =
+                              pickBestCompleteCommercialScan(scanList, 25) ||
+                              scanList[scanList.length - 1] ||
+                              null;
                             const v10 = latestRaw?.points.find((p) => p.rpm === 10)?.viscMpas;
                             const v30 = latestRaw?.points.find((p) => p.rpm === 30)?.viscMpas;
                             const v100 = latestRaw?.points.find((p) => p.rpm === 100)?.viscMpas;
